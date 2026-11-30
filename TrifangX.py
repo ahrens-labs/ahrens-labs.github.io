@@ -38,7 +38,7 @@ except (AttributeError, OSError, ValueError):
 ENABLE_MULTIPROCESSING = False
 
 # Bump when HTTP contract changes (pause/resume `/sync`, etc.) so deploys are easy to verify.
-TRIFANGX_API_VERSION = '20261124-promo-tie'
+TRIFANGX_API_VERSION = '20261130-promo-zero'
 
 # Noisy debug prints can dominate runtime on web servers due to log I/O.
 DEBUG_LOGS = True
@@ -1706,7 +1706,7 @@ def evaluate_chunks(chunk):
     results = []
     for task in chunk:
         key, scoring, scoring_time = evaluate_white_task(task)
-        if scoring:
+        if scoring is not None:
             results.append((key, scoring))
     return results
 
@@ -1721,7 +1721,7 @@ def evaluate_white_task(args):
     else:
         key = (row, col, new_row, new_col, piece)
     # Removed excessive printing for performance
-    if scoring:
+    if scoring is not None:
         return key, scoring, scoring_time
     else:
         return None, None, None
@@ -1958,7 +1958,7 @@ def evaluate_chunks_black(chunk):
     results = []
     for task in chunk:
         key, scoring, scoring_time = evaluate_black_task(task)
-        if scoring:
+        if scoring is not None:
             results.append((key, scoring))
     return results
 
@@ -1973,7 +1973,7 @@ def evaluate_black_task(args):
     else:
         key = (row, col, new_row, new_col, piece)
     # Removed excessive printing for performance
-    if scoring:
+    if scoring is not None:
         return key, scoring, scoring_time
     else:
         return None, None, None
