@@ -1322,10 +1322,12 @@ const trifangxChessCloudBridge = { chessData: null, dataLoaded: false };
         lifetimeStats.comebackWins = (lifetimeStats.comebackWins || 0) + 1;
       }
 
-      // Track win streak
-      lifetimeStats.currentWinStreak = (lifetimeStats.currentWinStreak || 0) + 1;
-      if (lifetimeStats.currentWinStreak > (lifetimeStats.longestWinStreak || 0)) {
-        lifetimeStats.longestWinStreak = lifetimeStats.currentWinStreak;
+      // Track win streak (prefer cloud game history when available)
+      if (!refreshWinStreaksFromGameHistory()) {
+        lifetimeStats.currentWinStreak = (lifetimeStats.currentWinStreak || 0) + 1;
+        if (lifetimeStats.currentWinStreak > (lifetimeStats.longestWinStreak || 0)) {
+          lifetimeStats.longestWinStreak = lifetimeStats.currentWinStreak;
+        }
       }
       
       // Track blindfold wins
@@ -1501,8 +1503,16 @@ const trifangxChessCloudBridge = { chessData: null, dataLoaded: false };
     }
     
     function trackLossStats() {
-      // Reset win streak on loss
-      lifetimeStats.currentWinStreak = 0;
+      if (!refreshWinStreaksFromGameHistory()) {
+        lifetimeStats.currentWinStreak = 0;
+      }
+      saveLifetimeStats();
+    }
+
+    function trackDrawStats() {
+      if (!refreshWinStreaksFromGameHistory()) {
+        lifetimeStats.currentWinStreak = 0;
+      }
       saveLifetimeStats();
     }
     
@@ -13418,6 +13428,58 @@ const trifangxChessCloudBridge = { chessData: null, dataLoaded: false };
       return dirty;
     }
 
+    /** Counters that reflect latest state, not lifetime highs (cloud merge must not resurrect a broken streak). */
+    const LIFETIME_STAT_USE_INCOMING_NUMBER = new Set(['currentWinStreak']);
+
+    function playerGameOutcomeFromRecord(rec) {
+      if (!rec || typeof rec !== 'object') return null;
+      const pc = String(rec.playerColor || 'white').toLowerCase();
+      const result = String(rec.result || '');
+      if (result === '1/2-1/2') return 'draw';
+      const won = (result === '1-0' && pc === 'white') || (result === '0-1' && pc === 'black');
+      const lost = (result === '0-1' && pc === 'white') || (result === '1-0' && pc === 'black');
+      if (won) return 'win';
+      if (lost) return 'loss';
+      return null;
+    }
+
+    function computeWinStreaksFromGameHistory(gameHistory) {
+      const hist = Array.isArray(gameHistory) ? gameHistory : [];
+      let longest = 0;
+      let run = 0;
+      const chronological = hist.slice().reverse();
+      for (let i = 0; i < chronological.length; i++) {
+        const outcome = playerGameOutcomeFromRecord(chronological[i]);
+        if (outcome === 'win') {
+          run++;
+          if (run > longest) longest = run;
+        } else if (outcome === 'loss' || outcome === 'draw') {
+          run = 0;
+        }
+      }
+      let current = 0;
+      for (let i = 0; i < hist.length; i++) {
+        const outcome = playerGameOutcomeFromRecord(hist[i]);
+        if (outcome === 'win') current++;
+        else if (outcome === 'loss' || outcome === 'draw') break;
+        else break;
+      }
+      return {
+        currentWinStreak: current,
+        longestWinStreak: Math.max(longest, current),
+      };
+    }
+
+    function refreshWinStreaksFromGameHistory() {
+      if (!cloudChessData || !Array.isArray(cloudChessData.gameHistory) || !cloudChessData.gameHistory.length) {
+        return false;
+      }
+      const streaks = computeWinStreaksFromGameHistory(cloudChessData.gameHistory);
+      lifetimeStats.currentWinStreak = streaks.currentWinStreak;
+      lifetimeStats.longestWinStreak = Math.max(lifetimeStats.longestWinStreak || 0, streaks.longestWinStreak);
+      return true;
+    }
+
     function mergeLifetimeStatsMonotonicClient(prevLt, incLt) {
       const prev = prevLt && typeof prevLt === 'object' ? prevLt : {};
       const inc = incLt && typeof incLt === 'object' ? incLt : {};
@@ -13428,7 +13490,7 @@ const trifangxChessCloudBridge = { chessData: null, dataLoaded: false };
         const v = inc[key];
         if (v === undefined) return;
         if (typeof v === 'number' && typeof p === 'number') {
-          merged[key] = Math.max(p, v);
+          merged[key] = LIFETIME_STAT_USE_INCOMING_NUMBER.has(key) ? v : Math.max(p, v);
         } else if (v && typeof v === 'object' && !Array.isArray(v)) {
           const pObj = p && typeof p === 'object' && !Array.isArray(p) ? p : {};
           if (key === 'dailyStats') {
@@ -13461,6 +13523,7 @@ const trifangxChessCloudBridge = { chessData: null, dataLoaded: false };
         }
       } catch (ePs) {}
       loadLifetimeStats(!!skipDailyReset);
+      refreshWinStreaksFromGameHistory();
     }
 
     function pickBestClientCareerBackup() {
@@ -13566,6 +13629,9 @@ const trifangxChessCloudBridge = { chessData: null, dataLoaded: false };
       agg.gamesAsBlack = gamesBlack;
       agg.winsAsWhite = winsWhite;
       agg.winsAsBlack = winsBlack;
+      const streaks = computeWinStreaksFromGameHistory(hist);
+      agg.currentWinStreak = streaks.currentWinStreak;
+      agg.longestWinStreak = streaks.longestWinStreak;
       return {
         lifetimeStats: agg,
         playerStats: ps,
@@ -14729,6 +14795,7 @@ const trifangxChessCloudBridge = { chessData: null, dataLoaded: false };
         if (moveCount > lifetimeStats.dailyStats.longestGameToday) {
           lifetimeStats.dailyStats.longestGameToday = moveCount;
         }
+        trackDrawStats();
         commitGameStatsToLifetime();
         checkAndUnlockAchievements({ includeSeasonToasts: true });
         notifyGameFinishedToEngine('draw');
@@ -15228,6 +15295,7 @@ const trifangxChessCloudBridge = { chessData: null, dataLoaded: false };
           if (moveCount > lifetimeStats.dailyStats.longestGameToday) {
             lifetimeStats.dailyStats.longestGameToday = moveCount;
           }
+          trackLossStats();
           commitGameStatsToLifetime();
           checkAndUnlockAchievements({ includeSeasonToasts: true });
           notifyGameFinishedToEngine('loss');
@@ -15299,6 +15367,7 @@ const trifangxChessCloudBridge = { chessData: null, dataLoaded: false };
               updatePlayerStatsDisplay();
               resetDailyStatsIfNeeded();
               lifetimeStats.dailyStats.gamesPlayedToday++;
+              lifetimeStats.dailyStats.gamesWonToday++;
               const moveCount = game.history().length;
               if (moveCount < lifetimeStats.dailyStats.fastestWinToday) {
                 lifetimeStats.dailyStats.fastestWinToday = moveCount;
