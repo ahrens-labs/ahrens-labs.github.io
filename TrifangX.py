@@ -38,7 +38,7 @@ except (AttributeError, OSError, ValueError):
 ENABLE_MULTIPROCESSING = False
 
 # Bump when HTTP contract changes (pause/resume `/sync`, etc.) so deploys are easy to verify.
-TRIFANGX_API_VERSION = '20261124-handler-fix'
+TRIFANGX_API_VERSION = '20261124-promo-tie'
 
 # Noisy debug prints can dominate runtime on web servers due to log I/O.
 DEBUG_LOGS = True
@@ -116,6 +116,33 @@ def _format_promotion_move(piece, from_row, from_col, to_row, to_col, captured_p
         prefix = indices_to_pos_col(from_col) + 'x' if captured_piece in WHITE_PIECES else ''
         return prefix + indices_to_pos(to_row, to_col) + '=' + prom.upper()
     return None
+
+
+def _promotion_piece_tiebreak_rank(piece_symbol):
+    """On equal search scores, prefer queen promotion over knight (tuple keys would else pick n<N<q)."""
+    if piece_symbol in ('Q', 'q'):
+        return 2
+    if piece_symbol in ('N', 'n'):
+        return 1
+    return 0
+
+
+def _pick_best_move_from_scores(result_scores, pick_lowest_score):
+    """Pick the best move key from parallel search scores; queen beats knight when scores tie."""
+    if not result_scores:
+        return None
+    best_score = min(result_scores.values()) if pick_lowest_score else max(result_scores.values())
+    tied = [k for k, v in result_scores.items() if v == best_score]
+    if len(tied) == 1:
+        return tied[0]
+
+    def _tie_key(k):
+        rank = 0
+        if isinstance(k, tuple) and len(k) == 5:
+            rank = _promotion_piece_tiebreak_rank(k[4])
+        return (rank, k)
+
+    return max(tied, key=_tie_key)
 
 
 def _format_promotion_move_from_source(source_piece, placed_piece, from_row, from_col, to_row, to_col, captured_piece):
@@ -5900,7 +5927,7 @@ def best_move_function(board, bots, en_passant):
                     if key:
                         result_scores[key] = scoring
     if result_scores:
-        best_move = max(result_scores, key=result_scores.get)
+        best_move = _pick_best_move_from_scores(result_scores, pick_lowest_score=False)
         previous_score = max(result_scores.values())
         if best_move != '0-0' and best_move != '0-0-0':
             best_row, best_col, target_row, target_col, best_piece = best_move
@@ -7277,7 +7304,7 @@ def best_move_black(board, bots, en_passant):
                     if key:
                         result_scores[key] = scoring
     if result_scores:
-        best_move = min(result_scores, key=result_scores.get)
+        best_move = _pick_best_move_from_scores(result_scores, pick_lowest_score=True)
         previous_score = min(result_scores.values())
         if best_move != '0-0' and best_move != '0-0-0':
             best_row, best_col, target_row, target_col, best_piece = best_move
@@ -8521,7 +8548,7 @@ def best_move_black(board, bots, en_passant):
     move_played = None  # Initialize move_played
     best_move = None  # Initialize best_move
     if result_scores:
-        best_move = min(result_scores, key=result_scores.get)
+        best_move = _pick_best_move_from_scores(result_scores, pick_lowest_score=True)
         previous_score = min(result_scores.values())
         if best_move != '0-0' and best_move != '0-0-0':
             best_row, best_col, target_row, target_col, best_piece = best_move
