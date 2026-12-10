@@ -162,6 +162,9 @@ export async function fetchSportsDigestEmailContent(env, { teams, username, sinc
   if (includeTopHeadlines === true) {
     payload.includeTopHeadlines = true;
   }
+  // Scheduled + preview builds stay under Workers subrequest/CPU limits.
+  // AI blurbs are optional polish — missing them should never block delivery.
+  payload.skipAiSummaries = true;
   const init = {
     method: 'POST',
     headers: {

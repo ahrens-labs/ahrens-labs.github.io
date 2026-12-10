@@ -17,6 +17,7 @@ import {
   getSportsDigestTeamCatalog,
   getSportsDigestLeagues,
   normalizeSportsDigestPrefs,
+  normalizeTeamIdsOrdered,
   resolveDigestTeamDisplayRows,
   resolveScheduleTimes,
   validateSportsDigestSave,
@@ -10848,12 +10849,23 @@ async function handleSportsDigestScheduledCron(event, env) {
           if (livePrefs.teams.length) raw.teams = livePrefs.teams;
         }
 
+        // Drop expired/unknown team ids (e.g. World Cup after availability window).
+        const sendTeams = normalizeTeamIdsOrdered(raw.teams);
+        if (!sendTeams.length) {
+          skipped++;
+          console.warn('Sports digest skip — no valid teams left', name, raw.teams);
+          continue;
+        }
+        raw.teams = sendTeams;
+
         const sinceMs = resolveSubscriberSinceMs(raw, tick.scheduledMs);
+        // Large team lists + top headlines blow the Workers subrequest budget.
+        const includeTopHeadlines = raw.includeTopHeadlines === true && raw.teams.length <= 6;
         const content = await fetchSportsDigestEmailContent(env, {
           teams: raw.teams,
           username: raw.username || 'there',
           sinceMs,
-          includeTopHeadlines: raw.includeTopHeadlines === true,
+          includeTopHeadlines,
         });
         await dispatchTransactionalEmail(env, {
           to: raw.email,
