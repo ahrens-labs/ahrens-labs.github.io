@@ -2039,7 +2039,7 @@
 
       function restoreDomOrder(container, orderedIds) {
         const rows = new Map();
-        container.querySelectorAll('[data-reorder-id]').forEach((row) => {
+        container.querySelectorAll(':scope > [data-reorder-id]').forEach((row) => {
           rows.set(row.dataset.reorderId, row);
         });
         orderedIds.forEach((id) => {
@@ -2048,10 +2048,23 @@
         });
       }
 
-      function previewReorderMove(container, dragRow, targetRow, clientY) {
+      function reorderListIsMultiColumn(container) {
+        const rows = container.querySelectorAll(':scope > [data-reorder-id]');
+        if (rows.length < 2) return false;
+        const a = rows[0].getBoundingClientRect();
+        const b = rows[1].getBoundingClientRect();
+        return Math.abs(a.top - b.top) < Math.min(a.height, b.height) * 0.5;
+      }
+
+      function previewReorderMove(container, dragRow, targetRow, clientX, clientY) {
         if (!dragRow || !targetRow || dragRow === targetRow) return;
         const rect = targetRow.getBoundingClientRect();
-        const before = clientY < rect.top + rect.height / 2;
+        const sameRow = clientY >= rect.top && clientY <= rect.bottom;
+        // In multi-column card grids, side-by-side swaps need X midpoints;
+        // single-column lists keep the vertical midpoint behavior.
+        const before = reorderListIsMultiColumn(container) && sameRow
+          ? clientX < rect.left + rect.width / 2
+          : clientY < rect.top + rect.height / 2;
         if (before) {
           if (dragRow.nextElementSibling !== targetRow) {
             container.insertBefore(dragRow, targetRow);
@@ -2064,11 +2077,31 @@
       }
 
       function reorderListByDomOrder(list, orderedIds) {
-        if (!Array.isArray(list) || !Array.isArray(orderedIds)) return false;
-        if (orderedIds.length !== list.length) return false;
+        if (!Array.isArray(list) || !Array.isArray(orderedIds) || !orderedIds.length) return false;
         const byId = new Map(list.map((item) => [item.id, item]));
         if (orderedIds.some((id) => !byId.has(id))) return false;
-        list.splice(0, list.length, ...orderedIds.map((id) => byId.get(id)));
+        if (new Set(orderedIds).size !== orderedIds.length) return false;
+
+        // Full list reorder (no hidden/filtered items).
+        if (orderedIds.length === list.length) {
+          list.splice(0, list.length, ...orderedIds.map((id) => byId.get(id)));
+          return true;
+        }
+
+        // Partial reorder from a filtered view (e.g. archived cards hidden):
+        // keep hidden items in their absolute slots, re-seat only visible ids.
+        const orderedSet = new Set(orderedIds);
+        let visibleCount = 0;
+        for (let i = 0; i < list.length; i++) {
+          if (orderedSet.has(list[i].id)) visibleCount++;
+        }
+        if (visibleCount !== orderedIds.length) return false;
+
+        let nextVisible = 0;
+        const next = list.map((item) => (
+          orderedSet.has(item.id) ? byId.get(orderedIds[nextVisible++]) : item
+        ));
+        list.splice(0, list.length, ...next);
         return true;
       }
 
@@ -2101,22 +2134,36 @@
       }
 
       function reorderHitRow(container, dragRow, x, y) {
+        const directRows = (el) => {
+          if (!el) return null;
+          const row = el.closest('[data-reorder-id]');
+          if (!row || row === dragRow || row.parentElement !== container) return null;
+          return row;
+        };
         const hits = document.elementsFromPoint(x, y);
-        let row = hits
-          .map((el) => el.closest('[data-reorder-id]'))
-          .find((el) => el && container.contains(el) && el !== dragRow);
+        let row = hits.map(directRows).find(Boolean) || null;
         if (!row) {
-          const el = document.elementFromPoint(x, y);
-          row = el ? el.closest('[data-reorder-id]') : null;
+          row = directRows(document.elementFromPoint(x, y));
         }
         if (!row) {
-          row = [...container.querySelectorAll('[data-reorder-id]')].find((candidate) => {
-            if (candidate === dragRow) return false;
+          // Prefer the geometrically closest direct child (needed for multi-column grids
+          // where several cards share a vertical band).
+          let best = null;
+          let bestDist = Infinity;
+          container.querySelectorAll(':scope > [data-reorder-id]').forEach((candidate) => {
+            if (candidate === dragRow) return;
             const rect = candidate.getBoundingClientRect();
-            return y >= rect.top && y <= rect.bottom;
-          }) || null;
+            const cx = Math.min(Math.max(x, rect.left), rect.right);
+            const cy = Math.min(Math.max(y, rect.top), rect.bottom);
+            const dist = Math.hypot(x - cx, y - cy);
+            if (dist < bestDist) {
+              bestDist = dist;
+              best = candidate;
+            }
+          });
+          row = best;
         }
-        if (row && container.contains(row) && row !== dragRow) return row;
+        if (row && row.parentElement === container && row !== dragRow) return row;
         return null;
       }
 
@@ -2312,7 +2359,7 @@
             if (!drag.active || !drag.row) return;
             if (ev && ev.cancelable) ev.preventDefault();
             const hit = reorderHitRow(container, drag.row, x, y);
-            if (hit) previewReorderMove(container, drag.row, hit, y);
+            if (hit) previewReorderMove(container, drag.row, hit, x, y);
           }
 
           function handleDragEnd(drag) {
