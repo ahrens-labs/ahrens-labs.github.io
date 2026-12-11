@@ -22,15 +22,23 @@ import {
   resolveScheduleTimes,
   validateSportsDigestSave,
 } from './sports-digest-teams.js';
-import { SPORTS_DIGEST_TIME_ZONE } from './sports-digest-timezone.js';
+import {
+  chicagoDateYmd,
+  chicagoTimeHm,
+  chicagoWeekdayIndex,
+  SPORTS_DIGEST_TIME_ZONE,
+} from './sports-digest-timezone.js';
 import {
   applySendKey,
   fetchSportsDigestEmailContent,
   getSportsDigestCronTick,
+  MAX_DIGEST_LOOKBACK_MS,
   migrateSubscriberSendState,
   resolveSubscriberSinceMs,
   SPORTS_DIGEST_QUARTER_CRON,
   SPORTS_DIGEST_SCHEDULE_EPOCH,
+  SPORTS_DIGEST_TOP_HEADLINES_MAX_TEAMS,
+  subscriberMissedSlotSendKey,
   subscriberSendKey,
 } from './sports-digest-send.js';
 import { handleTetherRequest, backfillUserTetherToD1 } from './tether.js';
@@ -186,6 +194,8 @@ export default {
         return handleSportsDigestStatus(request, env, corsHeaders);
       } else if (path === '/api/sports-digest-send-now' && request.method === 'POST') {
         return handleSportsDigestSendNow(request, env, corsHeaders);
+      } else if (path === '/api/sports-digest-force-send' && request.method === 'POST') {
+        return handleSportsDigestForceSend(request, env, corsHeaders);
       } else if (path === '/api/resend-welcome-email' && request.method === 'POST') {
         return handleResendWelcomeEmail(request, env, corsHeaders);
       } else if (path === '/api/send-daily-challenges-now' && request.method === 'POST') {
@@ -3447,8 +3457,8 @@ async function handleSportsDigestSendNow(request, env, corsHeaders) {
   }
 
   let content;
-  // Preview uses a fixed 12h window — avoids an extra KV read before the digest build (tight subrequest budgets).
-  const sinceMs = Date.now() - 12 * 60 * 60 * 1000;
+  // Preview uses the same capped lookback as cron catch-up (tight subrequest budgets).
+  const sinceMs = Date.now() - MAX_DIGEST_LOOKBACK_MS;
   const previewPrefs = normalizeSportsDigestPrefs(auth.profile.emailPreferences?.sportsDigest);
   const includeTopHeadlines =
     typeof body.includeTopHeadlines === 'boolean'
@@ -3500,6 +3510,161 @@ async function handleSportsDigestSendNow(request, env, corsHeaders) {
   }
   return new Response(
     JSON.stringify({ success: true, to: email, kvSynced, teamCount: teams.length }),
+    { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+  );
+}
+
+/**
+ * Build+send a capped-window Digest for one subscriber by username.
+ * Auth: X-Test-Secret (TEST_SECRET) or one-time X-Force-Token matching KV `force-send-token`.
+ * Marks today's latest due schedule slot as sent so cron catch-up does not double-send.
+ * Body: { "username": "matt" }
+ */
+async function handleSportsDigestForceSend(request, env, corsHeaders) {
+  if (!env.SPORTS_DIGEST_KV) {
+    return new Response(JSON.stringify({ error: 'SPORTS_DIGEST_KV is not bound' }), {
+      status: 503,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
+  const providedSecret = request.headers.get('X-Test-Secret') || '';
+  const expectedSecret = typeof env.TEST_SECRET === 'string' ? env.TEST_SECRET : '';
+  const secretOk = !!(expectedSecret && timingSafeEqualStrings(providedSecret, expectedSecret));
+
+  const providedForce = request.headers.get('X-Force-Token') || '';
+  let forceOk = false;
+  let consumedForceToken = false;
+  if (!secretOk && providedForce) {
+    const expectedForce = await env.SPORTS_DIGEST_KV.get('force-send-token');
+    if (expectedForce && timingSafeEqualStrings(providedForce, expectedForce)) {
+      forceOk = true;
+      consumedForceToken = true;
+    }
+  }
+  if (!secretOk && !forceOk) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
+  let body = {};
+  try {
+    body = await request.json();
+  } catch {
+    body = {};
+  }
+  const username = String(body.username || '').trim().toLowerCase();
+  if (!username) {
+    return new Response(JSON.stringify({ error: 'Body must include { "username": "..." }' }), {
+      status: 400,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
+  let cursor;
+  let matchName = null;
+  let raw = null;
+  do {
+    const list = await env.SPORTS_DIGEST_KV.list({ prefix: 'sub:', cursor });
+    for (const { name } of list.keys) {
+      const row = await env.SPORTS_DIGEST_KV.get(name, 'json');
+      if (!row || typeof row !== 'object') continue;
+      if (String(row.username || '').trim().toLowerCase() === username) {
+        matchName = name;
+        raw = row;
+        break;
+      }
+    }
+    if (matchName) break;
+    cursor = list.list_complete ? undefined : list.cursor;
+  } while (cursor);
+
+  if (!matchName || !raw) {
+    return new Response(JSON.stringify({ error: `No digest subscriber for username "${username}"` }), {
+      status: 404,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
+  raw = migrateSubscriberSendState(raw);
+  const sendTeams = normalizeTeamIdsOrdered(raw.teams);
+  if (!sendTeams.length) {
+    return new Response(JSON.stringify({ error: 'Subscriber has no valid teams' }), {
+      status: 400,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+  raw.teams = sendTeams;
+
+  const nowMs = Date.now();
+  const ymd = chicagoDateYmd(nowMs);
+  const weekday = chicagoWeekdayIndex(nowMs);
+  const sendKey =
+    subscriberMissedSlotSendKey(raw, ymd, weekday, nowMs) ||
+    subscriberSendKey(raw, ymd, chicagoTimeHm(nowMs), weekday, nowMs) ||
+    `${ymd}|force`;
+
+  const sinceMs = resolveSubscriberSinceMs(raw, nowMs);
+  const includeTopHeadlines =
+    raw.includeTopHeadlines === true && raw.teams.length <= SPORTS_DIGEST_TOP_HEADLINES_MAX_TEAMS;
+
+  let content;
+  try {
+    content = await fetchSportsDigestEmailContent(env, {
+      teams: raw.teams,
+      username: raw.username || username,
+      sinceMs,
+      includeTopHeadlines,
+    });
+  } catch (e) {
+    return new Response(
+      JSON.stringify({ success: false, step: 'build', error: e?.message || String(e) }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  }
+
+  try {
+    await dispatchTransactionalEmail(env, {
+      to: raw.email,
+      subject: content.subject,
+      html: content.html,
+      text: content.text,
+      fromAddr: 'caleb@ahrenslabs.com',
+      fromName: 'Digest',
+    });
+  } catch (e) {
+    const summary = summarizeEmailSendError(e);
+    return new Response(
+      JSON.stringify({ success: false, step: 'send', error: summary.message, code: summary.code }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  }
+
+  const updated = applySendKey(raw, sendKey, nowMs);
+  await env.SPORTS_DIGEST_KV.put(
+    matchName,
+    JSON.stringify({ ...updated, email: raw.email, username: raw.username })
+  );
+  if (consumedForceToken) {
+    try {
+      await env.SPORTS_DIGEST_KV.delete('force-send-token');
+    } catch (e) {
+      console.warn('force-send-token delete failed', e?.message || e);
+    }
+  }
+
+  return new Response(
+    JSON.stringify({
+      success: true,
+      username: raw.username,
+      to: raw.email,
+      sendKey,
+      teams: raw.teams.length,
+      lookbackHours: Math.round((nowMs - sinceMs) / 3600000),
+      includeTopHeadlines,
+    }),
     { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
   );
 }
@@ -10773,6 +10938,9 @@ async function handleScheduledCron(event, env) {
   });
 }
 
+/** Keep each cron tick under Workers CPU — remaining due subscribers retry next quarter-hour. */
+const SPORTS_DIGEST_MAX_SENDS_PER_TICK = 1;
+
 /** Digest — KV-first schedule match; one UserAccount DO read per actual send only. */
 async function handleSportsDigestScheduledCron(event, env) {
   if (!env.SPORTS_DIGEST_KV) {
@@ -10787,13 +10955,11 @@ async function handleSportsDigestScheduledCron(event, env) {
   if (!tick) return;
 
   let cursor;
-  let sent = 0;
-  let failed = 0;
   let skipped = 0;
   let noMatch = 0;
-  let optedOut = 0;
-  let doReads = 0;
+  const candidates = [];
 
+  // Phase 1: cheap KV scan — collect due subscribers (exact slot or today's missed catch-up).
   do {
     const list = await env.SPORTS_DIGEST_KV.list({ prefix: 'sub:', cursor });
     for (const { name } of list.keys) {
@@ -10810,82 +10976,130 @@ async function handleSportsDigestScheduledCron(event, env) {
           continue;
         }
         raw.email = legacyTo;
-
         raw = migrateSubscriberSendState(raw);
-        const sendKey = subscriberSendKey(raw, tick.ymd, tick.hm, tick.weekday, tick.scheduledMs);
+
+        let sendKey = subscriberSendKey(raw, tick.ymd, tick.hm, tick.weekday, tick.scheduledMs);
+        let catchUp = false;
+        if (!sendKey) {
+          sendKey = subscriberMissedSlotSendKey(raw, tick.ymd, tick.weekday, tick.scheduledMs);
+          catchUp = !!sendKey;
+        }
         if (!sendKey) {
           noMatch++;
           continue;
         }
 
-        const userIdFromKey = name.startsWith('sub:') ? name.slice(4) : '';
-        if (userIdFromKey && env.USER_ACCOUNT) {
-          doReads++;
-          const profile = await fetchUserAccountDataById(env, userIdFromKey);
-          if (!profile) {
-            skipped++;
-            continue;
-          }
-          const livePrefs = normalizeSportsDigestPrefs(profile?.emailPreferences?.sportsDigest);
-          if (!livePrefs.enabled) {
-            optedOut++;
-            continue;
-          }
-          if (!hasConfirmedEmailForProductMail(profile)) {
-            skipped++;
-            continue;
-          }
-          const liveEmail = normalizeEmail(profile.email || raw.email || '');
-          if (!liveEmail || !isLikelyRealEmail(liveEmail)) {
-            skipped++;
-            continue;
-          }
-          raw.email = liveEmail;
-          if (profile.username) raw.username = profile.username;
-          raw.includeTopHeadlines = livePrefs.includeTopHeadlines === true;
-          raw.frequency = livePrefs.frequency;
-          raw.customTimes = livePrefs.frequency === 'custom' ? livePrefs.customTimes : [];
-          raw.customDays = livePrefs.customDays;
-          if (livePrefs.teams.length) raw.teams = livePrefs.teams;
-        }
-
-        // Drop expired/unknown team ids (e.g. World Cup after availability window).
-        const sendTeams = normalizeTeamIdsOrdered(raw.teams);
-        if (!sendTeams.length) {
-          skipped++;
-          console.warn('Sports digest skip — no valid teams left', name, raw.teams);
-          continue;
-        }
-        raw.teams = sendTeams;
-
         const sinceMs = resolveSubscriberSinceMs(raw, tick.scheduledMs);
-        // Large team lists + top headlines blow the Workers subrequest budget.
-        const includeTopHeadlines = raw.includeTopHeadlines === true && raw.teams.length <= 6;
-        const content = await fetchSportsDigestEmailContent(env, {
-          teams: raw.teams,
-          username: raw.username || 'there',
+        candidates.push({
+          name,
+          raw,
+          sendKey,
+          catchUp,
           sinceMs,
-          includeTopHeadlines,
+          // Stuck / catch-up digests first so a CPU kill mid-tick does not starve them.
+          priority: catchUp ? 0 : 1,
+          ageMs: tick.scheduledMs - sinceMs,
+          teamCount: Array.isArray(raw.teams) ? raw.teams.length : 0,
         });
-        await dispatchTransactionalEmail(env, {
-          to: raw.email,
-          subject: content.subject,
-          html: content.html,
-          text: content.text,
-          fromAddr: 'caleb@ahrenslabs.com',
-          fromName: 'Digest',
-        });
-        const updated = applySendKey(raw, sendKey, tick.scheduledMs);
-        await env.SPORTS_DIGEST_KV.put(name, JSON.stringify({ ...updated, email: raw.email, username: raw.username }));
-        sent++;
-        console.log('Sports digest sent', { to: raw.email, sendKey, teams: raw.teams.length });
       } catch (e) {
-        failed++;
-        console.error('Sports digest send failed', name, e?.message || e);
+        skipped++;
+        console.error('Sports digest candidate scan failed', name, e?.message || e);
       }
     }
     cursor = list.list_complete ? undefined : list.cursor;
   } while (cursor);
+
+  candidates.sort((a, b) => {
+    if (a.priority !== b.priority) return a.priority - b.priority;
+    if (b.ageMs !== a.ageMs) return b.ageMs - a.ageMs;
+    return b.teamCount - a.teamCount;
+  });
+
+  const due = candidates.slice(0, SPORTS_DIGEST_MAX_SENDS_PER_TICK);
+  const deferred = Math.max(0, candidates.length - due.length);
+
+  let sent = 0;
+  let failed = 0;
+  let optedOut = 0;
+  let doReads = 0;
+
+  // Phase 2: build+send a small batch (CPU-safe).
+  for (const cand of due) {
+    const { name, sendKey } = cand;
+    let raw = cand.raw;
+    try {
+      const userIdFromKey = name.startsWith('sub:') ? name.slice(4) : '';
+      if (userIdFromKey && env.USER_ACCOUNT) {
+        doReads++;
+        const profile = await fetchUserAccountDataById(env, userIdFromKey);
+        if (!profile) {
+          skipped++;
+          continue;
+        }
+        const livePrefs = normalizeSportsDigestPrefs(profile?.emailPreferences?.sportsDigest);
+        if (!livePrefs.enabled) {
+          optedOut++;
+          continue;
+        }
+        if (!hasConfirmedEmailForProductMail(profile)) {
+          skipped++;
+          continue;
+        }
+        const liveEmail = normalizeEmail(profile.email || raw.email || '');
+        if (!liveEmail || !isLikelyRealEmail(liveEmail)) {
+          skipped++;
+          continue;
+        }
+        raw.email = liveEmail;
+        if (profile.username) raw.username = profile.username;
+        raw.includeTopHeadlines = livePrefs.includeTopHeadlines === true;
+        raw.frequency = livePrefs.frequency;
+        raw.customTimes = livePrefs.frequency === 'custom' ? livePrefs.customTimes : [];
+        raw.customDays = livePrefs.customDays;
+        if (livePrefs.teams.length) raw.teams = livePrefs.teams;
+      }
+
+      const sendTeams = normalizeTeamIdsOrdered(raw.teams);
+      if (!sendTeams.length) {
+        skipped++;
+        console.warn('Sports digest skip — no valid teams left', name, raw.teams);
+        continue;
+      }
+      raw.teams = sendTeams;
+
+      const sinceMs = resolveSubscriberSinceMs(raw, tick.scheduledMs);
+      const includeTopHeadlines =
+        raw.includeTopHeadlines === true && raw.teams.length <= SPORTS_DIGEST_TOP_HEADLINES_MAX_TEAMS;
+      const content = await fetchSportsDigestEmailContent(env, {
+        teams: raw.teams,
+        username: raw.username || 'there',
+        sinceMs,
+        includeTopHeadlines,
+      });
+      await dispatchTransactionalEmail(env, {
+        to: raw.email,
+        subject: content.subject,
+        html: content.html,
+        text: content.text,
+        fromAddr: 'caleb@ahrenslabs.com',
+        fromName: 'Digest',
+      });
+      const updated = applySendKey(raw, sendKey, tick.scheduledMs);
+      await env.SPORTS_DIGEST_KV.put(name, JSON.stringify({ ...updated, email: raw.email, username: raw.username }));
+      sent++;
+      console.log('Sports digest sent', {
+        to: raw.email,
+        sendKey,
+        teams: raw.teams.length,
+        lookbackHours: Math.round((tick.scheduledMs - sinceMs) / 3600000),
+        includeTopHeadlines,
+        catchUp: cand.catchUp === true,
+      });
+    } catch (e) {
+      failed++;
+      console.error('Sports digest send failed', name, e?.message || e);
+    }
+  }
 
   console.log('Sports digest cron', {
     sent,
@@ -10894,6 +11108,8 @@ async function handleSportsDigestScheduledCron(event, env) {
     noMatch,
     optedOut,
     doReads,
+    due: candidates.length,
+    deferred,
     cron: cronExpr,
     central: `${tick.ymd} ${tick.hm}`,
     utcHm: tick.utcHm,

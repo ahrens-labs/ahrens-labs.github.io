@@ -13,7 +13,11 @@ import {
 /** Bump when schedule/dedup semantics change (e.g. America/Chicago DST). Clears stale send locks. */
 export const SPORTS_DIGEST_SCHEDULE_EPOCH = 2;
 export const SPORTS_DIGEST_QUARTER_CRON = '0,15,30,45 * * * *';
-const DEFAULT_DIGEST_SINCE_MS = 12 * 60 * 60 * 1000;
+/** Max news lookback — keeps catch-up / stuck subscribers under Workers limits. */
+export const MAX_DIGEST_LOOKBACK_MS = 12 * 60 * 60 * 1000;
+const DEFAULT_DIGEST_SINCE_MS = MAX_DIGEST_LOOKBACK_MS;
+/** Cron: skip top-headline ESPN fan-out when the team list is already heavy. */
+export const SPORTS_DIGEST_TOP_HEADLINES_MAX_TEAMS = 4;
 const SLOT_MATCH_MS = 2 * 60 * 1000;
 function normalizeHm(t) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim());
@@ -47,23 +51,15 @@ export function migrateSubscriberSendState(sub) {
   };
 }
 
-export function subscriberAlreadySent(sub, sendKey, _ymd, _hm, scheduledMs) {
+export function subscriberAlreadySent(sub, sendKey, _ymd, _hm, _scheduledMs) {
   if (sub?.scheduleEpoch !== SPORTS_DIGEST_SCHEDULE_EPOCH) return false;
+  // Calendar slot key is authoritative — catch-up ticks must not resend because their
+  // cron scheduledMs differs from the original slot instant.
   const slots = Array.isArray(sub.lastSentSlots) ? sub.lastSentSlots : [];
   for (const slot of slots) {
-    if (!slot || slot.key !== sendKey) continue;
-    if (typeof slot.scheduledMs === 'number' && typeof scheduledMs === 'number') {
-      if (Math.abs(slot.scheduledMs - scheduledMs) <= SLOT_MATCH_MS) return true;
-      continue;
-    }
-    return true;
+    if (slot && slot.key === sendKey) return true;
   }
-  if (Array.isArray(sub.lastSentKeys) && sub.lastSentKeys.includes(sendKey)) {
-    const slotMs = parseSendKeyToUtcMs(sendKey);
-    if (slotMs !== null && typeof scheduledMs === 'number' && Math.abs(slotMs - scheduledMs) <= SLOT_MATCH_MS) {
-      return true;
-    }
-  }
+  if (Array.isArray(sub.lastSentKeys) && sub.lastSentKeys.includes(sendKey)) return true;
   return false;
 }
 
@@ -77,6 +73,28 @@ export function subscriberSendKey(sub, ymd, hm, weekday, scheduledMs) {
   const key = buildSendKey(ymd, tickHm);
   if (subscriberAlreadySent(sub, key, ymd, tickHm, scheduledMs)) return null;
   return key;
+}
+
+/**
+ * Latest schedule slot already due today (Central) that has not been marked sent.
+ * Used so a failed 06:00 can recover on a later quarter-hour with a capped news window.
+ */
+export function subscriberMissedSlotSendKey(sub, ymd, weekday, scheduledMs) {
+  if (typeof scheduledMs !== 'number' || !Number.isFinite(scheduledMs)) return null;
+  const tickHm = chicagoTimeHm(scheduledMs);
+  if (!tickHm || !isQuarterHourHm(tickHm)) return null;
+  const { times, days } = resolveSubscriberSchedule(sub);
+  if (!times.length || weekday < 0 || !days.includes(weekday)) return null;
+
+  let bestHm = null;
+  for (const hm of times) {
+    const slotHm = normalizeHm(hm);
+    if (!slotHm || slotHm > tickHm) continue;
+    const key = buildSendKey(ymd, slotHm);
+    if (subscriberAlreadySent(sub, key, ymd, slotHm, scheduledMs)) continue;
+    if (bestHm === null || slotHm > bestHm) bestHm = slotHm;
+  }
+  return bestHm ? buildSendKey(ymd, bestHm) : null;
 }
 
 export function applySendKey(sub, sendKey, scheduledMs) {
@@ -104,9 +122,13 @@ export function parseSendKeyToUtcMs(sendKey) {
   return centralLocalToUtcMs(m[1], m[2]);
 }
 
-/** News/social window start: last successful send, or 12h fallback for first digest. */
+/**
+ * News window start: last successful send, floored to a max lookback.
+ * Stuck subscribers (days without a send) only get recent articles — never a multi-day backlog.
+ */
 export function resolveSubscriberSinceMs(sub, nowMs = Date.now()) {
-  if (!sub || typeof sub !== 'object') return nowMs - DEFAULT_DIGEST_SINCE_MS;
+  const floor = nowMs - MAX_DIGEST_LOOKBACK_MS;
+  if (!sub || typeof sub !== 'object') return floor;
   let best = null;
   const keys = Array.isArray(sub.lastSentKeys) ? sub.lastSentKeys : [];
   for (const k of keys) {
@@ -125,8 +147,8 @@ export function resolveSubscriberSinceMs(sub, nowMs = Date.now()) {
     const ms = parseSendKeyToUtcMs(`${sub.lastSentWeeklyYmd}|06:00`);
     if (ms !== null && ms <= nowMs && (best === null || ms > best)) best = ms;
   }
-  if (best === null) return nowMs - DEFAULT_DIGEST_SINCE_MS;
-  return best;
+  if (best === null) return floor;
+  return Math.max(best, floor);
 }
 
 /** @returns {{ ymd: string, hm: string, weekday: number, utcHm: string } | null} */
