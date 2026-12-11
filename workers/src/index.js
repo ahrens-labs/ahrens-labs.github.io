@@ -10978,6 +10978,14 @@ async function handleSportsDigestScheduledCron(event, env) {
         raw.email = legacyTo;
         raw = migrateSubscriberSendState(raw);
 
+        // Drop expired/unknown teams in the cheap scan so they never consume a send slot.
+        const scanTeams = normalizeTeamIdsOrdered(raw.teams);
+        if (!scanTeams.length) {
+          skipped++;
+          continue;
+        }
+        raw.teams = scanTeams;
+
         let sendKey = subscriberSendKey(raw, tick.ymd, tick.hm, tick.weekday, tick.scheduledMs);
         let catchUp = false;
         if (!sendKey) {
@@ -10996,8 +11004,8 @@ async function handleSportsDigestScheduledCron(event, env) {
           sendKey,
           catchUp,
           sinceMs,
-          // Stuck / catch-up digests first so a CPU kill mid-tick does not starve them.
-          priority: catchUp ? 0 : 1,
+          // Exact on-the-hour slots first — catch-ups fill later quarter-hours.
+          priority: catchUp ? 1 : 0,
           ageMs: tick.scheduledMs - sinceMs,
           teamCount: Array.isArray(raw.teams) ? raw.teams.length : 0,
         });
@@ -11015,16 +11023,17 @@ async function handleSportsDigestScheduledCron(event, env) {
     return b.teamCount - a.teamCount;
   });
 
-  const due = candidates.slice(0, SPORTS_DIGEST_MAX_SENDS_PER_TICK);
-  const deferred = Math.max(0, candidates.length - due.length);
-
   let sent = 0;
   let failed = 0;
   let optedOut = 0;
   let doReads = 0;
+  let attempted = 0;
 
-  // Phase 2: build+send a small batch (CPU-safe).
-  for (const cand of due) {
+  // Phase 2: keep walking the queue until we land MAX successful sends (skips/failures
+  // must not burn the only free-plan slot for the tick).
+  for (const cand of candidates) {
+    if (sent >= SPORTS_DIGEST_MAX_SENDS_PER_TICK) break;
+    attempted++;
     const { name, sendKey } = cand;
     let raw = cand.raw;
     try {
@@ -11101,6 +11110,8 @@ async function handleSportsDigestScheduledCron(event, env) {
     }
   }
 
+  const deferred = Math.max(0, candidates.length - attempted);
+
   console.log('Sports digest cron', {
     sent,
     failed,
@@ -11109,6 +11120,7 @@ async function handleSportsDigestScheduledCron(event, env) {
     optedOut,
     doReads,
     due: candidates.length,
+    attempted,
     deferred,
     cron: cronExpr,
     central: `${tick.ymd} ${tick.hm}`,
