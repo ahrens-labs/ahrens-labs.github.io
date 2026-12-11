@@ -13,12 +13,33 @@ import {
 /** Bump when schedule/dedup semantics change (e.g. America/Chicago DST). Clears stale send locks. */
 export const SPORTS_DIGEST_SCHEDULE_EPOCH = 2;
 export const SPORTS_DIGEST_QUARTER_CRON = '0,15,30,45 * * * *';
-/** Max news lookback — keeps catch-up / stuck subscribers under Workers limits. */
+/** Default / twice-daily lookback — keeps catch-up under Workers limits. */
 export const MAX_DIGEST_LOOKBACK_MS = 12 * 60 * 60 * 1000;
+/** Once-daily (morning/evening/noon) and sparse custom schedules. */
+export const MAX_DIGEST_LOOKBACK_DAILY_MS = 24 * 60 * 60 * 1000;
+/** Weekly catch-up still caps at one day of news (not a full week backlog). */
+export const MAX_DIGEST_LOOKBACK_WEEKLY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_DIGEST_SINCE_MS = MAX_DIGEST_LOOKBACK_MS;
 /** Cron: skip top-headline ESPN fan-out when the team list is already heavy. */
 export const SPORTS_DIGEST_TOP_HEADLINES_MAX_TEAMS = 4;
 const SLOT_MATCH_MS = 2 * 60 * 1000;
+
+/** Max news window for this subscriber's cadence (not how far a stuck backlog may go). */
+export function maxLookbackMsForSubscriber(sub) {
+  const frequency = typeof sub?.frequency === 'string' ? sub.frequency : '';
+  if (frequency === 'weekly') return MAX_DIGEST_LOOKBACK_WEEKLY_MS;
+  if (frequency === 'morning' || frequency === 'evening' || frequency === 'noon') {
+    return MAX_DIGEST_LOOKBACK_DAILY_MS;
+  }
+  if (frequency === 'custom') {
+    const { times } = resolveSubscriberSchedule(sub);
+    if (times.length <= 1) return MAX_DIGEST_LOOKBACK_DAILY_MS;
+    // Multiple custom times/day → treat like twice-daily (12h ceiling).
+    return MAX_DIGEST_LOOKBACK_MS;
+  }
+  // twice_daily and unknown → 12h
+  return MAX_DIGEST_LOOKBACK_MS;
+}
 function normalizeHm(t) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim());
   if (!m) return null;
@@ -123,11 +144,13 @@ export function parseSendKeyToUtcMs(sendKey) {
 }
 
 /**
- * News window start: last successful send, floored to a max lookback.
- * Stuck subscribers (days without a send) only get recent articles — never a multi-day backlog.
+ * News window start: last successful send, floored to a cadence-aware max lookback.
+ * Stuck subscribers only get recent articles — never a multi-day backlog.
+ * Once-daily → up to 24h; twice-daily → up to 12h.
  */
 export function resolveSubscriberSinceMs(sub, nowMs = Date.now()) {
-  const floor = nowMs - MAX_DIGEST_LOOKBACK_MS;
+  const maxLookback = maxLookbackMsForSubscriber(sub);
+  const floor = nowMs - maxLookback;
   if (!sub || typeof sub !== 'object') return floor;
   let best = null;
   const keys = Array.isArray(sub.lastSentKeys) ? sub.lastSentKeys : [];
