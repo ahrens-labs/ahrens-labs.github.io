@@ -35,6 +35,7 @@ import {
   MAX_DIGEST_LOOKBACK_MS,
   migrateSubscriberSendState,
   resolveSubscriberSinceMs,
+  subscriberAlreadySent,
   SPORTS_DIGEST_QUARTER_CRON,
   SPORTS_DIGEST_SCHEDULE_EPOCH,
   SPORTS_DIGEST_TOP_HEADLINES_MAX_TEAMS,
@@ -196,6 +197,10 @@ export default {
         return handleSportsDigestSendNow(request, env, corsHeaders);
       } else if (path === '/api/sports-digest-force-send' && request.method === 'POST') {
         return handleSportsDigestForceSend(request, env, corsHeaders);
+      } else if (path === '/api/internal/sports-digest-prepare' && request.method === 'POST') {
+        return handleSportsDigestInternalPrepare(request, env);
+      } else if (path === '/api/internal/sports-digest-deliver' && request.method === 'POST') {
+        return handleSportsDigestInternalDeliver(request, env);
       } else if (path === '/api/resend-welcome-email' && request.method === 'POST') {
         return handleResendWelcomeEmail(request, env, corsHeaders);
       } else if (path === '/api/send-daily-challenges-now' && request.method === 'POST') {
@@ -503,7 +508,8 @@ export default {
       (async () => {
         await maybeAutoBackfillTetherD1(env);
         await handleScheduledCron(controller, env);
-        await handleSportsDigestScheduledCron(controller, env);
+        // Digest builds run on sports-digest cron — chess-accounts scheduled CPU
+        // was exceeding resources (~2s) before any mail could send.
         await processScheduledFantasyWaivers(env);
       })().catch((err) => {
         console.error('scheduled cron failed', err?.stack || err?.message || err);
@@ -3512,6 +3518,174 @@ async function handleSportsDigestSendNow(request, env, corsHeaders) {
     JSON.stringify({ success: true, to: email, kvSynced, teamCount: teams.length }),
     { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
   );
+}
+
+function sportsDigestInternalSecretOk(request, env) {
+  const provided = request.headers.get('X-Internal-Secret') || request.headers.get('X-Test-Secret') || '';
+  const expected =
+    (typeof env.SPORTS_DIGEST_INTERNAL_SECRET === 'string' && env.SPORTS_DIGEST_INTERNAL_SECRET) ||
+    (typeof env.TEST_SECRET === 'string' && env.TEST_SECRET) ||
+    '';
+  return !!(expected && timingSafeEqualStrings(provided, expected));
+}
+
+function sportsDigestInternalJson(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+async function readSportsDigestInternalBody(request) {
+  try {
+    const body = await request.json();
+    return body && typeof body === 'object' ? body : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Authorize one scheduled Digest candidate and return live prefs for the build.
+ * Auth: X-Internal-Secret (TEST_SECRET / SPORTS_DIGEST_INTERNAL_SECRET).
+ */
+async function handleSportsDigestInternalPrepare(request, env) {
+  if (!sportsDigestInternalSecretOk(request, env)) {
+    return sportsDigestInternalJson({ ok: false, error: 'Unauthorized' }, 401);
+  }
+  if (!env.SPORTS_DIGEST_KV) {
+    return sportsDigestInternalJson({ ok: false, error: 'SPORTS_DIGEST_KV is not bound' }, 503);
+  }
+  const body = await readSportsDigestInternalBody(request);
+  const key = String(body.key || '');
+  const sendKey = String(body.sendKey || '');
+  if (!key.startsWith('sub:') || !/^\d{4}-\d{2}-\d{2}\|\d{2}:\d{2}$/.test(sendKey)) {
+    return sportsDigestInternalJson({ ok: false, error: 'Invalid candidate' }, 400);
+  }
+  let raw = await env.SPORTS_DIGEST_KV.get(key, 'json');
+  if (!raw || typeof raw !== 'object') {
+    return sportsDigestInternalJson({ ok: true, skip: true, reason: 'missing' });
+  }
+  raw = migrateSubscriberSendState(raw);
+  if (subscriberAlreadySent(raw, sendKey)) {
+    return sportsDigestInternalJson({ ok: true, skip: true, reason: 'already_sent' });
+  }
+
+  const userId = key.slice(4);
+  let email = normalizeEmail(raw.email || '');
+  let username = raw.username || 'there';
+  let teams = normalizeTeamIdsOrdered(raw.teams);
+  let frequency = raw.frequency;
+  let customTimes = Array.isArray(raw.customTimes) ? raw.customTimes : [];
+  let includeTopHeadlines = raw.includeTopHeadlines === true;
+
+  if (userId && env.USER_ACCOUNT) {
+    const profile = await fetchUserAccountDataById(env, userId);
+    if (!profile) return sportsDigestInternalJson({ ok: true, skip: true, reason: 'no_profile' });
+    const livePrefs = normalizeSportsDigestPrefs(profile?.emailPreferences?.sportsDigest);
+    if (!livePrefs.enabled) return sportsDigestInternalJson({ ok: true, skip: true, reason: 'opted_out' });
+    if (!hasConfirmedEmailForProductMail(profile)) {
+      return sportsDigestInternalJson({ ok: true, skip: true, reason: 'unverified' });
+    }
+    const liveEmail = normalizeEmail(profile.email || email);
+    if (!liveEmail || !isLikelyRealEmail(liveEmail)) {
+      return sportsDigestInternalJson({ ok: true, skip: true, reason: 'bad_email' });
+    }
+    email = liveEmail;
+    if (profile.username) username = profile.username;
+    if (livePrefs.teams.length) teams = livePrefs.teams;
+    frequency = livePrefs.frequency;
+    customTimes = livePrefs.frequency === 'custom' ? livePrefs.customTimes : [];
+    includeTopHeadlines = livePrefs.includeTopHeadlines === true;
+  }
+
+  if (!email || !isLikelyRealEmail(email)) {
+    return sportsDigestInternalJson({ ok: true, skip: true, reason: 'bad_email' });
+  }
+  teams = normalizeTeamIdsOrdered(teams);
+  if (!teams.length) return sportsDigestInternalJson({ ok: true, skip: true, reason: 'no_teams' });
+
+  return sportsDigestInternalJson({
+    ok: true,
+    email,
+    username,
+    teams,
+    frequency,
+    customTimes,
+    includeTopHeadlines,
+  });
+}
+
+/**
+ * Send a built Digest and mark the schedule slot sent.
+ * Auth: X-Internal-Secret (TEST_SECRET / SPORTS_DIGEST_INTERNAL_SECRET).
+ */
+async function handleSportsDigestInternalDeliver(request, env) {
+  if (!sportsDigestInternalSecretOk(request, env)) {
+    return sportsDigestInternalJson({ ok: false, error: 'Unauthorized' }, 401);
+  }
+  if (!env.SPORTS_DIGEST_KV) {
+    return sportsDigestInternalJson({ ok: false, error: 'SPORTS_DIGEST_KV is not bound' }, 503);
+  }
+  const body = await readSportsDigestInternalBody(request);
+  const key = String(body.key || '');
+  const sendKey = String(body.sendKey || '');
+  const subject = typeof body.subject === 'string' ? body.subject : '';
+  const html = typeof body.html === 'string' ? body.html : '';
+  const text = typeof body.text === 'string' ? body.text : '';
+  const scheduledMs = typeof body.scheduledMs === 'number' && Number.isFinite(body.scheduledMs) ? body.scheduledMs : Date.now();
+  if (!key.startsWith('sub:') || !/^\d{4}-\d{2}-\d{2}\|\d{2}:\d{2}$/.test(sendKey) || !subject || !html) {
+    return sportsDigestInternalJson({ ok: false, error: 'Invalid delivery payload' }, 400);
+  }
+
+  let raw = await env.SPORTS_DIGEST_KV.get(key, 'json');
+  if (!raw || typeof raw !== 'object') {
+    return sportsDigestInternalJson({ ok: true, skipped: true, reason: 'missing' });
+  }
+  raw = migrateSubscriberSendState(raw);
+  if (subscriberAlreadySent(raw, sendKey)) {
+    return sportsDigestInternalJson({ ok: true, skipped: true, reason: 'already_sent' });
+  }
+
+  const userId = key.slice(4);
+  let email = normalizeEmail(raw.email || '');
+  let username = raw.username || 'there';
+  if (userId && env.USER_ACCOUNT) {
+    const profile = await fetchUserAccountDataById(env, userId);
+    if (!profile) return sportsDigestInternalJson({ ok: true, skipped: true, reason: 'no_profile' });
+    const livePrefs = normalizeSportsDigestPrefs(profile?.emailPreferences?.sportsDigest);
+    if (!livePrefs.enabled) return sportsDigestInternalJson({ ok: true, skipped: true, reason: 'opted_out' });
+    if (!hasConfirmedEmailForProductMail(profile)) {
+      return sportsDigestInternalJson({ ok: true, skipped: true, reason: 'unverified' });
+    }
+    const liveEmail = normalizeEmail(profile.email || email);
+    if (!liveEmail || !isLikelyRealEmail(liveEmail)) {
+      return sportsDigestInternalJson({ ok: true, skipped: true, reason: 'bad_email' });
+    }
+    email = liveEmail;
+    if (profile.username) username = profile.username;
+  }
+  if (!email || !isLikelyRealEmail(email)) {
+    return sportsDigestInternalJson({ ok: true, skipped: true, reason: 'bad_email' });
+  }
+
+  try {
+    await dispatchTransactionalEmail(env, {
+      to: email,
+      subject,
+      html,
+      text,
+      fromAddr: 'caleb@ahrenslabs.com',
+      fromName: 'Digest',
+    });
+  } catch (e) {
+    const summary = summarizeEmailSendError(e);
+    return sportsDigestInternalJson({ ok: false, error: summary.message, code: summary.code }, 500);
+  }
+
+  const updated = applySendKey(raw, sendKey, scheduledMs);
+  await env.SPORTS_DIGEST_KV.put(key, JSON.stringify({ ...updated, email, username }));
+  return sportsDigestInternalJson({ ok: true, to: email, sendKey });
 }
 
 /**
