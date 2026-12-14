@@ -38,7 +38,6 @@ import {
   subscriberAlreadySent,
   SPORTS_DIGEST_QUARTER_CRON,
   SPORTS_DIGEST_SCHEDULE_EPOCH,
-  SPORTS_DIGEST_TOP_HEADLINES_MAX_TEAMS,
   subscriberMissedSlotSendKey,
   subscriberSendKey,
 } from './sports-digest-send.js';
@@ -3781,8 +3780,7 @@ async function handleSportsDigestForceSend(request, env, corsHeaders) {
     `${ymd}|force`;
 
   const sinceMs = resolveSubscriberSinceMs(raw, nowMs);
-  const includeTopHeadlines =
-    raw.includeTopHeadlines === true && raw.teams.length <= SPORTS_DIGEST_TOP_HEADLINES_MAX_TEAMS;
+  const includeTopHeadlines = raw.includeTopHeadlines === true;
 
   let content;
   try {
@@ -11251,8 +11249,7 @@ async function handleSportsDigestScheduledCron(event, env) {
       raw.teams = sendTeams;
 
       const sinceMs = resolveSubscriberSinceMs(raw, tick.scheduledMs);
-      const includeTopHeadlines =
-        raw.includeTopHeadlines === true && raw.teams.length <= SPORTS_DIGEST_TOP_HEADLINES_MAX_TEAMS;
+      const includeTopHeadlines = raw.includeTopHeadlines === true;
       const content = await fetchSportsDigestEmailContent(env, {
         teams: raw.teams,
         username: raw.username || 'there',
