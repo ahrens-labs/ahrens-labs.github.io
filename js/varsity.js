@@ -52,23 +52,11 @@
     return Array.from({ length: 12 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 36)]).join('');
   }
 
+  // Local-only while admin-testing — do not touch BoardSaves / UserAccount DO.
   function save() {
     if (!G || G.mode !== 'local') return;
     const data = { mode: 'local', state: G.state, gid: G.gid, moved: true };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* ignore */ }
-    const BS = window.BoardSaves;
-    if (!BS) return;
-    if (G.state.phase === 'over') {
-      if (BS.list('varsity').some((m) => m.id === G.gid)) BS.remove('varsity', G.gid);
-      return;
-    }
-    BS.put('varsity', G.gid, data, {
-      mode: G.state.players.filter((p) => !p.ai).length > 1 ? 'local' : 'ai',
-      names: G.state.players.filter((p) => !p.ai).map((p) => p.name),
-      round: G.state.week,
-      rounds: E.WEEKS,
-      moved: true,
-    });
   }
 
   function toast(html, ms = 2800) {
