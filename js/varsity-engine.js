@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
 
-  const SAVE_V = 5;
+  const SAVE_V = 6;
   const PORTRAIT_LOOKS = 24;
   const WEEKS = 12;
   const ROSTER_SIZE = 8;
@@ -500,39 +500,180 @@
     return `Q${seg + 1}`;
   }
 
-  function segmentPoints(sportId, base, die, oppBase) {
-    const power = base + die * 2;
-    const margin = power - oppBase;
-    const k = sportArtKey(sportId);
-    const cfg = {
-      football: { elite: 7, good: 3 },
-      flag: { elite: 6, good: 3 },
-      basketball: { elite: 10, good: 5 },
-      soccer: { elite: 2, good: 1 },
-      volleyball: { elite: 7, good: 4 },
-      baseball: { elite: 3, good: 1 },
-      softball: { elite: 3, good: 1 },
-    }[k] || { elite: 6, good: 3 };
-    if (die <= 1) return 0;
-    if (die === 6 || margin >= 6) return cfg.elite;
-    if (die >= 4 || margin >= 2) return cfg.good;
-    if (die === 3) return Math.max(0, Math.floor(cfg.good / 2));
-    return 0;
+  function pushPlay(out, label, text, homePts, awayPts, side, kind) {
+    out.push({
+      label,
+      text,
+      homePts: homePts || 0,
+      awayPts: awayPts || 0,
+      side: side || null,
+      kind: kind || 'play',
+    });
   }
 
-  function playLine(sportId, side, pts) {
-    if (!pts) return `${side} stalls.`;
+  function simFootballPeriod(state, label, home, away, hPow, aPow, flag) {
+    const plays = [];
+    let homePts = 0;
+    let awayPts = 0;
+    let ball = hPow >= aPow ? 'home' : 'away';
+    const drives = 3 + rint(state, 3);
+    for (let d = 0; d < drives; d++) {
+      const offPow = ball === 'home' ? hPow : aPow;
+      const defPow = ball === 'home' ? aPow : hPow;
+      const offName = ball === 'home' ? home : away;
+      const defName = ball === 'home' ? away : home;
+      const margin = offPow + rint(state, 6) - (defPow + rint(state, 6));
+      if (margin >= 9) {
+        const td = flag ? 6 : 6;
+        const pat = rint(state, 6) >= 3 ? 1 : 0;
+        const pts = td + pat;
+        if (ball === 'home') homePts += pts;
+        else awayPts += pts;
+        pushPlay(plays, label, `${offName} ${flag ? 'flag pull TD' : 'touchdown'}${pat ? ' + extra point' : ' — PAT missed'}.`, ball === 'home' ? pts : 0, ball === 'away' ? pts : 0, ball, 'td');
+      } else if (margin >= 4) {
+        if (ball === 'home') homePts += 3;
+        else awayPts += 3;
+        pushPlay(plays, label, `${offName} splits the uprights — field goal.`, ball === 'home' ? 3 : 0, ball === 'away' ? 3 : 0, ball, 'fg');
+      } else if (margin <= -3) {
+        pushPlay(plays, label, `${defName} picks it off — drive dies.`, 0, 0, ball === 'home' ? 'away' : 'home', 'turnover');
+        ball = ball === 'home' ? 'away' : 'home';
+        continue;
+      } else {
+        pushPlay(plays, label, `${offName} stalls — punt away.`, 0, 0, null, 'punt');
+      }
+      ball = ball === 'home' ? 'away' : 'home';
+    }
+    return { homePts, awayPts, plays };
+  }
+
+  function simBasketballPeriod(state, label, home, away, hPow, aPow) {
+    const plays = [];
+    let homePts = 0;
+    let awayPts = 0;
+    const possessions = 5 + rint(state, 4) + Math.floor((hPow + aPow) / 8);
+    let ball = 'home';
+    for (let p = 0; p < possessions; p++) {
+      const offPow = ball === 'home' ? hPow : aPow;
+      const defPow = ball === 'home' ? aPow : hPow;
+      const offName = ball === 'home' ? home : away;
+      const margin = offPow + rint(state, 6) - (defPow + rint(state, 4));
+      let pts = 0;
+      let kind = 'miss';
+      if (margin >= 7 && rint(state, 6) >= 4) {
+        pts = 3;
+        kind = '3pt';
+        pushPlay(plays, label, `${offName} drains a three!`, ball === 'home' ? 3 : 0, ball === 'away' ? 3 : 0, ball, kind);
+      } else if (margin >= 3) {
+        pts = 2;
+        kind = '2pt';
+        pushPlay(plays, label, `${offName} finishes at the rim for two.`, ball === 'home' ? 2 : 0, ball === 'away' ? 2 : 0, ball, kind);
+      } else if (margin <= -4 && rint(state, 6) >= 5) {
+        const defName = ball === 'home' ? away : home;
+        pts = 2;
+        kind = 'fastbreak';
+        if (ball === 'home') awayPts += 2;
+        else homePts += 2;
+        pushPlay(plays, label, `${defName} steals and scores on the break!`, ball === 'home' ? 0 : 2, ball === 'away' ? 0 : 2, ball === 'home' ? 'away' : 'home', kind);
+        continue;
+      } else if (p === possessions - 1) {
+        pushPlay(plays, label, `${offName} bricks a jumper — defensive board.`, 0, 0, null, 'miss');
+      }
+      if (ball === 'home') homePts += pts;
+      else awayPts += pts;
+      ball = ball === 'home' ? 'away' : 'home';
+    }
+    return { homePts, awayPts, plays };
+  }
+
+  function simSoccerPeriod(state, label, home, away, hPow, aPow) {
+    const plays = [];
+    let homePts = 0;
+    let awayPts = 0;
+    const chances = 2 + rint(state, 3);
+    for (let c = 0; c < chances; c++) {
+      const atk = c % 2 === 0 ? 'home' : 'away';
+      const offPow = atk === 'home' ? hPow : aPow;
+      const defPow = atk === 'home' ? aPow : hPow;
+      const offName = atk === 'home' ? home : away;
+      const shot = offPow + rint(state, 6) - (defPow + rint(state, 4));
+      if (shot >= 7) {
+        if (atk === 'home') homePts += 1;
+        else awayPts += 1;
+        pushPlay(plays, label, `GOAL! ${offName} buries it top shelf!`, atk === 'home' ? 1 : 0, atk === 'away' ? 1 : 0, atk, 'goal');
+      } else if (shot >= 4) {
+        pushPlay(plays, label, `${offName} forces a save — corner cleared.`, 0, 0, null, 'save');
+      } else {
+        pushPlay(plays, label, `${offName} loses the ball in midfield.`, 0, 0, null, 'possession');
+      }
+    }
+    return { homePts, awayPts, plays };
+  }
+
+  function simVolleyballSet(state, label, home, away, hPow, aPow, hDie, aDie) {
+    const plays = [];
+    let h = 0;
+    let a = 0;
+    let rallies = 0;
+    while (rallies < 48 && ((h < 25 && a < 25) || Math.abs(h - a) < 2)) {
+      rallies++;
+      const hR = hPow + rint(state, 6) + (hDie >= 4 ? 1 : 0);
+      const aR = aPow + rint(state, 6) + (aDie >= 4 ? 1 : 0);
+      if (hR >= aR) h++;
+      else a++;
+      if (h === 25 || a === 25 || rallies % 8 === 0) {
+        const leader = h > a ? home : a > h ? away : 'Rally';
+        pushPlay(plays, label, `${leader} edges a long rally (${h}-${a}).`, 0, 0, h > a ? 'home' : 'away', 'rally');
+      }
+    }
+    const setWinner = h > a ? 'home' : 'away';
+    pushPlay(plays, label, `Set goes to ${setWinner === 'home' ? home : away} ${h}-${a}.`, 0, 0, setWinner, 'set');
+    return { homePts: h, awayPts: a, setWinner, plays };
+  }
+
+  function simDiamondInning(state, label, home, away, hPow, aPow, hDie, aDie) {
+    const plays = [];
+    let homePts = 0;
+    let awayPts = 0;
+    const topRuns = Math.max(0, Math.min(4, Math.floor((hPow + hDie) / 5) + (rint(state, 6) >= 6 ? 2 : rint(state, 3) >= 5 ? 1 : 0)));
+    const botRuns = Math.max(0, Math.min(4, Math.floor((aPow + aDie) / 5) + (rint(state, 6) >= 6 ? 2 : rint(state, 3) >= 5 ? 1 : 0)));
+    if (topRuns) {
+      homePts += topRuns;
+      pushPlay(plays, label, `${home} bats: ${topRuns === 4 ? 'barrage' : topRuns === 1 ? 'single plates a run' : `${topRuns} runs score`}.`, topRuns, 0, 'home', topRuns >= 3 ? 'homer' : 'run');
+    } else pushPlay(plays, label, `${home} goes down in order.`, 0, 0, null, 'out');
+    if (botRuns) {
+      awayPts += botRuns;
+      pushPlay(plays, label, `${away} answers with ${botRuns} run${botRuns === 1 ? '' : 's'}.`, 0, botRuns, 'away', botRuns >= 3 ? 'homer' : 'run');
+    } else pushPlay(plays, label, `${away} stranded — inning over.`, 0, 0, null, 'out');
+    return { homePts, awayPts, plays };
+  }
+
+  function simulateGamePeriod(state, sportId, seg, hDie, aDie, m) {
     const k = sportArtKey(sportId);
-    const lines = {
-      football: pts >= 7 ? `${side} punches it in for six!` : `${side} splits the uprights.`,
-      flag: pts >= 6 ? `${side} house call — touchdown!` : `${side} breaks a long gainer.`,
-      basketball: pts >= 8 ? `${side} rattles the rim on a run!` : `${side} knocks down a jumper.`,
-      soccer: pts >= 2 ? `${side} buries a strike!` : `${side} taps one past the keeper.`,
-      volleyball: pts >= 6 ? `${side} wins a big rally!` : `${side} scores on the play.`,
-      baseball: pts >= 3 ? `${side} clears the fence!` : `${side} plates a run.`,
-      softball: pts >= 3 ? `${side} sends it deep!` : `${side} scratches a run across.`,
-    };
-    return lines[k] || `${side} scores ${pts}.`;
+    const label = segmentLabel(sportId, seg, gameSegments(sportId));
+    const home = m.homeSchool.split(/\s+/)[0];
+    const away = m.awaySchool.split(/\s+/)[0];
+    const hPow = m.homeBase + hDie * 2;
+    const aPow = m.awayBase + aDie * 2;
+
+    if (k === 'football') return simFootballPeriod(state, label, home, away, hPow, aPow, false);
+    if (k === 'flag') return simFootballPeriod(state, label, home, away, hPow, aPow, true);
+    if (k === 'basketball') return simBasketballPeriod(state, label, home, away, hPow, aPow);
+    if (k === 'soccer') return simSoccerPeriod(state, label, home, away, hPow, aPow);
+    if (k === 'volleyball') return simVolleyballSet(state, label, home, away, hPow, aPow, hDie, aDie);
+    if (k === 'baseball' || k === 'softball') return simDiamondInning(state, label, home, away, hPow, aPow, hDie, aDie);
+    return simBasketballPeriod(state, label, home, away, hPow, aPow);
+  }
+
+  function teamBoardScore(sportId, m) {
+    const k = sportArtKey(sportId);
+    if (k === 'volleyball' && m.setsWon) {
+      return {
+        home: `${m.setsWon.home}`,
+        away: `${m.setsWon.away}`,
+        sub: m.setPts ? `${m.setPts.home}-${m.setPts.away} this set` : '',
+      };
+    }
+    return { home: String(m.score.home), away: String(m.score.away), sub: '' };
   }
 
   function buildMatchups(state, entries) {
@@ -555,6 +696,8 @@
         homeDice: home.dice.slice(),
         awayDice: away.dice.slice(),
         score: { home: 0, away: 0 },
+        setsWon: { home: 0, away: 0 },
+        setPts: { home: 0, away: 0 },
         plays: [],
         finished: false,
       });
@@ -588,29 +731,38 @@
     const dieIx = seg % 2;
     const hDie = m.homeDice[dieIx];
     const aDie = m.awayDice[dieIx];
-    const hPts = segmentPoints(sportId, m.homeBase, hDie, m.awayBase);
-    const aPts = segmentPoints(sportId, m.awayBase, aDie, m.homeBase);
-    m.score.home += hPts;
-    m.score.away += aPts;
+    const k = sportArtKey(sportId);
     const label = segmentLabel(sportId, seg, gameSegments(sportId));
-    m.plays.push({
-      seg,
-      label,
-      homePts: hPts,
-      awayPts: aPts,
-      homeDie: hDie,
-      awayDie: aDie,
-      text: [playLine(sportId, m.homeSchool.split(/\s+/)[0], hPts), playLine(sportId, m.awaySchool.split(/\s+/)[0], aPts)].filter((t) => !t.includes('stalls')).join(' '),
+    const result = simulateGamePeriod(state, sportId, seg, hDie, aDie, m);
+    result.plays.forEach((pl) => {
+      m.plays.push({ seg, ...pl });
     });
-    if (!m.plays[m.plays.length - 1].text) {
-      m.plays[m.plays.length - 1].text = `${label}: defensive stand — no points.`;
+
+    if (k === 'volleyball') {
+      m.setPts = { home: result.homePts, away: result.awayPts };
+      if (result.setWinner === 'home') m.setsWon.home += 1;
+      else if (result.setWinner === 'away') m.setsWon.away += 1;
+      m.score.home = m.setsWon.home;
+      m.score.away = m.setsWon.away;
+      log(state, `${contest.icon} ${label}: set ${result.homePts}-${result.awayPts} · sets ${m.setsWon.home}-${m.setsWon.away}`);
+    } else {
+      m.score.home += result.homePts;
+      m.score.away += result.awayPts;
+      log(state, `${contest.icon} ${label}: ${m.homeSchool} ${m.score.home}, ${m.awaySchool} ${m.score.away}`);
     }
-    log(state, `${contest.icon} ${label}: ${m.homeSchool} ${m.score.home}, ${m.awaySchool} ${m.score.away}`);
+
+    contest._lastPlayAnim = result.plays.filter((p) => p.kind && p.kind !== 'possession' && p.kind !== 'out' && p.kind !== 'miss').slice(-1)[0] || result.plays[result.plays.length - 1];
+
     contest.segment += 1;
-    if (contest.segment >= gameSegments(sportId)) {
+    const volleyDone = k === 'volleyball' && (m.setsWon.home >= 3 || m.setsWon.away >= 3);
+    if (volleyDone || contest.segment >= gameSegments(sportId)) {
       m.finished = true;
-      const win = m.score.home > m.score.away ? m.homeSeat : m.score.away > m.score.home ? m.awaySeat : null;
-      m.winnerSeat = win;
+      if (k !== 'volleyball') {
+        const win = m.score.home > m.score.away ? m.homeSeat : m.score.away > m.score.home ? m.awaySeat : null;
+        m.winnerSeat = win;
+      } else {
+        m.winnerSeat = m.setsWon.home > m.setsWon.away ? m.homeSeat : m.awaySeat;
+      }
       log(state, `${contest.icon} Final — ${m.homeSchool} ${m.score.home}, ${m.awaySchool} ${m.score.away}`);
       contest.matchupIndex += 1;
       contest.segment = 0;
@@ -1034,6 +1186,7 @@
     gameSegments,
     segmentLabel,
     sportArtKey,
+    teamBoardScore,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.VarsityEngine = api;

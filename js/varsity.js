@@ -247,19 +247,136 @@
     return s;
   }
 
+  const COURT_FORM = {
+    basketball: {
+      home: [[20, 72], [28, 58], [14, 48], [32, 40], [22, 28]],
+      away: [[80, 72], [72, 58], [86, 48], [68, 40], [78, 28]],
+    },
+    soccer: {
+      home: [[16, 68], [24, 52], [12, 42], [26, 36], [18, 28]],
+      away: [[84, 68], [76, 52], [88, 42], [74, 36], [82, 28]],
+    },
+    football: {
+      home: [[22, 64], [30, 52], [16, 44], [34, 38], [24, 32]],
+      away: [[78, 64], [70, 52], [84, 44], [66, 38], [76, 32]],
+    },
+    flag: {
+      home: [[22, 64], [30, 52], [16, 44], [34, 38], [24, 32]],
+      away: [[78, 64], [70, 52], [84, 44], [66, 38], [76, 32]],
+    },
+    volleyball: {
+      home: [[26, 78], [34, 62], [20, 50], [38, 42], [28, 32]],
+      away: [[74, 78], [66, 62], [80, 50], [62, 42], [72, 32]],
+    },
+    baseball: {
+      home: [[24, 70], [32, 58], [18, 48], [36, 42], [26, 34]],
+      away: [[76, 70], [68, 58], [82, 48], [64, 42], [74, 34]],
+    },
+    softball: {
+      home: [[24, 70], [32, 58], [18, 48], [36, 42], [26, 34]],
+      away: [[76, 70], [68, 58], [82, 48], [64, 42], [74, 34]],
+    },
+  };
+
+  let courtSimRaf = 0;
+  let courtSimT0 = 0;
+
+  function stopCourtSim() {
+    if (courtSimRaf) cancelAnimationFrame(courtSimRaf);
+    courtSimRaf = 0;
+  }
+
+  function startCourtSim(vk) {
+    stopCourtSim();
+    const layer = document.querySelector('.vc-court-sim');
+    if (!layer) return;
+    courtSimT0 = performance.now();
+    const tick = (t) => {
+      const dt = (t - courtSimT0) / 1000;
+      layer.querySelectorAll('.vc-dot').forEach((el) => {
+        const bx = Number(el.dataset.bx);
+        const by = Number(el.dataset.by);
+        const phase = Number(el.dataset.phase || 0);
+        const amp = el.dataset.side === 'home' ? 3.2 : 3.2;
+        const ox = Math.sin(dt * 1.15 + phase) * amp;
+        const oy = Math.cos(dt * 1.35 + phase * 1.2) * (amp * 0.65);
+        el.style.left = `${bx + ox}%`;
+        el.style.top = `${by + oy}%`;
+      });
+      const ball = layer.querySelector('.vc-sim-ball');
+      if (ball && !ball.classList.contains('vc-sim-ball--strike')) {
+        const bx = Number(ball.dataset.bx || 50);
+        const by = Number(ball.dataset.by || 54);
+        ball.style.left = `${bx + Math.sin(dt * 2.1) * 2.5}%`;
+        ball.style.top = `${by + Math.cos(dt * 1.9) * 1.8}%`;
+      }
+      courtSimRaf = requestAnimationFrame(tick);
+    };
+    courtSimRaf = requestAnimationFrame(tick);
+  }
+
+  function runCourtPlayAnim(play, vk) {
+    const layer = document.querySelector('.vc-court-sim');
+    if (!layer || !play) return;
+    const ball = layer.querySelector('.vc-sim-ball');
+    const atk = play.side || 'home';
+    const goals = {
+      home: { x: 86, y: 42 },
+      away: { x: 14, y: 42 },
+    };
+    const hoop = { x: 50, y: 22 };
+    let target = { x: 50, y: 54 };
+    if (play.kind === 'goal' || play.kind === 'td' || play.kind === 'fg') target = goals[atk];
+    else if (play.kind === '3pt' || play.kind === '2pt' || play.kind === 'fastbreak') target = hoop;
+    else if (play.kind === 'homer' || play.kind === 'run') target = atk === 'home' ? goals.home : goals.away;
+    if (ball) {
+      ball.classList.add('vc-sim-ball--strike');
+      ball.style.left = `${target.x}%`;
+      ball.style.top = `${target.y}%`;
+      window.setTimeout(() => ball.classList.remove('vc-sim-ball--strike'), 900);
+    }
+    layer.querySelectorAll(`.vc-dot-${atk === 'home' ? 'home' : 'away'}`).forEach((el, i) => {
+      el.classList.add('vc-dot-burst');
+      window.setTimeout(() => el.classList.remove('vc-dot-burst'), 700);
+    });
+    const stage = document.querySelector('.vc-venue-stage');
+    if (stage && play.text) {
+      showFieldPlayCallout(G.state.lastResults[G.state.resolveIndex].sportId, play.kind === 'td' || play.kind === 'goal' ? 6 : 4, esc(play.text.split(' ')[0]), true);
+    }
+  }
+
+  function maybeAnimateTeamPlay(c) {
+    if (!c || !c.team || !c._lastPlayAnim) return;
+    const m = E.currentMatchup(c);
+    const key = `${G.state.resolveIndex}:${c.matchupIndex}:${c.segment}:${m ? m.plays.length : 0}`;
+    if (G._courtAnimKey === key) return;
+    G._courtAnimKey = key;
+    runCourtPlayAnim(c._lastPlayAnim, venueKey(c.sportId));
+  }
+
+  function teamCourtSimHtml(m, vk) {
+    if (!m) return '';
+    const form = COURT_FORM[vk] || COURT_FORM.basketball;
+    const hC = G.state.players[m.homeSeat].color;
+    const aC = G.state.players[m.awaySeat].color;
+    const dot = (side, xy, i) => {
+      const [bx, by] = xy;
+      return `<span class="vc-dot vc-dot-${side}" data-side="${side}" data-bx="${bx}" data-by="${by}" data-phase="${i * 1.1}" style="left:${bx}%;top:${by}%;--dc:${side === 'home' ? hC : aC}"></span>`;
+    };
+    const homeDots = form.home.map((xy, i) => dot('home', xy, i)).join('');
+    const awayDots = form.away.map((xy, i) => dot('away', xy, i)).join('');
+    const ball = GAME_BALL[vk] || '⚽';
+    return `<div class="vc-court-sim vc-court-${vk}" aria-hidden="true">
+      <span class="vc-sim-ball" data-bx="50" data-by="54">${ball}</span>
+      ${homeDots}${awayDots}
+    </div>`;
+  }
+
   function fieldActorsHtml(c, focusSeat, vk) {
     if (!c) return '';
+    if (c.team) return teamCourtSimHtml(E.currentMatchup(c), vk);
     let lineup = c.entries || [];
     let slots = FIELD_SLOTS;
-    if (c.team) {
-      const m = E.currentMatchup(c);
-      if (!m) return '';
-      lineup = [
-        teamEntryFromMatchup(m, m.homeSeat),
-        teamEntryFromMatchup(m, m.awaySeat),
-      ];
-      slots = [FIELD_SLOTS[0], FIELD_SLOTS[3]];
-    }
     return lineup.map((e, i) => {
       const ath = athleteByName(e.athlete);
       if (!ath) return '';
@@ -388,7 +505,7 @@
       ? E.segmentLabel(c.sportId, c.segment, c.segments || E.gameSegments(c.sportId))
       : '';
     const dieSub = c.team
-      ? `${period} — ${ath && ath.specialty === c.sportId ? 'Specialist ★ · ' : ''}team possession die`
+      ? `${period} — ${ath && ath.specialty === c.sportId ? 'Specialist ★ · ' : ''}one roll runs the whole period on the court`
       : `${ath && ath.specialty === c.sportId ? 'Specialist ★ · ' : ''}Your performance die ${i + 1} of 2`;
     playD6Roll(
       value,
@@ -809,9 +926,9 @@
     const venueLine = sp ? esc(sp.name.replace(/^(Boys|Girls)\s/, '')) : 'field';
     const watchingAi = upNext && !manualNext && !done;
     const rollHint = manualNext
-      ? `<p class="hint">Your roll: <b>${esc(manualNext.entry.school)}</b> — ${esc(manualNext.entry.athlete)}.</p>
-         <div class="actions" style="margin:.35rem 0 .65rem"><button type="button" class="btn" id="vc-roll-next" ${rollBusy || aiRollBusy ? 'disabled' : ''}>🎲 Roll for your school</button></div>`
-      : (watchingAi ? '<p class="hint">Rivals are playing on the field…</p>' : (done ? '' : '<p class="hint">Waiting for this drive to finish…</p>'));
+      ? `<p class="hint">Your call: <b>${esc(manualNext.entry.school)}</b> — ${esc(manualNext.entry.athlete)}. One roll simulates every possession this ${esc(period.toLowerCase())}.</p>
+         <div class="actions" style="margin:.35rem 0 .65rem"><button type="button" class="btn" id="vc-roll-next" ${rollBusy || aiRollBusy ? 'disabled' : ''}>🎲 Run the period</button></div>`
+      : (watchingAi ? '<p class="hint">Dots are live on the court while rivals roll…</p>' : (done ? '' : '<p class="hint">Waiting for both coaches to lock in…</p>'));
     const liveCls = done ? '' : ' vc-live-play';
     const focusSeat = manualNext ? manualNext.seat : (upNext ? upNext.seat : '');
     const actors = fieldActorsHtml(c, focusSeat, vk);
@@ -821,18 +938,19 @@
     const gameN = (c.matchups || []).length > 1
       ? ` · Game ${Math.min((c.matchupIndex || 0) + (m ? 1 : 0), (c.matchups || []).length)}/${c.matchups.length}`
       : '';
+    const board = m && E.teamBoardScore ? E.teamBoardScore(c.sportId, m) : { home: String(m.score.home), away: String(m.score.away), sub: '' };
     const scoreboard = m
       ? `<div class="vc-team-scoreboard">
-          <div class="vc-team-score home" style="--sc:${G.state.players[m.homeSeat].color}"><span class="vc-team-name">${esc(m.homeSchool)}</span><span class="vc-team-pts">${m.score.home}</span></div>
-          <div class="vc-team-mid"><span class="vc-team-period">${esc(period)}</span>${gameN ? `<span class="vc-team-game">${esc(gameN.trim())}</span>` : ''}</div>
-          <div class="vc-team-score away" style="--sc:${G.state.players[m.awaySeat].color}"><span class="vc-team-pts">${m.score.away}</span><span class="vc-team-name">${esc(m.awaySchool)}</span></div>
+          <div class="vc-team-score home" style="--sc:${G.state.players[m.homeSeat].color}"><span class="vc-team-name">${esc(m.homeSchool)}</span><span class="vc-team-pts">${board.home}</span></div>
+          <div class="vc-team-mid"><span class="vc-team-period">${esc(period)}</span>${board.sub ? `<span class="vc-team-game">${esc(board.sub)}</span>` : ''}${gameN ? `<span class="vc-team-game">${esc(gameN.trim())}</span>` : ''}</div>
+          <div class="vc-team-score away" style="--sc:${G.state.players[m.awaySeat].color}"><span class="vc-team-pts">${board.away}</span><span class="vc-team-name">${esc(m.awaySchool)}</span></div>
         </div>`
       : '';
     const playLog = (m && m.plays && m.plays.length)
-      ? `<ul class="vc-play-log">${m.plays.slice(-6).map((p) =>
-        `<li><span class="vc-play-period">${esc(p.label)}</span> ${esc(m.homeSchool.split(/\s+/)[0])} +${p.homePts} / ${esc(m.awaySchool.split(/\s+/)[0])} +${p.awayPts}<em>${esc(p.text)}</em></li>`
+      ? `<ul class="vc-play-log">${m.plays.slice(-8).map((p) =>
+        `<li><span class="vc-play-period">${esc(p.label || '')}</span><em>${esc(p.text)}</em>${p.homePts || p.awayPts ? `<span class="vc-play-pts">${p.homePts ? `+${p.homePts} ${esc(m.homeSchool.split(/\s+/)[0])}` : ''}${p.awayPts ? ` +${p.awayPts} ${esc(m.awaySchool.split(/\s+/)[0])}` : ''}</span>` : ''}</li>`
       ).join('')}</ul>`
-      : '<p class="hint vc-play-empty">Kickoff — rolls decide each possession.</p>';
+      : '<p class="hint vc-play-empty">Players take the court — each period roll opens a full burst of possessions.</p>';
     const sides = m
       ? `${renderTeamSideRow(c, m, m.homeSeat, manualNext, done)}${renderTeamSideRow(c, m, m.awaySeat, manualNext, done)}`
       : '';
@@ -845,7 +963,7 @@
     const stageStyle = `--venue:url('${venueUrl}');--ax:${focusSlot.x}%;--ay:${focusSlot.y}%`;
     return `<div class="board-panel contest-panel vc-team-contest">
       <h2 class="display">Week ${G.state.week} — contest ${ix + 1}/${results.length}</h2>
-      <p>Head-to-head ${venueLine} — play through every period; final scores stand.</p>
+      <p>Head-to-head ${venueLine} — colored dots are your squads; each period roll plays out real ${venueLine} possessions.</p>
       <div class="vc-contest-venue-wrap">
         <div class="vc-venue-stage venue-${vk}${liveCls}" data-active-seat="${focusSeat}" style="${stageStyle}">
           ${scoreboard}
@@ -1038,8 +1156,15 @@
     });
     if (G.state.phase === 'resolve') {
       bindResolveUi();
+      const c0 = G.state.lastResults[G.state.resolveIndex];
+      if (c0 && c0.team) {
+        window.setTimeout(() => {
+          startCourtSim(venueKey(c0.sportId));
+          maybeAnimateTeamPlay(c0);
+        }, 40);
+      } else stopCourtSim();
       window.setTimeout(drainAiRolls, 50);
-    }
+    } else stopCourtSim();
     app.querySelectorAll('[data-pick-train]').forEach((b) => {
       b.onclick = () => { trainPick = b.dataset.pickTrain; render(); };
     });

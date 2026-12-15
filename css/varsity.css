@@ -1119,3 +1119,55 @@ body {
   margin-bottom: 0.35rem;
 }
 .vc-final-line span { font-weight: 800; }
+
+.vc-roster-dots { z-index: 4; }
+.vc-court-sim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.vc-court-sim .vc-dot {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--dc, #4af);
+  box-shadow: 0 0 0 2px #fff, 0 3px 8px rgba(0, 0, 0, 0.45);
+  will-change: left, top;
+  transition: left 0.45s ease, top 0.45s ease, transform 0.25s ease;
+}
+.vc-court-sim .vc-dot-burst {
+  transform: translate(-50%, -50%) scale(1.35);
+  box-shadow: 0 0 0 3px #ffd54a, 0 0 12px rgba(255, 213, 74, 0.65);
+}
+.vc-sim-ball {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  z-index: 5;
+  font-size: clamp(1.1rem, 3vw, 1.65rem);
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
+  transition: left 0.55s cubic-bezier(0.22, 1, 0.32, 1), top 0.55s cubic-bezier(0.22, 1, 0.32, 1);
+}
+.vc-sim-ball.vc-sim-ball--strike {
+  animation: vc-sim-ball-pop 0.65s var(--vc-pop);
+}
+@keyframes vc-sim-ball-pop {
+  0% { transform: translate(-50%, -50%) scale(1); }
+  45% { transform: translate(-50%, -50%) scale(1.35); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+.vc-team-contest .vc-ball-play .vc-game-ball,
+.vc-team-contest .vc-ball-play .vc-ball-trail {
+  opacity: 0;
+}
+.vc-play-log .vc-play-pts {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #9fd4ff;
+  margin-top: 0.12rem;
+}
