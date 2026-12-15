@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
 
-  const SAVE_V = 1;
+  const SAVE_V = 2;
   const MAX_CORRUPTION = 12;
   const MAX_HOPE = 10;
   const START_SUPPLIES = 8;
@@ -199,6 +199,10 @@
       peek: null,
       guideDiscardUsed: false,
       stagePowerUsed: {},
+      travelStep: 'guide',
+      campSpent: false,
+      rollPrep: null,
+      fightBoostUsed: false,
       result: null,
     };
     state.threat = buildThreatDeck(state);
@@ -222,6 +226,38 @@
 
   function livingRoles(state) {
     return state.roles.filter((r) => r.wounds < 3);
+  }
+
+  function roleRow(state, roleId) {
+    return state.roles.find((r) => r.role === roleId);
+  }
+
+  function seatForRole(state, roleId) {
+    const row = roleRow(state, roleId);
+    return row ? row.seat : 0;
+  }
+
+  /** Which role must decide next (drives UI + waitingOn). */
+  function activeRoleId(state) {
+    if (state.phase === 'over') return null;
+    if (state.phase === 'ritual') return 'bearer';
+    if (state.phase === 'camp') return 'scout';
+    if (state.phase === 'travel') return 'guide';
+    if (state.phase === 'encounter') {
+      if (state.rollPrep) {
+        return state.rollPrep.kind === 'fight' ? 'warrior' : 'scout';
+      }
+      const c = state.currentThreat;
+      if (c && c.good) return 'guide';
+      if (c && c.fight && (!c.escape || (c.fight <= (c.escape || 99)))) return 'warrior';
+      return 'scout';
+    }
+    return 'guide';
+  }
+
+  function dicePool(state, kind, need, extraDice = 0) {
+    const base = 2 + roleBonus(state, kind) + extraDice;
+    return { dice: Math.max(1, base), need };
   }
 
   function roleBonus(state, kind) {
@@ -299,6 +335,10 @@
     state.stagePowerUsed = {};
     state.guideDiscardUsed = false;
     state.peek = null;
+    state.travelStep = 'guide';
+    state.campSpent = false;
+    state.rollPrep = null;
+    state.fightBoostUsed = false;
     state.roles.forEach((r) => {
       r.usedPower = false;
     });
@@ -315,44 +355,67 @@
     if (checkLoss(state)) return;
     if (s.rest) {
       state.phase = 'camp';
+      state.campSpent = false;
       state.hope = Math.min(MAX_HOPE, state.hope + 1);
       state.supplies = Math.min(14, state.supplies + 2);
       log(state, `A safe haven: +1 hope, +2 supplies.`);
     } else {
       state.phase = 'travel';
+      state.travelStep = 'guide';
     }
+  }
+
+  function guideAlive(state) {
+    return livingRoles(state).some((r) => r.role === 'guide');
   }
 
   function legal(state, seat, a) {
     if (!a || state.phase === 'over') return false;
-    if (seat != null && state.players[seat] && state.players[seat].ai === false) {
-      /* humans may act for the fellowship */
-    }
+    if (seat !== seatForRole(state, activeRoleId(state))) return false;
     const s = stage(state);
     if (state.phase === 'travel') {
-      if (a.t === 'peek' && livingRoles(state).some((r) => r.role === 'guide' && r.seat === seat)) return !state.peek;
-      if (a.t === 'discardThreat' && livingRoles(state).some((r) => r.role === 'guide' && r.seat === seat)) {
-        return !state.guideDiscardUsed && state.supplies >= 1;
+      if (state.travelStep === 'guide') {
+        if (a.t === 'peek') return guideAlive(state) && !state.peek;
+        if (a.t === 'discardThreat') return guideAlive(state) && !state.guideDiscardUsed && state.supplies >= 1;
+        if (a.t === 'marchOn') return guideAlive(state);
+        return false;
       }
       if (a.t === 'risk') return a.level === 'safe' || a.level === 'bold' || a.level === 'reckless';
       if (a.t === 'camp') return state.supplies >= 1 || s.rest;
       return false;
     }
     if (state.phase === 'encounter') {
-      if (a.t === 'fight' || a.t === 'escape' || a.t === 'endure' || a.t === 'accept') return !!state.currentThreat;
-      if (a.t === 'phial') return !!state.currentThreat && state.currentThreat.t === 'nazgul' && hasPhial(state);
+      if (!state.currentThreat) return false;
+      if (state.rollPrep) {
+        if (a.t === 'roll') return true;
+        if (a.t === 'warriorBoost') {
+          return state.rollPrep.kind === 'fight' && !state.fightBoostUsed && state.supplies >= 1;
+        }
+        if (a.t === 'cancelPrep') return true;
+        return false;
+      }
+      if (a.t === 'prepareFight') return !!state.currentThreat.fight;
+      if (a.t === 'prepareEscape') return !!state.currentThreat.escape;
+      if (a.t === 'endure' || a.t === 'accept') return true;
+      if (a.t === 'phial') return state.currentThreat.t === 'nazgul' && hasPhial(state);
       return false;
     }
     if (state.phase === 'camp') {
+      if (a.t === 'rest' || a.t === 'forage' || a.t === 'heal' || a.t === 'useGear') {
+        if (state.campSpent) return false;
+      }
       if (a.t === 'rest') return true;
       if (a.t === 'forage') return true;
       if (a.t === 'heal') return livingRoles(state).some((r) => r.wounds > 0) && state.supplies >= 1;
-      if (a.t === 'useGear') return true;
+      if (a.t === 'useGear') {
+        const row = roleRow(state, a.role);
+        return !!row && row.gear.some((g) => g.id === a.gearId);
+      }
       if (a.t === 'depart') return true;
       return false;
     }
     if (state.phase === 'ritual') {
-      if (a.t === 'ritual') return a.step === state.ritualStep;
+      if (a.t === 'ritual') return a.step === state.ritualStep && seat === seatForRole(state, 'bearer');
       return false;
     }
     return false;
@@ -364,25 +427,40 @@
       if (legal(state, seat, a)) out.push(a);
     };
     if (state.phase === 'travel') {
-      add({ t: 'peek' });
-      add({ t: 'discardThreat' });
-      add({ t: 'risk', level: 'safe' });
-      add({ t: 'risk', level: 'bold' });
-      add({ t: 'risk', level: 'reckless' });
-      add({ t: 'camp' });
+      if (state.travelStep === 'guide') {
+        add({ t: 'peek' });
+        add({ t: 'discardThreat' });
+        add({ t: 'marchOn' });
+      } else {
+        add({ t: 'risk', level: 'safe' });
+        add({ t: 'risk', level: 'bold' });
+        add({ t: 'risk', level: 'reckless' });
+        add({ t: 'camp' });
+      }
     } else if (state.phase === 'encounter' && state.currentThreat) {
       const c = state.currentThreat;
-      if (c.good) add({ t: 'accept' });
-      else {
-        if (c.fight) add({ t: 'fight' });
-        if (c.escape) add({ t: 'escape' });
+      if (state.rollPrep) {
+        add({ t: 'warriorBoost' });
+        add({ t: 'roll' });
+        add({ t: 'cancelPrep' });
+      } else if (c.good) {
+        add({ t: 'accept' });
+      } else {
+        if (c.fight) add({ t: 'prepareFight' });
+        if (c.escape) add({ t: 'prepareEscape' });
         add({ t: 'endure' });
         if (c.t === 'nazgul') add({ t: 'phial' });
       }
     } else if (state.phase === 'camp') {
-      add({ t: 'rest' });
-      add({ t: 'forage' });
-      add({ t: 'heal' });
+      if (!state.campSpent) {
+        add({ t: 'rest' });
+        add({ t: 'forage' });
+        add({ t: 'heal' });
+        livingRoles(state).forEach((r) => {
+          if (r.gear.some((g) => g.id === 'lembas')) add({ t: 'useGear', gearId: 'lembas', role: r.role });
+          if (r.gear.some((g) => g.id === 'pipeweed')) add({ t: 'useGear', gearId: 'pipeweed', role: r.role });
+        });
+      }
       add({ t: 'depart' });
     } else if (state.phase === 'ritual') {
       add({ t: 'ritual', step: state.ritualStep });
@@ -393,11 +471,13 @@
   function beginEncounter(state, threat) {
     state.currentThreat = threat;
     state.phase = 'encounter';
+    state.rollPrep = null;
+    state.fightBoostUsed = false;
     log(state, `Encounter: ${threat.name}. ${threat.text}`);
   }
 
-  function resolveTest(state, kind, need) {
-    const base = 2 + roleBonus(state, kind);
+  function resolveTest(state, kind, need, extraDice = 0) {
+    const base = 2 + roleBonus(state, kind) + extraDice;
     const dice = rollDice(state, Math.max(1, base));
     const ok = successes(dice);
     state.lastDice = { kind, dice, ok, need };
@@ -428,8 +508,8 @@
         log(state, `${ROLES[r.role].name} finds ${g.name}.`);
       }
     }
-    // After encounter, offer brief camp then advance — or advance directly on bold roads
     state.phase = 'camp';
+    state.campSpent = false;
   }
 
   function apply(state, seat, a) {
@@ -453,9 +533,16 @@
       return { ok: true };
     }
 
+    if (a.t === 'marchOn') {
+      state.travelStep = 'march';
+      log(state, 'The Guide leads the fellowship onto the road.');
+      return { ok: true };
+    }
+
     if (a.t === 'camp' && state.phase === 'travel') {
       if (!s.rest) state.supplies -= 1;
       state.phase = 'camp';
+      state.campSpent = false;
       log(state, 'The fellowship makes camp before pressing on.');
       return { ok: true };
     }
@@ -522,21 +609,41 @@
       return { ok: true };
     }
 
-    if (a.t === 'fight' || a.t === 'escape' || a.t === 'endure') {
+    if (a.t === 'prepareFight' || a.t === 'prepareEscape') {
       const c = state.currentThreat;
-      if (a.t === 'endure') {
-        failThreat(state, c);
-        clearThreat(state, false);
-        return { ok: true };
-      }
-      const need = a.t === 'fight' ? c.fight || 3 : c.escape || 3;
-      const ok = resolveTest(state, a.t === 'fight' ? 'fight' : 'escape', need);
-      log(state, `${a.t === 'fight' ? 'Fight' : 'Escape'} test: ${state.lastDice.ok}/${need} successes [${state.lastDice.dice.join(', ')}].`);
+      const kind = a.t === 'prepareFight' ? 'fight' : 'escape';
+      const need = kind === 'fight' ? c.fight || 3 : c.escape || 3;
+      state.rollPrep = { kind, need, bonus: 0 };
+      state.fightBoostUsed = false;
+      const pool = dicePool(state, kind, need, 0);
+      log(state, `${ROLES[kind === 'fight' ? 'warrior' : 'scout'].name} prepares — ${pool.dice} dice, need ${need} successes (4–6).`);
+      return { ok: true };
+    }
+
+    if (a.t === 'cancelPrep') {
+      state.rollPrep = null;
+      log(state, 'The fellowship hesitates and weighs another path.');
+      return { ok: true };
+    }
+
+    if (a.t === 'warriorBoost' && state.rollPrep) {
+      state.supplies -= 1;
+      state.fightBoostUsed = true;
+      state.rollPrep.bonus += 1;
+      log(state, 'Warrior spends a supply — an extra die joins the fight.');
+      return { ok: true };
+    }
+
+    if (a.t === 'roll' && state.rollPrep) {
+      const c = state.currentThreat;
+      const { kind, need, bonus } = state.rollPrep;
+      const ok = resolveTest(state, kind, need, bonus || 0);
+      state.rollPrep = null;
+      log(state, `${kind === 'fight' ? 'Fight' : 'Escape'}: ${state.lastDice.ok}/${need} successes [${state.lastDice.dice.join(', ')}].`);
       if (ok) {
         log(state, `Victory against ${c.name}!`);
         clearThreat(state, true);
       } else {
-        // Bearer may spend hope once per stage to ignore corruption from fail
         const bearer = livingRoles(state).find((r) => r.role === 'bearer');
         if (bearer && !state.stagePowerUsed.bearer && state.hope >= 1 && c.corruption) {
           state.hope -= 1;
@@ -552,43 +659,54 @@
       return { ok: true };
     }
 
+    if (a.t === 'endure') {
+      const c = state.currentThreat;
+      failThreat(state, c);
+      clearThreat(state, false);
+      return { ok: true };
+    }
+
     if (state.phase === 'camp') {
       if (a.t === 'rest') {
         state.hope = Math.min(MAX_HOPE, state.hope + 1);
+        state.campSpent = true;
         log(state, 'Quiet rest: +1 hope.');
         return { ok: true };
       }
       if (a.t === 'forage') {
         let gain = 1 + (livingRoles(state).some((r) => r.role === 'scout') ? 1 : 0);
         state.supplies = Math.min(14, state.supplies + gain);
+        state.campSpent = true;
         log(state, `Foraging: +${gain} supply.`);
         return { ok: true };
       }
       if (a.t === 'heal') {
         state.supplies -= 1;
-        const hurt = livingRoles(state).filter((r) => r.wounds > 0).sort((a, b) => b.wounds - a.wounds)[0];
+        const hurt = livingRoles(state).filter((r) => r.wounds > 0).sort((x, y) => y.wounds - x.wounds)[0];
         if (hurt) {
           hurt.wounds -= 1;
           log(state, `${ROLES[hurt.role].name} is tended (−1 wound, −1 supply).`);
         }
+        state.campSpent = true;
+        return { ok: true };
+      }
+      if (a.t === 'useGear') {
+        const row = roleRow(state, a.role);
+        if (!row) return { ok: false, error: 'No such hero.' };
+        const i = row.gear.findIndex((g) => g.id === a.gearId);
+        if (i < 0) return { ok: false, error: 'Gear not held.' };
+        row.gear.splice(i, 1);
+        state.campSpent = true;
+        if (a.gearId === 'lembas') {
+          state.supplies = Math.min(14, state.supplies + 2);
+          log(state, `${ROLES[row.role].name} shares Lembas (+2 supplies).`);
+        } else if (a.gearId === 'pipeweed') {
+          state.hope = Math.min(MAX_HOPE, state.hope + 1);
+          log(state, `Pipe-weed at the fire (+1 hope).`);
+        }
         return { ok: true };
       }
       if (a.t === 'depart') {
-        // Use lembas / pipeweed passively if present when departing
-        livingRoles(state).forEach((r) => {
-          const lem = r.gear.findIndex((g) => g.id === 'lembas');
-          if (lem >= 0 && state.supplies <= 3) {
-            r.gear.splice(lem, 1);
-            state.supplies = Math.min(14, state.supplies + 2);
-            log(state, 'Lembas shared: +2 supplies.');
-          }
-          const pipe = r.gear.findIndex((g) => g.id === 'pipeweed');
-          if (pipe >= 0 && state.hope <= 4) {
-            r.gear.splice(pipe, 1);
-            state.hope = Math.min(MAX_HOPE, state.hope + 1);
-            log(state, 'Pipe-weed at the fire: +1 hope.');
-          }
-        });
         advanceStage(state);
         return { ok: true };
       }
@@ -626,10 +744,9 @@
 
   function waitingOn(state) {
     if (state.phase === 'over') return [];
-    // Fellowship acts as a table — any human seat may act; prefer first human
-    const humans = state.players.map((p, i) => (p.ai ? null : i)).filter((i) => i != null);
-    if (humans.length) return [humans[0]];
-    return [0];
+    const role = activeRoleId(state);
+    if (!role) return [];
+    return [seatForRole(state, role)];
   }
 
   function aiChoose(state, seat) {
@@ -637,6 +754,13 @@
     if (!acts.length) return null;
     const has = (pred) => acts.find(pred);
     if (state.phase === 'travel') {
+      if (state.travelStep === 'guide') {
+        if (state.peek && state.supplies >= 1 && has((a) => a.t === 'discardThreat')) {
+          return has((a) => a.t === 'discardThreat');
+        }
+        if (!state.peek && has((a) => a.t === 'peek')) return has((a) => a.t === 'peek');
+        return has((a) => a.t === 'marchOn') || acts[0];
+      }
       if (state.supplies <= 2 && has((a) => a.t === 'camp')) return has((a) => a.t === 'camp');
       if (state.supplies >= 4 && stage(state).risk >= 2 && has((a) => a.t === 'risk' && a.level === 'safe')) {
         return has((a) => a.t === 'risk' && a.level === 'safe');
@@ -645,17 +769,25 @@
       return has((a) => a.t === 'risk' && a.level === 'bold') || acts[0];
     }
     if (state.phase === 'encounter') {
+      if (state.rollPrep) {
+        if (state.rollPrep.kind === 'fight' && !state.fightBoostUsed && state.supplies >= 2 && has((a) => a.t === 'warriorBoost')) {
+          return has((a) => a.t === 'warriorBoost');
+        }
+        return has((a) => a.t === 'roll') || acts[0];
+      }
       if (has((a) => a.t === 'accept')) return has((a) => a.t === 'accept');
       if (has((a) => a.t === 'phial')) return has((a) => a.t === 'phial');
       const c = state.currentThreat;
-      if (c && c.fight && c.fight <= 3) return has((a) => a.t === 'fight') || acts[0];
-      if (has((a) => a.t === 'escape')) return has((a) => a.t === 'escape');
-      return has((a) => a.t === 'fight') || has((a) => a.t === 'endure') || acts[0];
+      if (c && c.fight && c.fight <= 3) return has((a) => a.t === 'prepareFight') || acts[0];
+      if (has((a) => a.t === 'prepareEscape')) return has((a) => a.t === 'prepareEscape');
+      return has((a) => a.t === 'prepareFight') || has((a) => a.t === 'endure') || acts[0];
     }
     if (state.phase === 'camp') {
-      if (state.hope <= 3 && has((a) => a.t === 'rest')) return { t: 'rest' };
-      if (state.supplies <= 4 && has((a) => a.t === 'forage')) return { t: 'forage' };
-      if (livingRoles(state).some((r) => r.wounds > 0) && state.supplies >= 2 && has((a) => a.t === 'heal')) return { t: 'heal' };
+      if (!state.campSpent) {
+        if (state.hope <= 3 && has((a) => a.t === 'rest')) return { t: 'rest' };
+        if (state.supplies <= 4 && has((a) => a.t === 'forage')) return { t: 'forage' };
+        if (livingRoles(state).some((r) => r.wounds > 0) && state.supplies >= 2 && has((a) => a.t === 'heal')) return { t: 'heal' };
+      }
       return has((a) => a.t === 'depart') || acts[0];
     }
     if (state.phase === 'ritual') return has((a) => a.t === 'ritual') || acts[0];
@@ -695,6 +827,10 @@
     stage,
     livingRoles,
     log,
+    activeRoleId,
+    seatForRole,
+    roleRow,
+    dicePool,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LotrEngine = api;

@@ -89,48 +89,84 @@
     return G.state.players.findIndex((p) => !p.ai);
   }
 
+  function playSeat() {
+    const w = E.waitingOn(G.state);
+    if (w.length) return w[0];
+    return humanSeat() >= 0 ? humanSeat() : 0;
+  }
+
+  function runAiTurns() {
+    while (G.state.phase !== 'over') {
+      const w = E.waitingOn(G.state);
+      const seat = w[0];
+      if (seat == null || !G.state.players[seat]?.ai) break;
+      const choice = E.aiChoose(G.state, seat);
+      if (!choice) break;
+      E.apply(G.state, seat, choice);
+    }
+  }
+
   function act(a) {
-    const seat = humanSeat() >= 0 ? humanSeat() : 0;
+    const seat = playSeat();
     const r = E.apply(G.state, seat, a);
     if (!r.ok) {
       toast(esc(r.error || 'Not allowed.'));
       return;
     }
-    E.runComputers(G.state);
+    runAiTurns();
     save();
     render();
   }
 
   function labelAction(a) {
-    if (a.t === 'peek') return 'Peek threat (Guide)';
-    if (a.t === 'discardThreat') return 'Turn aside threat (−1 supply)';
-    if (a.t === 'risk' && a.level === 'safe') return 'Travel safe (−1 supply, fewer threats)';
-    if (a.t === 'risk' && a.level === 'bold') return 'Travel bold';
-    if (a.t === 'risk' && a.level === 'reckless') return 'Travel reckless (faster, riskier)';
+    if (a.t === 'peek') return 'Guide: peek at next threat';
+    if (a.t === 'discardThreat') return 'Guide: turn threat aside (−1 supply)';
+    if (a.t === 'marchOn') return 'Guide: choose the road';
+    if (a.t === 'risk' && a.level === 'safe') return 'March safe (−1 supply)';
+    if (a.t === 'risk' && a.level === 'bold') return 'March bold';
+    if (a.t === 'risk' && a.level === 'reckless') return 'March reckless';
     if (a.t === 'camp') return 'Make camp (−1 supply)';
-    if (a.t === 'fight') return 'Fight';
-    if (a.t === 'escape') return 'Escape';
+    if (a.t === 'prepareFight') return 'Warrior: stand and fight';
+    if (a.t === 'prepareEscape') return 'Scout: slip away';
+    if (a.t === 'warriorBoost') return 'Warrior: spend supply (+1 die)';
+    if (a.t === 'roll') return 'Roll the dice';
+    if (a.t === 'cancelPrep') return 'Choose a different response';
     if (a.t === 'endure') return 'Endure the cost';
     if (a.t === 'accept') return 'Accept aid';
     if (a.t === 'phial') return 'Use Phial of light';
-    if (a.t === 'rest') return 'Rest (+1 hope)';
-    if (a.t === 'forage') return 'Forage (supplies)';
-    if (a.t === 'heal') return 'Heal a wound (−1 supply)';
-    if (a.t === 'depart') return 'Break camp — next stage';
-    if (a.t === 'ritual') return 'Attempt ritual step';
+    if (a.t === 'rest') return 'Scout leads rest (+1 hope)';
+    if (a.t === 'forage') return 'Scout: forage';
+    if (a.t === 'heal') return 'Tend wounds (−1 supply)';
+    if (a.t === 'useGear' && a.gearId === 'lembas') return `Share Lembas (${E.ROLES[a.role]?.name || 'hero'})`;
+    if (a.t === 'useGear' && a.gearId === 'pipeweed') return 'Smoke pipe-weed (+1 hope)';
+    if (a.t === 'depart') return 'Break camp — continue';
+    if (a.t === 'ritual') return 'Ring-bearer: attempt this step';
     return a.t;
   }
 
   function phaseBlurb() {
     const s = G.state;
     const st = E.stage(s);
+    const roleId = E.activeRoleId(s);
+    const lead = roleId ? E.ROLES[roleId] : null;
+    const who = lead ? `<b>${esc(lead.name)}</b> decides. ` : '';
     if (s.phase === 'over') return s.result.win ? s.result.reason : s.result.reason;
-    if (s.phase === 'travel') return `At ${st.name}. Choose how the fellowship travels.`;
-    if (s.phase === 'encounter' && s.currentThreat) {
-      return `<b>${esc(s.currentThreat.name)}</b> — ${esc(s.currentThreat.text)}`;
+    if (s.phase === 'travel' && s.travelStep === 'guide') {
+      return `${who}Peek at the next threat (optional), then choose the march.`;
     }
-    if (s.phase === 'camp') return 'Camp phase: recover, then depart when ready.';
-    if (s.phase === 'ritual') return `Cracks of Doom — ritual step ${s.ritualStep + 1} of 3.`;
+    if (s.phase === 'travel') return `${who}Pick how the fellowship marches from ${esc(st.name)}.`;
+    if (s.phase === 'encounter' && s.rollPrep) {
+      const pool = E.dicePool(s, s.rollPrep.kind, s.rollPrep.need, s.rollPrep.bonus || 0);
+      return `${who}Ready to roll — <b>${pool.dice}</b> dice, need <b>${pool.need}</b> successes (4–6). Boost or roll when ready.`;
+    }
+    if (s.phase === 'encounter' && s.currentThreat) {
+      return `${who}<b>${esc(s.currentThreat.name)}</b> — ${esc(s.currentThreat.text)}`;
+    }
+    if (s.phase === 'camp') {
+      const left = s.campSpent ? 'You already acted at camp. ' : 'One recovery action, then depart. ';
+      return `${who}${left}`;
+    }
+    if (s.phase === 'ritual') return `${who}Cracks of Doom — step ${s.ritualStep + 1} of 3.`;
     return st.name;
   }
 
@@ -140,18 +176,22 @@
       const cls = i === s.stage ? 'on' : i < s.stage ? 'done' : '';
       return `<div class="stage-pip ${cls}"><span class="r">${esc(st.region)}</span>${esc(st.name)}</div>`;
     }).join('');
+    const active = E.activeRoleId(s);
     const roles = s.roles.map((r) => {
       const meta = E.ROLES[r.role];
       const dead = r.wounds >= 3;
-      return `<div class="role-card" style="border-top:4px solid ${meta.color};opacity:${dead ? 0.45 : 1}">
+      const on = r.role === active ? ' active' : '';
+      return `<div class="role-card${on}" style="border-top:4px solid ${meta.color};opacity:${dead ? 0.45 : 1}">
         <div class="nm">${em(meta.icon)} ${esc(meta.name)}</div>
         <div class="meta">${esc(s.players[r.seat].name)}${s.players[r.seat].ai ? ' · AI' : ''} · wounds ${r.wounds}/3</div>
         <div class="gear">${(r.gear || []).map((g) => `<span class="chip" title="${esc(g.text)}">${esc(g.name)}</span>`).join('') || '<span class="chip">no gear</span>'}</div>
       </div>`;
     }).join('');
 
-    const seat = humanSeat() >= 0 ? humanSeat() : 0;
-    const acts = s.phase === 'over' ? [] : E.actionsFor(s, seat);
+    const seat = playSeat();
+    const p = G.state.players[seat];
+    const acts = s.phase === 'over' ? [] : (p && !p.ai ? E.actionsFor(s, seat) : []);
+    const waitAi = p && p.ai && s.phase !== 'over';
     const dice = s.lastDice
       ? `<div class="dice-line">Dice (${esc(s.lastDice.kind)}): [${s.lastDice.dice.join(', ')}] » ${s.lastDice.ok}/${s.lastDice.need} successes</div>`
       : '';
@@ -176,7 +216,9 @@
         <div class="actions">
           ${s.phase === 'over'
             ? `<button type="button" class="btn big" data-act="again">New journey</button><a class="btn ghost" href="/">Lobby</a>`
-            : acts.map((a, i) => `<button type="button" class="btn" data-i="${i}">${esc(labelAction(a))}</button>`).join('')}
+            : waitAi
+              ? `<p class="blurb muted">Waiting for ${esc(E.ROLES[E.activeRoleId(s)]?.name || 'another hero')}…</p><button type="button" class="btn" data-act="ai">Continue</button>`
+              : acts.map((a, i) => `<button type="button" class="btn" data-i="${i}">${esc(labelAction(a))}</button>`).join('')}
         </div>
       </div>
       <div class="log-box"><b>Quest log</b><ul>${s.log.slice(0, 12).map((l) => `<li>${esc(l.text)}</li>`).join('')}</ul></div>
@@ -185,12 +227,18 @@
 
   function render() {
     if (!G) return showSetup();
+    const beforeLog = G.state.log.length;
+    runAiTurns();
+    if (G.state.log.length !== beforeLog) save();
     app.innerHTML = renderBoard();
-    const seat = humanSeat() >= 0 ? humanSeat() : 0;
-    const acts = G.state.phase === 'over' ? [] : E.actionsFor(G.state, seat);
+    const seat = playSeat();
+    const p = G.state.players[seat];
+    const acts = G.state.phase === 'over' || !p || p.ai ? [] : E.actionsFor(G.state, seat);
     app.querySelectorAll('[data-i]').forEach((btn) => {
       btn.addEventListener('click', () => act(acts[Number(btn.dataset.i)]));
     });
+    const aiBtn = app.querySelector('[data-act="ai"]');
+    if (aiBtn) aiBtn.onclick = () => { runAiTurns(); save(); render(); };
     const menu = app.querySelector('[data-act="menu"]');
     if (menu) menu.onclick = () => { if (confirm('Leave this journey and return to setup?')) showSetup(); };
     const again = app.querySelector('[data-act="again"]');
@@ -205,7 +253,7 @@
     // At least one human
     if (!players.some((p) => !p.ai)) players[0].ai = false;
     G = { mode: 'local', gid: newId(), state: E.newGame({ diff: setup.diff, players }) };
-    E.runComputers(G.state);
+    runAiTurns();
     save();
     render();
   }
@@ -257,6 +305,8 @@
     if (resume) {
       resume.onclick = () => {
         G = { mode: 'local', gid: saved.gid || newId(), state: saved.state };
+        runAiTurns();
+        save();
         render();
       };
     }
