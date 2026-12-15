@@ -10,16 +10,8 @@
   const session = () => read('ahrenslabs_sessionId') || '';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const $ = (sel, r = document) => r.querySelector(sel);
-  /** Color-emoji fonts often tofu on Linux; Twemoji PNGs always paint. */
-  const em = (emoji) => {
-    const cps = [...String(emoji || '')]
-      .map((c) => c.codePointAt(0))
-      .filter((cp) => cp && cp !== 0xfe0f)
-      .map((cp) => cp.toString(16))
-      .join('-');
-    if (!cps) return '';
-    return `<img class="em-img" alt="" width="20" height="20" src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/${cps}.png">`;
-  };
+  const roleImg = (roleId, cls = 'role-pic') =>
+    `<img class="${cls}" src="/img/lotr/role-${roleId}.webp?v=1" alt="" width="72" height="96" loading="lazy">`;
 
   const topRow = (extra = '') =>
     `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby"><span class="gh-arrow" aria-hidden="true">«</span> <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${extra}</div>`;
@@ -181,10 +173,13 @@
       const meta = E.ROLES[r.role];
       const dead = r.wounds >= 3;
       const on = r.role === active ? ' active' : '';
-      return `<div class="role-card${on}" style="border-top:4px solid ${meta.color};opacity:${dead ? 0.45 : 1}">
-        <div class="nm">${em(meta.icon)} ${esc(meta.name)}</div>
-        <div class="meta">${esc(s.players[r.seat].name)}${s.players[r.seat].ai ? ' · AI' : ''} · wounds ${r.wounds}/3</div>
-        <div class="gear">${(r.gear || []).map((g) => `<span class="chip" title="${esc(g.text)}">${esc(g.name)}</span>`).join('') || '<span class="chip">no gear</span>'}</div>
+      return `<div class="role-card${on}" style="--rc:${meta.color};opacity:${dead ? 0.45 : 1}">
+        ${roleImg(r.role)}
+        <div class="role-body">
+          <div class="nm">${esc(meta.name)}</div>
+          <div class="meta">${esc(s.players[r.seat].name)}${s.players[r.seat].ai ? ' · AI' : ''} · wounds ${r.wounds}/3</div>
+          <div class="gear">${(r.gear || []).map((g) => `<span class="chip" title="${esc(g.text)}">${esc(g.name)}</span>`).join('') || '<span class="chip">no gear</span>'}</div>
+        </div>
       </div>`;
     }).join('');
 
@@ -210,6 +205,7 @@
       <div class="roles">${roles}</div>
       <div class="play-panel">
         <h2 class="display">${s.phase === 'over' ? (s.result.win ? 'Victory' : 'Defeat') : esc(E.stage(s).name)}</h2>
+        ${s.phase === 'over' ? `<img class="end-scene" src="/img/lotr/scene-${s.result.win ? 'victory' : 'defeat'}.webp?v=1" alt="">` : ''}
         <p class="blurb">${phaseBlurb()}</p>
         ${peek}
         ${dice}
@@ -269,13 +265,18 @@
       const label = d.tierLabel || d.name;
       return `<button type="button" class="btn ghost sm${setup.diff === k ? ' on' : ''}" data-diff="${k}">${esc(label)}</button>`;
     }).join('');
-    const seats = setup.seats.map((s, i) =>
-      `<div class="seat-row">
-        <b>${em(E.ROLES[E.ROLE_ORDER[i]].icon)} ${esc(E.ROLES[E.ROLE_ORDER[i]].name)}</b>
-        <label><input type="checkbox" data-human="${i}" ${s.human ? 'checked' : ''}> Human</label>
+    const seats = setup.seats.map((s, i) => {
+      const roleId = E.ROLE_ORDER[i];
+      const meta = E.ROLES[roleId];
+      return `<div class="seat-row" style="--rc:${meta.color}">
+        ${roleImg(roleId, 'role-pic seat-pic')}
+        <div class="seat-meta">
+          <b>${esc(meta.name)}</b>
+          <label><input type="checkbox" data-human="${i}" ${s.human ? 'checked' : ''}> Human</label>
+        </div>
         <input type="text" maxlength="18" data-name="${i}" value="${esc(s.name)}" placeholder="Name">
-      </div>`
-    ).join('');
+      </div>`;
+    }).join('');
 
     app.innerHTML = `<div class="setup gh">${heroHtml(true)}
       <div class="setup-card gh-card panel">

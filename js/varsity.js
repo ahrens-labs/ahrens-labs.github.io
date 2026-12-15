@@ -10,14 +10,21 @@
   const session = () => read('ahrenslabs_sessionId') || '';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const $ = (sel, r = document) => r.querySelector(sel);
-  const em = (emoji) => {
-    const cps = [...String(emoji || '')]
-      .map((c) => c.codePointAt(0))
-      .filter((cp) => cp && cp !== 0xfe0f)
-      .map((cp) => cp.toString(16))
-      .join('-');
-    if (!cps) return '';
-    return `<img class="em-img" alt="" width="20" height="20" src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/${cps}.png">`;
+  const SCHOOL_ART = ['northridge', 'cedar', 'riverbend', 'summit'];
+  const SPORT_ART = {
+    football_b: 'football', basketball_b: 'basketball', basketball_g: 'basketball',
+    soccer_b: 'soccer', soccer_g: 'soccer', volleyball_g: 'volleyball',
+    flag_b: 'flag', flag_g: 'flag', wrestling_b: 'wrestling',
+    baseball_b: 'baseball', softball_g: 'softball',
+    track_b: 'track', track_g: 'track', xc_b: 'xc', xc_g: 'xc', gymnastics_g: 'gymnastics',
+  };
+  const schoolImg = (i, cls = 'school-crest') => {
+    const key = SCHOOL_ART[i] || SCHOOL_ART[i % SCHOOL_ART.length];
+    return `<img class="${cls}" src="/img/varsity/school-${key}.webp?v=1" alt="" width="48" height="48" loading="lazy">`;
+  };
+  const sportImg = (sportId) => {
+    const key = SPORT_ART[sportId] || 'football';
+    return `<img class="sport-ico" src="/img/varsity/sport-${key}.webp?v=1" alt="" width="36" height="36" loading="lazy">`;
   };
 
   const topRow = (extra = '') =>
@@ -104,8 +111,8 @@
 
   function standingsHtml() {
     const ranked = G.state.players.map((p, seat) => ({ p, seat })).sort((a, b) => b.p.points - a.p.points);
-    return `<div class="standings">${ranked.map(({ p }) =>
-      `<div class="school-card" style="background:${p.color}"><b>${esc(p.name)}${p.ai ? ' · AI' : ''}</b><div class="pts">${p.points} pts</div></div>`
+    return `<div class="standings">${ranked.map(({ p, seat }) =>
+      `<div class="school-card" style="background:${p.color}">${schoolImg(seat)}<div><b>${esc(p.name)}${p.ai ? ' · AI' : ''}</b><div class="pts">${p.points} pts</div></div></div>`
     ).join('')}</div>`;
   }
 
@@ -149,7 +156,7 @@
       const sp = E.SPORTS[sportId];
       const picks = p.roster.filter((a) => E.eligible(a, sportId));
       return `<div class="event-row">
-        <div class="ttl">${em(sp.icon)} ${esc(sp.name)}</div>
+        <div class="ttl">${sportImg(sportId)} ${esc(sp.name)}</div>
         <div class="pick-grid">${picks.map((a) =>
           `<button type="button" class="${asg[sportId] === a.id ? 'on' : ''}" data-assign="${sportId}" data-ath="${a.id}" ${locked ? 'disabled' : ''}>
             ${esc(a.name)} <small>(${E.athleteScore(a, sportId)})</small>
@@ -170,7 +177,7 @@
 
   function renderResultsTrain() {
     const res = (G.state.lastResults || []).map((r) =>
-      `<div class="res-card"><b>${em(r.icon)} ${esc(r.name)}</b>
+      `<div class="res-card"><b>${sportImg(r.sportId)} ${esc(r.name)}</b>
         <table><thead><tr><th>#</th><th>School</th><th>Athlete</th><th>Score</th><th>Pts</th></tr></thead>
         <tbody>${r.entries.map((e) =>
           `<tr><td>${e.place}</td><td>${esc(e.school)}</td><td>${esc(e.athlete)}</td><td>${e.total}</td><td>${e.pts}</td></tr>`
@@ -214,9 +221,12 @@
     else if (G.state.phase === 'over') body = renderOver();
 
     app.innerHTML = `<div class="vc-app">
-      <div class="vc-head">
-        <h1 class="display">Varsity Cup</h1>
-        <button type="button" class="btn ghost sm" data-act="menu">Setup</button>
+      <div class="vc-banner" style="background-image:url('/img/varsity/map-bg.webp?v=1')">
+        <div class="vc-banner-shade"></div>
+        <div class="vc-head">
+          <h1 class="display">Varsity Cup</h1>
+          <button type="button" class="btn ghost sm" data-act="menu">Setup</button>
+        </div>
       </div>
       ${standingsHtml()}
       ${calendarHtml()}
@@ -263,9 +273,12 @@
     })();
     const canResume = saved && saved.state && saved.state.v === E.SAVE_V && saved.state.phase !== 'over';
     const seats = setup.seats.map((s, i) =>
-      `<div class="seat-row">
-        <b>School ${i + 1}</b>
-        <label><input type="checkbox" data-human="${i}" ${s.human ? 'checked' : ''}> Human</label>
+      `<div class="seat-row" style="--rc:${E.SCHOOL_COLORS[i]}">
+        ${schoolImg(i, 'school-crest seat-crest')}
+        <div class="seat-meta">
+          <b>${esc(E.SCHOOL_NAMES[i] || `School ${i + 1}`)}</b>
+          <label><input type="checkbox" data-human="${i}" ${s.human ? 'checked' : ''}> Human</label>
+        </div>
         <input type="text" maxlength="22" data-name="${i}" value="${esc(s.name)}" placeholder="${esc(E.SCHOOL_NAMES[i] || 'School')}">
       </div>`
     ).join('');
