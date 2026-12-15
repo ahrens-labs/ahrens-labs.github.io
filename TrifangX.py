@@ -38,7 +38,7 @@ except (AttributeError, OSError, ValueError):
 ENABLE_MULTIPROCESSING = False
 
 # Bump when HTTP contract changes (pause/resume `/sync`, etc.) so deploys are easy to verify.
-TRIFANGX_API_VERSION = '20261215-san-replay-v4'
+TRIFANGX_API_VERSION = '20261215-uci-replay-v5'
 
 # Noisy debug prints can dominate runtime on web servers due to log I/O.
 DEBUG_LOGS = True
@@ -911,6 +911,7 @@ def _game_worker_entry(conn, initial_snap):
                 msg.get('move'),
                 msg.get('color', 'white'),
                 msg.get('history'),
+                msg.get('history_verbose'),
             )
             out_snap = _capture_engine_state_to_dict()
             conn.send({'ok': True, 'move': return_move, 'snap': out_snap})
@@ -985,7 +986,7 @@ def _ensure_dedicated_worker(gid):
     return parent_conn, lock
 
 
-def _dedicated_worker_move(gid, move_notation, color, client_history=None):
+def _dedicated_worker_move(gid, move_notation, color, client_history=None, client_history_verbose=None):
     """Run one search in gid's subprocess. Returns (move_san_or_None, err_or_None)."""
     conn, lock = _ensure_dedicated_worker(gid)
     if conn is None:
@@ -997,6 +998,7 @@ def _dedicated_worker_move(gid, move_notation, color, client_history=None):
                 'move': move_notation,
                 'color': color,
                 'history': client_history,
+                'history_verbose': client_history_verbose,
             })
             resp = conn.recv()
         except (EOFError, BrokenPipeError, OSError) as e:
@@ -1224,8 +1226,123 @@ def _engine_history_matches_client(history):
     return True
 
 
-def _resync_engine_from_client_history(history):
-    """Replay client SAN on each /move so the board always matches chess.js."""
+def _client_square_to_indices(square):
+    """Map chess.js / FEN squares to engine board rows (rank 1 → row 0)."""
+    sq = str(square or '').strip().lower()
+    if len(sq) < 2:
+        raise ValueError(f'bad square {square!r}')
+    col = ord(sq[0]) - ord('a')
+    row = int(sq[1]) - 1
+    if not (0 <= row < 8 and 0 <= col < 8):
+        raise ValueError(f'bad square {square!r}')
+    return row, col
+
+
+def _normalize_client_verbose_history(raw):
+    out = []
+    if not isinstance(raw, list):
+        return out
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        fr = str(item.get('from') or '').strip().lower()
+        to = str(item.get('to') or '').strip().lower()
+        if len(fr) < 2 or len(to) < 2:
+            continue
+        out.append({
+            'from': fr[:2],
+            'to': to[:2],
+            'promotion': str(item.get('promotion') or '').strip().lower()[:1],
+            'san': str(item.get('san') or '').strip(),
+        })
+    return out
+
+
+def _apply_client_verified_move(pl):
+    """Apply one chess.js move (from/to) onto engine globals."""
+    global number_of_moves, white_king_row, white_king_col, black_king_row, black_king_col, en_passant
+    fr, fc = _client_square_to_indices(pl['from'])
+    tr, tc = _client_square_to_indices(pl['to'])
+    piece = board[fr][fc]
+    san = pl.get('san') or (pl['from'] + pl['to'])
+    if piece == '0':
+        raise ValueError(f'Could not find piece for move: {san}')
+    if piece == 'K' and abs(tc - fc) == 2:
+        board[fr][fc] = '0'
+        board[tr][tc] = 'K'
+        if tc > fc:
+            board[fr][7] = '0'
+            board[fr][5] = 'R'
+        else:
+            board[fr][0] = '0'
+            board[fr][3] = 'R'
+        white_king_row, white_king_col = tr, tc
+        en_passant = 'false'
+        number_of_moves += 1
+        game_moves.append(san)
+        return
+    if piece == 'k' and abs(tc - fc) == 2:
+        board[fr][fc] = '0'
+        board[tr][tc] = 'k'
+        if tc > fc:
+            board[fr][7] = '0'
+            board[fr][5] = 'r'
+        else:
+            board[fr][0] = '0'
+            board[fr][3] = 'r'
+        black_king_row, black_king_col = tr, tc
+        en_passant = 'false'
+        number_of_moves += 1
+        game_moves.append(san)
+        return
+    captured = board[tr][tc]
+    if piece == 'P' and fc != tc and captured == '0':
+        board[fr][tc] = '0'
+    elif piece == 'p' and fc != tc and captured == '0':
+        board[fr][tc] = '0'
+    board[fr][fc] = '0'
+    promo = pl.get('promotion') or ''
+    if piece == 'P' and tr == 7:
+        board[tr][tc] = {'q': 'Q', 'r': 'R', 'b': 'B', 'n': 'N'}.get(promo, 'Q')
+    elif piece == 'p' and tr == 0:
+        board[tr][tc] = {'q': 'q', 'r': 'r', 'b': 'b', 'n': 'n'}.get(promo, 'q')
+    else:
+        board[tr][tc] = piece
+    if piece == 'K':
+        white_king_row, white_king_col = tr, tc
+    elif piece == 'k':
+        black_king_row, black_king_col = tr, tc
+    if piece == 'P' and fr == 1 and tr == 3:
+        en_passant = fc
+    elif piece == 'p' and fr == 6 and tr == 4:
+        en_passant = fc
+    else:
+        en_passant = 'false'
+    number_of_moves += 1
+    game_moves.append(san)
+
+
+def _replay_client_verbose_history(plies):
+    global board
+    with _engine_stdout_context():
+        for i, pl in enumerate(plies or []):
+            ply_num = i + 1
+            try:
+                _apply_client_verified_move(pl)
+            except ValueError as e:
+                san = pl.get('san') or (pl.get('from', '') + pl.get('to', ''))
+                raise ValueError(f'Replay ply {ply_num} ({san}): {e}') from e
+
+
+def _resync_engine_from_client_history(history, history_verbose=None):
+    """Replay chess.js history on each /move (UCI when available — SAN coords differ from engine parse_move)."""
+    verbose = _normalize_client_verbose_history(history_verbose)
+    if verbose:
+        if len(verbose) > 500:
+            return
+        reset_engine_state()
+        _replay_client_verbose_history(verbose)
+        return
     if not isinstance(history, list) or not history or len(history) > 500:
         return
     reset_engine_state()
@@ -1456,10 +1573,10 @@ def reset_engine_state():
     board = initialize_board() # Reset board to initial state
 
 
-def _compute_engine_move_reply(move_notation, color, client_history=None):
+def _compute_engine_move_reply(move_notation, color, client_history=None, client_history_verbose=None):
     """Run one engine reply using current module globals (board, etc.)."""
     with _engine_stdout_context():
-        _resync_engine_from_client_history(client_history)
+        _resync_engine_from_client_history(client_history, client_history_verbose)
         notation_move = move_notation.strip() if move_notation else None
         skip_player_apply = bool(
             move_notation and _engine_move_already_on_board(move_notation, notation_move, client_history)
@@ -1487,14 +1604,14 @@ def _compute_engine_move_reply(move_notation, color, client_history=None):
 
 def _worker_move(bundle):
     """Runs in a forked worker (Linux) so each game can search on a different CPU core."""
-    snapshot, move_notation, color, client_history = bundle
+    snapshot, move_notation, color, client_history, client_history_verbose = bundle
     _restore_engine_state_from_dict(snapshot)
     _clear_engine_caches()
-    return_move = _compute_engine_move_reply(move_notation, color, client_history)
+    return_move = _compute_engine_move_reply(move_notation, color, client_history, client_history_verbose)
     return _capture_engine_state_to_dict(), return_move
 
 
-def _pool_worker_move_commit(gid, snap, move_notation, color, pool, client_history=None):
+def _pool_worker_move_commit(gid, snap, move_notation, color, pool, client_history=None, client_history_verbose=None):
     """Run _worker_move in the fork pool and commit snapshot if the game is still active."""
     if snap is None:
         with _GAMES_LOCK:
@@ -1502,7 +1619,7 @@ def _pool_worker_move_commit(gid, snap, move_notation, color, pool, client_histo
                 return None, 'Unknown or expired game_id'
             snap = _copy_engine_snapshot(GAMES[gid]['snapshot'])
     new_snap, return_move = pool.apply(
-        _worker_move, ((snap, move_notation, color, client_history),)
+        _worker_move, ((snap, move_notation, color, client_history, client_history_verbose),)
     )
     with _GAMES_LOCK:
         if gid in GAMES:
@@ -1523,7 +1640,7 @@ def _normalize_engine_move_for_json(return_move):
     return return_move
 
 
-def _execute_move_core(gid, snap, move_notation, color, client_history=None):
+def _execute_move_core(gid, snap, move_notation, color, client_history=None, client_history_verbose=None):
     """Run one search and write GAMES[gid] snapshot. Returns (move_san_or_None, error_message_or_None).
 
     Prefer one dedicated subprocess per game_id when enabled (any number of games) so each search
@@ -1535,10 +1652,10 @@ def _execute_move_core(gid, snap, move_notation, color, client_history=None):
     """
     move_lock = _get_game_move_lock(gid)
     with move_lock:
-        return _execute_move_core_locked(gid, snap, move_notation, color, client_history)
+        return _execute_move_core_locked(gid, snap, move_notation, color, client_history, client_history_verbose)
 
 
-def _execute_move_core_locked(gid, snap, move_notation, color, client_history=None):
+def _execute_move_core_locked(gid, snap, move_notation, color, client_history=None, client_history_verbose=None):
     """Implementation for _execute_move_core; caller holds this game's move lock."""
     try:
         with _GAMES_LOCK:
@@ -1551,7 +1668,7 @@ def _execute_move_core_locked(gid, snap, move_notation, color, client_history=No
         # Force fork-pool only (debug / tuning): never try dedicated first.
         if pool is not None and force_pool:
             out, err = _pool_worker_move_commit(
-                gid, snap, move_notation, color, pool, client_history
+                gid, snap, move_notation, color, pool, client_history, client_history_verbose
             )
             if err is None:
                 return out, None
@@ -1560,14 +1677,14 @@ def _execute_move_core_locked(gid, snap, move_notation, color, client_history=No
 
         use_dedicated = os.environ.get('TRIFANGX_DISABLE_DEDICATED_WORKERS') != '1'
         if use_dedicated:
-            out, err = _dedicated_worker_move(gid, move_notation, color, client_history)
+            out, err = _dedicated_worker_move(gid, move_notation, color, client_history, client_history_verbose)
             if err is None:
                 return out, None
             print(f'dedicated worker: {err}; falling back to fork pool or inline')
 
         if pool is not None:
             out, err = _pool_worker_move_commit(
-                gid, snap, move_notation, color, pool, client_history
+                gid, snap, move_notation, color, pool, client_history, client_history_verbose
             )
             if err is None:
                 return out, None
@@ -1580,7 +1697,9 @@ def _execute_move_core_locked(gid, snap, move_notation, color, client_history=No
                 snap = _copy_engine_snapshot(GAMES[gid]['snapshot'])
         with _INLINE_ENGINE_LOCK:
             _restore_engine_state_from_dict(snap)
-            return_move = _compute_engine_move_reply(move_notation, color, client_history)
+            return_move = _compute_engine_move_reply(
+                move_notation, color, client_history, client_history_verbose
+            )
             new_snap = _capture_engine_state_to_dict()
         with _GAMES_LOCK:
             if gid in GAMES:
@@ -1598,13 +1717,13 @@ def _execute_move_core_locked(gid, snap, move_notation, color, client_history=No
         return None, str(e)
 
 
-def _run_move_job(job_id, gid, snap, move_notation, color, request_ply, client_history=None):
+def _run_move_job(job_id, gid, snap, move_notation, color, request_ply, client_history=None, client_history_verbose=None):
     """Background thread: run search (pool or inline), then publish result for /move_result."""
     err_text = None
     out_move = None
     try:
         out_move, err_text = _execute_move_core(
-            gid, snap, move_notation, color, client_history
+            gid, snap, move_notation, color, client_history, client_history_verbose
         )
     finally:
         try:
@@ -1643,6 +1762,9 @@ def get_move():
     if not isinstance(client_history, list):
         moves_alt = data.get('moves')
         client_history = moves_alt if isinstance(moves_alt, list) else None
+    client_history_verbose = _normalize_client_verbose_history(data.get('history_verbose'))
+    if not client_history_verbose and isinstance(data.get('historyVerbose'), list):
+        client_history_verbose = _normalize_client_verbose_history(data.get('historyVerbose'))
     with _GAMES_LOCK:
         if gid not in GAMES:
             return jsonify({'error': 'Unknown or expired game_id'}), 400
@@ -1697,7 +1819,7 @@ def get_move():
     if not multiple_games and os.environ.get('TRIFANGX_SYNC_MOVE_SINGLE') == '1':
         try:
             out_move, err_text = _execute_move_core(
-                gid, snap, move_notation, color, client_history
+                gid, snap, move_notation, color, client_history, client_history_verbose
             )
             if not err_text:
                 _remember_completed_move_result(gid, move_notation, color, request_ply, out_move)
@@ -1746,7 +1868,7 @@ def get_move():
     try:
         t = threading.Thread(
             target=_run_move_job,
-            args=(job_id, gid, snap, move_notation, color, request_ply, client_history),
+            args=(job_id, gid, snap, move_notation, color, request_ply, client_history, client_history_verbose),
             daemon=True,
         )
         t.start()

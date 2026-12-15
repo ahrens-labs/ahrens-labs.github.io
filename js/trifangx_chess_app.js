@@ -15136,12 +15136,24 @@ const trifangxChessCloudBridge = { chessData: null, dataLoaded: false };
               clearPendingEngineMove();
             }
           }
+          let historyVerbose = [];
+          try {
+            historyVerbose = game.history({ verbose: true }).map((m) => ({
+              from: m.from,
+              to: m.to,
+              promotion: m.promotion || '',
+              san: m.san,
+            }));
+          } catch (eHistV) {
+            historyVerbose = [];
+          }
           const moveBody = {
             game_id: gid,
             move: lastMove,
             player_color: playerColor,
             color: playerColor,
             history: game.history(),
+            history_verbose: historyVerbose,
           };
           rememberPendingEngineMove({
             game_id: gid,
