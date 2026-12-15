@@ -657,5 +657,5 @@
     log,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
-  root.MarchEngine = api;
+  root.LotrEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

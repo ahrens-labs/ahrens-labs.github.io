@@ -55,7 +55,7 @@
         { id: 'deck', label: 'Deck', href: 'deck.html', icon: 'img/deck-favicon-48.png' },
         { id: 'kyrachyng', label: 'Kyrachyng', href: 'kyrachyng.html' },
         { id: 'spud', label: 'Spud', href: 'spud.html' },
-        { id: 'lotr', label: 'LOTR', href: 'lotr.html' },
+        { id: 'lotr', label: 'LOTR', href: 'lotr-quiz.html' },
       ],
     },
     { id: 'account', label: 'Account', href: 'account-dashboard.html' },

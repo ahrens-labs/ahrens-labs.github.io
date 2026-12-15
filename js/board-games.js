@@ -10,7 +10,7 @@
     heroes: { name: 'Hero League', icon: '🦸', page: '/heroes.html', img: '/img/heroes/cover.webp?v=2', logo: '/img/heroes-favicon-128.png?v=3' },
     masquerade: { name: 'The Masquerade Court', icon: '🎭', page: '/masquerade.html', img: '/img/masquerade/cover.webp?v=2', logo: '/img/masquerade-favicon-128.png?v=3' },
     whiteout: { name: 'Whiteout Station', icon: '❄️', page: '/whiteout.html', img: '/img/whiteout/cover.webp', logo: '/img/whiteout-favicon-96.png?v=1', adminOnly: true },
-    march: { name: 'Journey to Mount Doom', icon: '🌋', page: '/march.html', img: '/img/march/cover.webp', logo: '/img/march-favicon-96.png?v=1', adminOnly: true },
+    lotr: { name: 'Journey to Mount Doom', icon: '🌋', page: '/lotr.html', img: '/img/lotr/cover.webp', logo: '/img/lotr-favicon-96.png?v=1', adminOnly: true },
     varsity: { name: 'Varsity Cup', icon: '🏆', page: '/varsity.html', img: '/img/varsity/cover.webp', logo: '/img/varsity-favicon-96.png?v=1', adminOnly: true },
   };
   const isAdmin = () => (window.AhrensGamesAdmin && window.AhrensGamesAdmin.isAdmin)

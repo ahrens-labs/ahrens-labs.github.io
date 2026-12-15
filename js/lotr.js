@@ -1,9 +1,9 @@
 // Journey to Mount Doom — page UI (setup, board, hotseat actions, saves).
 (() => {
   'use strict';
-  const E = window.MarchEngine;
+  const E = window.LotrEngine;
   const app = document.querySelector('#app');
-  const SAVE_KEY = 'march.save';
+  const SAVE_KEY = 'lotr.save';
   const read = (k) => {
     try { return localStorage.getItem(k); } catch { return null; }
   };
@@ -16,7 +16,7 @@
   function heroHtml(withTagline) {
     return `${topRow()}
       <div class="gh-hero">
-        <img src="/img/march/cover.webp" alt="Fellowship tokens on a painted path toward a volcanic mountain" class="gh-hero-img" onerror="this.style.background='#3a2818'">
+        <img src="/img/lotr/cover.webp" alt="Fellowship tokens on a painted path toward a volcanic mountain" class="gh-hero-img" onerror="this.style.background='#3a2818'">
         <div class="gh-shade"></div>
         <div class="gh-title"><h1 class="display">Journey to Mount Doom</h1>${withTagline ? '<p>A cooperative trek across Middle-earth. Share roles, manage supplies and corruption, face threat cards with dice, and cast the Ring into the fire.</p>' : ''}</div>
       </div>`;
@@ -60,11 +60,11 @@
     const BS = window.BoardSaves;
     if (!BS) return;
     if (G.state.phase === 'over') {
-      if (BS.list('march').some((m) => m.id === G.gid)) BS.remove('march', G.gid);
+      if (BS.list('lotr').some((m) => m.id === G.gid)) BS.remove('lotr', G.gid);
       return;
     }
     const s = E.stage(G.state);
-    BS.put('march', G.gid, data, {
+    BS.put('lotr', G.gid, data, {
       mode: G.state.players.filter((p) => !p.ai).length > 1 ? 'local' : 'ai',
       level: G.state.diff,
       names: G.state.players.filter((p) => !p.ai).map((p) => p.name),
@@ -162,14 +162,14 @@
       : '';
     const peek = s.peek ? `<p class="blurb">Guide peeks: <b>${esc(s.peek.name)}</b> — ${esc(s.peek.text)}</p>` : '';
 
-    return `<div class="march-app">
+    return `<div class="lotr-app">
       ${topRow(`<button type="button" class="btn ghost sm" data-act="menu">Setup</button>`)}
-      <div class="march-meters">
+      <div class="lotr-meters">
         <div class="meter good"><b>Hope</b><span>${s.hope}/${E.MAX_HOPE}</span></div>
         <div class="meter"><b>Supplies</b><span>${s.supplies}</span></div>
         <div class="meter bad"><b>Corruption</b><span>${s.corruption}/${E.MAX_CORRUPTION}</span></div>
       </div>
-      <div class="board-path" style="background-image:url('/img/march/map-bg.webp')">
+      <div class="board-path" style="background-image:url('/img/lotr/map-bg.webp')">
         <div class="path-stages">${pips}</div>
       </div>
       <div class="roles">${roles}</div>

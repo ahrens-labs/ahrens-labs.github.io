@@ -38,9 +38,9 @@ body {
 .toasts { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 80; display: grid; gap: 8px; width: min(420px, 92vw); pointer-events: none; }
 .toast { pointer-events: none; padding: 0.75rem 1rem; border-radius: 12px; background: #2a1810; color: #fff6e2; box-shadow: 0 8px 24px rgba(0,0,0,.4); font-weight: 600; }
 
-.march-app { max-width: 980px; margin: 0 auto; padding: 12px 14px 48px; }
-.march-top { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 10px; }
-.march-meters {
+.lotr-app { max-width: 980px; margin: 0 auto; padding: 12px 14px 48px; }
+.lotr-top { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 10px; }
+.lotr-meters {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px;
 }
 .meter {
@@ -120,6 +120,6 @@ body {
 .diff-row button.on { outline: 3px solid rgba(201,162,39,.55); }
 
 @media (max-width: 560px) {
-  .march-meters { grid-template-columns: 1fr; }
+  .lotr-meters { grid-template-columns: 1fr; }
   .stage-pip { width: 78px; }
 }
