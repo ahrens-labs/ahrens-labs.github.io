@@ -38,7 +38,7 @@ except (AttributeError, OSError, ValueError):
 ENABLE_MULTIPROCESSING = False
 
 # Bump when HTTP contract changes (pause/resume `/sync`, etc.) so deploys are easy to verify.
-TRIFANGX_API_VERSION = '20261130-promo-zero'
+TRIFANGX_API_VERSION = '20261215-recapture'
 
 # Noisy debug prints can dominate runtime on web servers due to log I/O.
 DEBUG_LOGS = True
@@ -143,6 +143,55 @@ def _pick_best_move_from_scores(result_scores, pick_lowest_score):
         return (rank, k)
 
     return max(tied, key=_tie_key)
+
+
+# Standard exchange values for recapture heuristic (not the internal score() piece weights).
+_CAPTURE_MATERIAL = {'p': 1, 'P': 1, 'n': 3, 'N': 3, 'b': 3, 'B': 3, 'r': 5, 'R': 5, 'q': 9, 'Q': 9}
+
+
+def _destination_square_from_capture_san(san):
+    """Destination square of a capture in SAN (e.g. Nxd4 -> d4 indices)."""
+    if not san or not isinstance(san, str):
+        return None
+    s = re.sub(r'[+#].*$', '', str(san).strip())
+    if '=' in s:
+        s = s.split('=')[0]
+    m = re.search(r'x([a-h][1-8])', s, re.IGNORECASE)
+    if not m:
+        return None
+    try:
+        return pos_to_indices(m.group(1).lower())
+    except (ValueError, IndexError):
+        return None
+
+
+def _apply_recapture_search_adjustment(current_score, to_row, to_col, captured_piece, side_to_move):
+    """
+    When the opponent's last ply captured on (to_row, to_col), favor recapturing there
+  (e.g. ...Nxd4 answered by Qxd4). Adjusts shallow 2-ply scores that undervalue free material.
+    """
+    global game_moves
+    if not game_moves or not captured_piece or captured_piece == '0':
+        return current_score
+    if side_to_move == 'w':
+        if captured_piece not in BLACK_PIECES:
+            return current_score
+    elif side_to_move == 'b':
+        if captured_piece not in WHITE_PIECES:
+            return current_score
+    else:
+        return current_score
+    last_sq = _destination_square_from_capture_san(game_moves[-1])
+    if last_sq is None or (to_row, to_col) != last_sq:
+        return current_score
+    gain = _CAPTURE_MATERIAL.get(captured_piece, 0)
+    if gain < 1:
+        return current_score
+    # Tight cap from the moving side's objective (evaluate_black uses score(board, 'b'), white wants low).
+    cap = 0.25 - gain * 0.65
+    if side_to_move == 'w':
+        return min(current_score, cap)
+    return max(current_score, -cap)
 
 
 def _format_promotion_move_from_source(source_piece, placed_piece, from_row, from_col, to_row, to_col, captured_piece):
@@ -1833,6 +1882,8 @@ def evaluate_white(board, from_row, from_col, to_row, to_col, good_moves, scores
         else:
             if piece == 'k':
                 black_king_row, black_king_col = find_king(board, 'b')
+            else:
+                black_king_row, black_king_col = find_king(board, 'b')
             if not is_king_in_check(board, black_king_row, black_king_col, 'b'):
 
                 best_row, best_col, target_row, target_col, best_piece, captured, draw, score_time = best_move_player(board)
@@ -1864,6 +1915,9 @@ def evaluate_white(board, from_row, from_col, to_row, to_col, good_moves, scores
                             _apply_engine_reply_move(board, best_row2, best_col2, target_row2, target_col2, best_piece2)
                             current_score = score(board, 'w')
                             scoring_time += 0
+                            current_score = _apply_recapture_search_adjustment(
+                                current_score, to_row, to_col, captured_piece, 'b'
+                            )
                             for move in good_moves:
                                 if (from_row, from_col, from_row, from_col, piece, '0') == move:
                                     current_score += 0.5
@@ -2084,6 +2138,8 @@ def evaluate_black(board, from_row, from_col, to_row, to_col, good_moves, scores
         else:
             if piece == 'K':
                 white_king_row, white_king_col = find_king(board, 'w')
+            else:
+                white_king_row, white_king_col = find_king(board, 'w')
             if not is_king_in_check(board, white_king_row, white_king_col, 'w'):
 
                 best_row, best_col, target_row, target_col, best_piece, captured, draw = best_move_player_black(board)
@@ -2114,6 +2170,9 @@ def evaluate_black(board, from_row, from_col, to_row, to_col, good_moves, scores
                             predicted_move_2 = format_debug_move(board, best_piece2, best_row2, best_col2, target_row2, target_col2, board[target_row2][target_col2], 'w') if DEBUG_LOGS else None
                             _apply_engine_reply_move(board, best_row2, best_col2, target_row2, target_col2, best_piece2)
                             current_score = score(board, 'b')
+                            current_score = _apply_recapture_search_adjustment(
+                                current_score, to_row, to_col, captured_piece, 'w'
+                            )
                             for move in good_moves:
                                 if (from_row, from_col, from_row, from_col, piece, '0') == move:
                                     current_score -= 0.5
