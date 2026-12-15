@@ -28,7 +28,33 @@
   };
 
   const topRow = (extra = '') =>
-    `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby"><span class="gh-arrow" aria-hidden="true">«</span> <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${extra}</div>`;
+    `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby">← <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${extra}</div>`;
+
+  function playTopbar() {
+    const s = G.state;
+    const phase = s.phase === 'resolve' ? 'Contest night' : s.phase === 'train' ? 'Training' : s.phase;
+    return `<header class="topbar">
+      <div class="brand">
+        <img src="/img/varsity-favicon-96.png?v=2" alt="" class="brand-logo" width="46" height="46">
+        <div><h1 class="display">Varsity Cup</h1><small>Week ${s.week} · ${esc(String(phase))}</small></div>
+      </div>
+      <div class="top-mid"><div class="top-chips"><span class="chip">${esc(G.state.players[mySeat()].name)}</span></div></div>
+      <div class="top-actions">
+        <button type="button" class="btn ghost sm" data-act="home" title="Return to setup">🏆<span class="bt"> New season</span></button>
+        <a class="btn ghost sm" href="/settings" title="Ahrens Games settings">⚙️<span class="bt"> Settings</span></a>
+        <a class="btn ghost sm" href="/" title="Back to the game lobby"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""><span class="bt"> Lobby</span></a>
+      </div>
+    </header>`;
+  }
+
+  async function askLeaveSetup() {
+    return window.GamesConfirm.ask({
+      title: 'Return to setup?',
+      message: 'Leave this season and go back to the setup screen?',
+      okLabel: 'Leave',
+      cancelLabel: 'Keep playing',
+    });
+  }
   function heroHtml(withTagline) {
     return `${topRow()}
       <div class="gh-hero">
@@ -277,13 +303,9 @@
     else if (G.state.phase === 'train') body = renderTrain();
     else if (G.state.phase === 'over') body = renderOver();
 
-    app.innerHTML = `<div class="vc-app">
-      <div class="vc-banner" style="background-image:url('/img/varsity/map-bg.webp?v=1')">
+    app.innerHTML = `${playTopbar()}<div class="vc-app">
+      <div class="vc-banner" style="background-image:url('/img/varsity/map-bg.webp?v=1')" aria-hidden="true">
         <div class="vc-banner-shade"></div>
-        <div class="vc-head">
-          <h1 class="display">Varsity Cup</h1>
-          <button type="button" class="btn ghost sm" data-act="menu">Setup</button>
-        </div>
       </div>
       ${standingsHtml()}
       ${calendarHtml()}
@@ -318,8 +340,12 @@
     if (next) next.onclick = () => act({ t: 'nextContest' });
     const skip = app.querySelector('[data-act="skipTrain"]');
     if (skip) skip.onclick = () => act({ t: 'skipTrain' });
-    const menu = app.querySelector('[data-act="menu"]');
-    if (menu) menu.onclick = () => { if (confirm('Leave this season and return to setup?')) showSetup(); };
+    const home = app.querySelector('[data-act="home"]');
+    if (home) {
+      home.onclick = async () => {
+        if (await askLeaveSetup()) showSetup();
+      };
+    }
     const again = app.querySelector('[data-act="again"]');
     if (again) again.onclick = () => showSetup();
   }

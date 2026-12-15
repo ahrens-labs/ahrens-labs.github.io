@@ -684,9 +684,17 @@
       showSetup();
     };
     const lv = $('#leave-online');
-    if (lv) lv.onclick = () => {
-      if (confirm('Leave this mission? A computer crewmate takes over your roles, and the rest of the crew plays on.') && Online) Online.resign();
-    };
+    if (lv) {
+      lv.onclick = async () => {
+        const ok = await window.GamesConfirm.ask({
+          title: 'Leave this mission?',
+          message: 'A computer crewmate takes over your roles, and the rest of the crew plays on.',
+          okLabel: 'Leave',
+          cancelLabel: 'Stay',
+        });
+        if (ok && Online) Online.resign();
+      };
+    }
     const again = $('#again');
     if (again) again.onclick = () => showEnd();
     app.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => send(JSON.parse(b.dataset.a))));
