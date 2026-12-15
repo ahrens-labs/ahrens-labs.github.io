@@ -16,7 +16,7 @@ body {
   background:
     linear-gradient(180deg, #0c2240 0%, #1a3a66 35%, #243f6b 100%);
 }
-.display { font-family: "Lilita One", "Fredoka", sans-serif; font-weight: 400; }
+.display { font-family: "Lilita One", "Fredoka", sans-serif, var(--ahrens-emoji); font-weight: 400; }
 .gh-arrow { font-weight: 800; }
 .em-img {
   display: inline-block;

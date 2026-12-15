@@ -246,7 +246,7 @@ header.th-app-header #header-auth-buttons {
   padding: 0;
   display: flex;
   flex-direction: column;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: Inter, system-ui, sans-serif, var(--ahrens-emoji);
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
 }

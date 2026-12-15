@@ -72,7 +72,7 @@ table.lb-table {
   color: var(--lb-stat-neg);
 }
 .lb-rank {
-  font-family: "DM Sans", "Inter", system-ui, sans-serif;
+  font-family: "DM Sans", "Inter", system-ui, sans-serif, var(--ahrens-emoji);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -84,7 +84,7 @@ table.lb-table {
   color: #0f172a;
 }
 .lb-stat {
-  font-family: "DM Sans", "Inter", system-ui, sans-serif;
+  font-family: "DM Sans", "Inter", system-ui, sans-serif, var(--ahrens-emoji);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;

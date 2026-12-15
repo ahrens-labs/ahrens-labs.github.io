@@ -1,10 +1,10 @@
 /* Whiteout Station */
 * { box-sizing: border-box; }
 html { background: #071624; }
-body { margin: 0; min-height: 100vh; font-family: "Fredoka", system-ui, sans-serif; color: #eaf6ff;
+body { margin: 0; min-height: 100vh; font-family: "Fredoka", system-ui, sans-serif, var(--ahrens-emoji); color: #eaf6ff;
   background: radial-gradient(ellipse at 50% -10%, rgba(88, 214, 190, 0.22), transparent 55%), radial-gradient(ellipse at 90% 0%, rgba(124, 92, 214, 0.18), transparent 45%), linear-gradient(180deg, #0c2a40, #08192a 60%, #050d17);
   background-attachment: fixed; -webkit-font-smoothing: antialiased; }
-h1, h2, h3 { font-family: "Lilita One", "Fredoka", sans-serif; font-weight: 400; letter-spacing: 0.02em; }
+h1, h2, h3 { font-family: "Lilita One", "Fredoka", sans-serif, var(--ahrens-emoji); font-weight: 400; letter-spacing: 0.02em; }
 button { font: inherit; }
 .wo { max-width: 1320px; margin: 0 auto; padding: 0 1rem 2rem; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; border: 0; border-radius: 12px; padding: 0.6rem 1.1rem; cursor: pointer; font-weight: 700; font-size: 1rem; color: #fff;
@@ -235,7 +235,7 @@ button { font: inherit; }
 .top-mid { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
 .day-meter { display: flex; align-items: center; gap: 0.7rem; }
 .dm-label { white-space: nowrap; font-size: 0.95rem; }
-.dm-label b { font-family: "Lilita One", sans-serif; font-size: 1.2rem; color: #8fe3d3; }
+.dm-label b { font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-size: 1.2rem; color: #8fe3d3; }
 .dm-bar { flex: 1; height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; max-width: 360px; }
 .dm-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8fe3d3, #9fb7ff, #ff8a7a); transition: width 0.4s ease; }
 .top-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
@@ -278,13 +278,13 @@ button { font: inherit; }
 .rules-body th { color: #1f5b73; }
 .rulebook { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 1.1rem; align-items: start; }
 .rb-toc { position: sticky; top: 0; flex-direction: column; flex-wrap: nowrap; gap: 0.25rem; margin: 0; }
-.rb-toc-head { font-family: "Lilita One", sans-serif; font-weight: 400; letter-spacing: 0.03em; font-size: 1.05rem; color: #4d6c7e; padding: 0 0.3rem 0.2rem; }
+.rb-toc-head { font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-weight: 400; letter-spacing: 0.03em; font-size: 1.05rem; color: #4d6c7e; padding: 0 0.3rem 0.2rem; }
 .rb-toc button { text-align: left; border-radius: 10px; padding: 0.4rem 0.6rem; display: flex; gap: 0.45rem; align-items: baseline; }
 .rb-toc button span { font-variant-numeric: tabular-nums; color: #4d6c7e; min-width: 1.2em; }
 .rb-toc button.on span { color: #e3faf4; }
 .rb-ch { margin: 0 0 0.6rem; font-size: 1.75rem; color: #0b2a40; border-bottom: 3px solid #0b2a40; padding-bottom: 0.35rem; }
-.rb-ch small { display: block; font-family: "Fredoka", sans-serif; font-size: 0.8rem; font-weight: 600; color: #4d6c7e; letter-spacing: 0.08em; text-transform: uppercase; }
-.rb-sec { margin: 1rem 0 0.35rem; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; letter-spacing: 0.02em; color: #0b2a40; }
+.rb-ch small { display: block; font-family: "Fredoka", sans-serif, var(--ahrens-emoji); font-size: 0.8rem; font-weight: 600; color: #4d6c7e; letter-spacing: 0.08em; text-transform: uppercase; }
+.rb-sec { margin: 1rem 0 0.35rem; font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-weight: 400; font-size: 1.25rem; letter-spacing: 0.02em; color: #0b2a40; }
 .rb-sec span { color: #1f8f86; margin-right: 0.25rem; }
 .rb-flow { padding-left: 1.3rem; display: grid; gap: 0.3rem; }
 .rb-flow li::marker { font-weight: 800; color: #1f8f86; }
@@ -314,9 +314,9 @@ button { font: inherit; }
 }
 
 /* ---------------- turn guidance */
-.yourturn { margin-top: 0.7rem; padding: 0.5rem 0.75rem; border-radius: 12px; font-family: "Lilita One", sans-serif; font-size: 1.15rem; letter-spacing: 0.02em; color: #052033; background: linear-gradient(180deg, #ffe08a, #ffc94a); box-shadow: 0 3px 0 #b8860b; }
+.yourturn { margin-top: 0.7rem; padding: 0.5rem 0.75rem; border-radius: 12px; font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-size: 1.15rem; letter-spacing: 0.02em; color: #052033; background: linear-gradient(180deg, #ffe08a, #ffc94a); box-shadow: 0 3px 0 #b8860b; }
 .act-h { margin: 0.9rem 0 0.1rem; font-size: 1rem; color: #8fe3d3; }
-.act-h small { font-family: "Fredoka", sans-serif; font-size: 0.8rem; font-weight: 500; color: rgba(222, 240, 255, 0.7); letter-spacing: 0; }
+.act-h small { font-family: "Fredoka", sans-serif, var(--ahrens-emoji); font-size: 0.8rem; font-weight: 500; color: rgba(222, 240, 255, 0.7); letter-spacing: 0; }
 .act.walk span { display: grid; gap: 0.1rem; }
 .act.walk em { font-style: normal; font-size: 0.8rem; font-weight: 500; color: rgba(222, 240, 255, 0.72); }
 .step { display: flex; align-items: center; gap: 0.5rem; margin: 0.15rem 0; }

@@ -18,7 +18,7 @@ body {
     radial-gradient(ellipse at 20% 0%, rgba(201, 162, 39, 0.18), transparent 50%),
     linear-gradient(180deg, #1a120c 0%, #3a2818 40%, #2a1c12 100%);
 }
-.display { font-family: "Lilita One", "Fredoka", sans-serif; font-weight: 400; letter-spacing: 0.02em; }
+.display { font-family: "Lilita One", "Fredoka", sans-serif, var(--ahrens-emoji); font-weight: 400; letter-spacing: 0.02em; }
 .gh-arrow { font-weight: 800; }
 .em-img {
   display: inline-block;

@@ -42,7 +42,7 @@
 }
 
 .cs-hero h2 {
-  font-family: "Saira", sans-serif;
+  font-family: "Saira", sans-serif, var(--ahrens-emoji);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   font-size: clamp(1.45rem, 4vw, 2rem);
@@ -80,7 +80,7 @@
 }
 
 .cs-wallet-value {
-  font-family: "Saira", sans-serif;
+  font-family: "Saira", sans-serif, var(--ahrens-emoji);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   font-size: 1.35rem;
@@ -125,7 +125,7 @@
   font-size: 1.2rem;
   font-weight: 800;
   color: #0f766e;
-  font-family: "DM Sans", sans-serif;
+  font-family: "DM Sans", sans-serif, var(--ahrens-emoji);
 }
 
 .cs-stat-value--accent {

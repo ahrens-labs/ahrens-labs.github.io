@@ -574,18 +574,4 @@
         }
     }
 
-    function ensureEmojiPaint() {
-        if (document.querySelector('script[src*="emoji-paint.js"]')) return;
-        if (!document.querySelector('link[href*="emoji.css"]')) return;
-        const ep = document.createElement('script');
-        ep.src = '/js/emoji-paint.js?v=20261215b';
-        ep.defer = true;
-        document.head.appendChild(ep);
-    }
-
-    if (document.querySelector('link[href*="emoji.css"]')) {
-        ensureEmojiPaint();
-    } else {
-        document.addEventListener('DOMContentLoaded', ensureEmojiPaint, { once: true });
-    }
 })();
