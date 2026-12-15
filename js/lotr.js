@@ -216,9 +216,35 @@
       try { return JSON.parse(read(SAVE_KEY) || 'null'); } catch { return null; }
     })();
     const canResume = saved && saved.state && saved.state.v === E.SAVE_V && saved.state.phase !== 'over';
-    const diffs = Object.keys(E.DIFF).map((k) =>
-      `<button type="button" class="btn ghost sm${setup.diff === k ? ' on' : ''}" data-diff="${k}">${esc(E.DIFF[k].name)}</button>`
-    ).join('');
+    const tierStars = (tier) => {
+      const t = Math.max(1, Math.min(3, tier || 2));
+      return '★'.repeat(t) + '☆'.repeat(3 - t);
+    };
+    const diffCards = (E.DIFF_ORDER || Object.keys(E.DIFF)).map((k) => {
+      const d = E.DIFF[k];
+      const on = setup.diff === k ? ' on' : '';
+      const ritual =
+        d.ritualBonus > 0
+          ? `<li>Mount Doom ritual: <b>+${d.ritualBonus}</b> success needed on each step</li>`
+          : '';
+      return `<button type="button" class="diff-card${on}" data-diff="${k}">
+        <span class="diff-card-top">
+          <span class="diff-card-tier">${esc(d.tierLabel || '')}</span>
+          <span class="diff-card-stars" aria-hidden="true">${tierStars(d.tier)}</span>
+        </span>
+        <span class="diff-card-name">${esc(d.name)}</span>
+        <span class="diff-card-stats">
+          <span>Hope <b>${d.hope}</b></span>
+          <span>Supplies <b>${d.supplies}</b></span>
+          <span>Corruption <b>${d.corruptionStart}</b></span>
+        </span>
+        <span class="diff-card-blurb">${esc(d.blurb || '')}</span>
+        <ul class="diff-card-notes">
+          <li>${esc(E.threatDeckNote ? E.threatDeckNote(d.threatExtra) : '')}</li>
+          ${ritual}
+        </ul>
+      </button>`;
+    }).join('');
     const seats = setup.seats.map((s, i) =>
       `<div class="seat-row">
         <b>${em(E.ROLES[E.ROLE_ORDER[i]].icon)} ${esc(E.ROLES[E.ROLE_ORDER[i]].name)}</b>
@@ -232,8 +258,8 @@
         <h2>New journey</h2>
         ${canResume ? `<div class="gh-resume"><div><b>Journey in progress</b><span>${esc(E.STAGES[Math.min(saved.state.stage, E.STAGES.length - 1)].name)} · hope ${saved.state.hope}</span></div><button class="btn" id="resume">Continue</button></div>` : ''}
         <p>Cooperative board game for 1–4 players (share the fellowship). Computer seats play unused roles.</p>
-        <p><b>Difficulty</b></p>
-        <div class="diff-row">${diffs}</div>
+        <p class="diff-heading"><b>How hard is the journey?</b> <span class="diff-hint">Pick a tier — higher stars mean fewer resources and meaner threat cards.</span></p>
+        <div class="diff-pick" role="group" aria-label="Difficulty">${diffCards}</div>
         <p><b>Seats</b></p>
         <div class="seats">${seats}</div>
         <button type="button" class="btn big" id="start">Begin the quest <span class="gh-arrow" aria-hidden="true">»</span></button>

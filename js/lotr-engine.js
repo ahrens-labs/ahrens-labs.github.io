@@ -57,10 +57,48 @@
   ];
 
   const DIFF = {
-    tale: { name: 'A Quiet Tale', hope: 10, supplies: 10, corruptionStart: 0, threatExtra: 0 },
-    quest: { name: 'The Quest', hope: 8, supplies: 8, corruptionStart: 1, threatExtra: 1 },
-    doom: { name: 'Doom Approaches', hope: 7, supplies: 7, corruptionStart: 2, threatExtra: 2 },
+    tale: {
+      name: 'A Quiet Tale',
+      tier: 1,
+      tierLabel: 'Easy',
+      hope: 10,
+      supplies: 10,
+      corruptionStart: 0,
+      threatExtra: 0,
+      ritualBonus: 0,
+      blurb: 'Forgiving start and the lightest threat deck — good for learning the roles.',
+    },
+    quest: {
+      name: 'The Quest',
+      tier: 2,
+      tierLabel: 'Standard',
+      hope: 8,
+      supplies: 8,
+      corruptionStart: 1,
+      threatExtra: 1,
+      ritualBonus: 0,
+      blurb: 'The default journey: tighter packs, a little corruption, and extra harsh cards in the deck.',
+    },
+    doom: {
+      name: 'Doom Approaches',
+      tier: 3,
+      tierLabel: 'Hard',
+      hope: 7,
+      supplies: 7,
+      corruptionStart: 2,
+      threatExtra: 2,
+      ritualBonus: 1,
+      blurb: 'Scarce hope and supplies, corruption already climbing, nastier threats, and a harder final ritual.',
+    },
   };
+
+  const DIFF_ORDER = ['tale', 'quest', 'doom'];
+
+  function threatDeckNote(extra) {
+    if (extra <= 0) return 'Mildest deck — fewer Orc patrols and Ambush cards.';
+    if (extra === 1) return '+1 Orc patrol, Ambush, and related harsh cards in the deck.';
+    return '+2 harsh cards (patrols, ambushes, Nazgûl) shuffled into the deck.';
+  }
 
   const GEAR = [
     { id: 'lembas', name: 'Lembas', kind: 'supply', text: 'Discard: +2 supplies.', bonus: {} },
@@ -565,7 +603,7 @@
       const step = steps[state.ritualStep];
       if (!step) return { ok: false, error: 'Ritual complete.' };
       // Only bearer-ish: fellowship still rolls together
-      const ok = resolveTest(state, step.kind, step.need + (state.diff === 'doom' ? 1 : 0));
+      const ok = resolveTest(state, step.kind, step.need + (DIFF[state.diff]?.ritualBonus || 0));
       log(state, `Ritual — ${step.name}: ${state.lastDice.ok} successes [${state.lastDice.dice.join(', ')}].`);
       if (!ok) {
         state.corruption = Math.min(MAX_CORRUPTION, state.corruption + 2);
@@ -644,6 +682,8 @@
     ROLE_ORDER,
     STAGES,
     DIFF,
+    DIFF_ORDER,
+    threatDeckNote,
     GEAR,
     newGame,
     legal,

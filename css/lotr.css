@@ -127,7 +127,7 @@ body {
 }
 .panel .btn.ghost.on,
 .setup-card .btn.ghost.on,
-.diff-row button.on {
+.diff-card.on {
   color: var(--ink);
   background: #fff8e1;
   outline: 3px solid rgba(201, 162, 39, 0.55);
@@ -142,7 +142,80 @@ body {
   flex: 1 1 140px; min-width: 0; padding: 0.45rem 0.6rem; border-radius: 10px; border: 1.5px solid #d4c4a0;
   font: inherit;
 }
-.diff-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0.6rem 0 1rem; }
+.diff-heading { margin: 0.75rem 0 0.5rem; }
+.diff-hint { display: block; font-size: 0.88rem; font-weight: 600; opacity: 0.82; margin-top: 0.25rem; }
+.diff-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  margin: 0.5rem 0 1.1rem;
+}
+.diff-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  text-align: left;
+  padding: 0.75rem 0.85rem;
+  border-radius: 14px;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  color: var(--ink);
+  background: #fffdf6;
+  box-shadow: inset 0 0 0 2px var(--gh-line);
+  transition: box-shadow 0.15s ease, background 0.15s ease;
+}
+.diff-card:hover { background: #fff8e1; }
+.diff-card.on {
+  background: #fff8e1;
+  outline: 3px solid rgba(201, 162, 39, 0.55);
+  box-shadow: inset 0 0 0 2px var(--gh-accent);
+}
+.diff-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.diff-card-tier {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6b4a2a;
+}
+.diff-card-stars {
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  color: var(--gh-accent);
+}
+.diff-card-name {
+  font: 800 1.05rem/1.2 "Lilita One", "Fredoka", sans-serif;
+}
+.diff-card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.diff-card-stats b { font-weight: 800; }
+.diff-card-blurb {
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.35;
+  opacity: 0.92;
+}
+.diff-card-notes {
+  margin: 0.15rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.35;
+  opacity: 0.88;
+}
+.diff-card-notes b { font-weight: 800; }
 
 @media (max-width: 560px) {
   .lotr-meters { grid-template-columns: 1fr; }
