@@ -1146,8 +1146,6 @@ body {
   transform: translate(-50%, -50%) scale(1.35);
   box-shadow: 0 0 0 3px #ffd54a, 0 0 12px rgba(255, 213, 74, 0.65);
 }
-.vc-court-volleyball .vc-dot-home { max-width: 46%; }
-.vc-court-volleyball .vc-dot-away { max-width: 46%; }
 .vc-sim-ball {
   position: absolute;
   left: 50%;
