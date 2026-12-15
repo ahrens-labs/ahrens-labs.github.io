@@ -27,12 +27,25 @@
     return `<img class="sport-ico" src="/img/varsity/sport-${key}.webp?v=1" alt="" width="36" height="36" loading="lazy">`;
   };
 
-  const ATHLETE_LOOKS = 5;
-  const ATHLETE_IMG_V = 1;
+  const ATHLETE_IMG_V = 2;
 
   function athleteLook(ath) {
+    if (ath.look) return Math.max(1, Math.min(E.PORTRAIT_LOOKS, ath.look));
     const n = Number(String(ath.id).replace(/\D/g, '')) || 1;
-    return (n % ATHLETE_LOOKS) + 1;
+    return ((n - 1) % E.PORTRAIT_LOOKS) + 1;
+  }
+
+  function athleteSpecialtyLine(ath, sportId) {
+    const sp = E.SPORTS[ath.specialty];
+    if (!sp) return 'Multi-sport';
+    const label = sp.name.replace(/^(Boys|Girls)\s/, '');
+    const star = sportId && ath.specialty === sportId ? ' ★' : '';
+    return `${sportImg(ath.specialty)} ${esc(label)}${star}`;
+  }
+
+  function sportShortMini(sportId) {
+    const sp = E.SPORTS[sportId];
+    return sp ? `${sp.icon} ${sp.name.replace(/^(Boys|Girls)\s/, '')}` : '';
   }
 
   function athleteArtSrc(ath) {
@@ -80,28 +93,35 @@
     const nl = ath.name.length;
     const nameCls = nl > 11 && nl <= 15 ? 'long' : '';
 
+    const specClass = o.sport && ath.specialty === o.sport ? ' specialist' : '';
     if (o.mini) {
-      return `<div class="mini t-${type}${pick}${held}">
+      const sp = E.SPORTS[ath.specialty];
+      const sub = o.sport != null && sp
+        ? (ath.specialty === o.sport ? `${sp.icon} Specialist ★` : sportShortMini(ath.specialty))
+        : (sp ? `${sp.icon} ${sp.name.replace(/^(Boys|Girls)\s/, '')}` : athStats(ath));
+      return `<div class="mini t-${type}${pick}${held}${specClass}">
         <div class="ma" style="--sc:${sc}"><img src="${athleteArtSrc(ath)}" alt="" loading="lazy" draggable="false"><span class="mp">${badge}</span></div>
         <div class="mn">${esc(ath.name)}</div>
-        <div class="ms">${o.sport != null ? 'Contest rating' : athStats(ath)}</div>
+        <div class="ms">${sub}</div>
       </div>`;
     }
 
     const tag = o.hideTag ? '' : `<span class="dc-tag">${type === 'girls' ? 'Girls' : 'Boys'}</span>`;
     const foot = ath.fatigue
       ? `<span class="dc-why">Tired · ${ath.fatigue}/3 fatigue</span>`
-      : 'Ready for the season.';
+      : `${athleteTier(ath)} · ready`;
     const priceLabel = o.sport != null ? 'Rating' : 'Overall';
     const priceVal = o.sport != null ? `${badge}` : `${total} pts`;
+    const specRow = `<div class="dc-price specialty"><small>Specialty</small><b class="spec-line">${athleteSpecialtyLine(ath, o.sport)}</b></div>`;
 
-    return `<div class="dcard t-${type}${pick}${held}" title="${esc(ath.name)}">
+    return `<div class="dcard t-${type}${pick}${held}${specClass}" title="${esc(ath.name)}">
       ${tag}
       <div class="dc-head"><div class="dc-name ${nameCls}">${esc(ath.name)}</div><div class="dc-pts" title="${o.sport != null ? 'Contest rating' : 'Total stats'}">${badge}</div></div>
       <div class="dc-art" style="--sc:${sc}"><img src="${athleteArtSrc(ath)}" alt="" loading="lazy" draggable="false"></div>
+      ${specRow}
       <div class="dc-price"><small>${priceLabel}</small><b>${priceVal}</b></div>
       <div class="dc-facts">${dcStat('speed', ath.speed, 'Speed')}${dcStat('power', ath.power, 'Power')}${dcStat('skill', ath.skill, 'Skill')}${dcStat('stamina', ath.stamina, 'Stamina')}</div>
-      <div class="dc-ab"><span class="dc-type">${athleteTier(ath)}</span>${foot}</div>
+      <div class="dc-ab"><span class="dc-type" title="Bonus +3 in specialty event">+3 specialty</span>${foot}</div>
     </div>`;
   }
 
@@ -173,7 +193,11 @@
     return Array.from({ length: 12 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 36)]).join('');
   }
 
-  const validSave = (g) => g && g.state && g.state.v === E.SAVE_V && g.mode === 'local' && g.state.phase !== 'over';
+  const validSave = (g) => {
+    if (!g || g.mode !== 'local' || !g.state || g.state.phase === 'over') return false;
+    if (g.state.v < E.SAVE_V && E.migrateState) E.migrateState(g.state);
+    return g.state.v === E.SAVE_V;
+  };
   const lastStatus = (gid) => (gid && window.BoardSaves ? window.BoardSaves.status('varsity', gid) : 'here');
   function loadSave() {
     try {
@@ -460,11 +484,16 @@
     if (again) again.onclick = () => showSetup();
   }
 
+  function hydrateState(st) {
+    if (st && E.migrateState) E.migrateState(st);
+    return st;
+  }
+
   function startFrom(data) {
     G = {
       mode: 'local',
       gid: data.gid || newId(),
-      state: data.state,
+      state: hydrateState(data.state),
       moved: data.moved !== false,
     };
     save();

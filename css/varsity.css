@@ -239,6 +239,11 @@ body {
   line-height: 1.5;
 }
 .vc-app .dc-price small { font-size: 0.7rem; font-weight: 700; color: var(--vc-muted); }
+.vc-app .dc-price.specialty { background: #fff8e1; margin-bottom: -2px; }
+.vc-app .dc-price .spec-line { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; font-weight: 800; }
+.vc-app .dc-price .spec-line .sport-ico { width: 22px; height: 22px; }
+.vc-app .dcard.specialist,
+.vc-app .mini.specialist { box-shadow: 0 0 0 3px var(--gh-accent), 0 4px 0 rgba(15, 35, 63, 0.16), 0 8px 16px rgba(12, 34, 64, 0.12); }
 .vc-app .dc-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .vc-app .dc-stat { display: grid; justify-items: center; font-size: 0.8rem; line-height: 1.2; white-space: nowrap; }
 .vc-app .dc-stat + .dc-stat { border-left: 1px dashed var(--vc-bone-dark); }

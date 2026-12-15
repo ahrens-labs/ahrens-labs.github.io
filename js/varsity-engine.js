@@ -4,7 +4,8 @@
 (function (root) {
   'use strict';
 
-  const SAVE_V = 2;
+  const SAVE_V = 3;
+  const PORTRAIT_LOOKS = 24;
   const WEEKS = 12;
   const ROSTER_SIZE = 8;
   const DRAFT_ROUNDS = 8;
@@ -30,6 +31,11 @@
 
   const SCHOOL_COLORS = ['#1f4d8c', '#8b1e1e', '#1a6b3c', '#6b3a8c'];
   const SCHOOL_NAMES = ['Northridge High', 'Cedar Valley', 'Riverbend Prep', 'Summit Academy'];
+
+  const SPORTS_BY_GENDER = {
+    boys: Object.keys(SPORTS).filter((k) => SPORTS[k].gender === 'boys'),
+    girls: Object.keys(SPORTS).filter((k) => SPORTS[k].gender === 'girls'),
+  };
 
   const FIRST = {
     boys: ['Jake', 'Marcus', 'Tyler', 'Diego', 'Owen', 'Caleb', 'Noah', 'Eli', 'Kai', 'Sam', 'Ben', 'Luis', 'Aaron', 'Cole', 'Ryan'],
@@ -58,24 +64,74 @@
   }
   const sum = (a) => a.reduce((x, y) => x + y, 0);
 
+  function initLookDeck(state) {
+    if (state._lookDeck) return;
+    state._lookDeck = {
+      boys: shuffle(state, Array.from({ length: PORTRAIT_LOOKS }, (_, i) => i + 1)),
+      girls: shuffle(state, Array.from({ length: PORTRAIT_LOOKS }, (_, i) => i + 1)),
+    };
+  }
+
+  function takePortraitLook(state, gender) {
+    const g = gender === 'girls' ? 'girls' : 'boys';
+    initLookDeck(state);
+    const deck = state._lookDeck[g];
+    if (deck.length) return deck.pop();
+    return 1 + rint(state, PORTRAIT_LOOKS);
+  }
+
+  function pickSpecialty(state, gender) {
+    const g = gender === 'girls' ? 'girls' : 'boys';
+    const list = SPORTS_BY_GENDER[g];
+    return list[rint(state, list.length)];
+  }
+
   function makeAthlete(state, gender) {
     const g = gender === 'girls' ? 'girls' : 'boys';
     const name = `${FIRST[g][rint(state, FIRST[g].length)]} ${LAST[rint(state, LAST.length)]}`;
+    const specialty = pickSpecialty(state, g);
+    const sp = SPORTS[specialty];
     const stat = () => 2 + rint(state, 4); // 2–5
+    const stats = { speed: stat(), power: stat(), skill: stat(), stamina: stat() };
+    if (sp) {
+      stats[sp.primary] = Math.min(6, stats[sp.primary] + 1 + rint(state, 2));
+      if (sp.secondary !== sp.primary) stats[sp.secondary] = Math.min(6, stats[sp.secondary] + rint(state, 2));
+    }
     return {
       id: `a${state._aid++}`,
       name,
       gender: g,
-      speed: stat(),
-      power: stat(),
-      skill: stat(),
-      stamina: stat(),
+      specialty,
+      look: takePortraitLook(state, g),
+      speed: stats.speed,
+      power: stats.power,
+      skill: stats.skill,
+      stamina: stats.stamina,
       fatigue: 0,
       xp: 0,
     };
   }
 
+  function patchAthlete(ath) {
+    if (!ath) return;
+    const g = ath.gender === 'girls' ? 'girls' : 'boys';
+    const n = Number(String(ath.id).replace(/\D/g, '')) || 1;
+    if (!ath.specialty) {
+      const list = SPORTS_BY_GENDER[g];
+      ath.specialty = list[n % list.length];
+    }
+    if (!ath.look) ath.look = ((n - 1) % PORTRAIT_LOOKS) + 1;
+  }
+
+  function migrateState(state) {
+    if (!state || state.v >= SAVE_V) return;
+    (state.pool || []).forEach(patchAthlete);
+    (state.players || []).forEach((p) => (p.roster || []).forEach(patchAthlete));
+    state.v = SAVE_V;
+  }
+
   function buildPool(state, n) {
+    initLookDeck(state);
     const pool = [];
     for (let i = 0; i < n; i++) pool.push(makeAthlete(state, i % 2 === 0 ? 'boys' : 'girls'));
     return shuffle(state, pool);
@@ -171,7 +227,8 @@
     if (!sp || !athlete) return 0;
     const primary = athlete[sp.primary] || 0;
     const secondary = athlete[sp.secondary] || 0;
-    return primary * 2 + secondary + Math.max(0, 3 - (athlete.fatigue || 0));
+    const spec = athlete.specialty === sportId ? 3 : 0;
+    return primary * 2 + secondary + Math.max(0, 3 - (athlete.fatigue || 0)) + spec;
   }
 
   function legal(state, seat, a) {
@@ -481,10 +538,11 @@
       const scored = acts.map((a) => {
         const ath = state.pool.find((x) => x.id === a.id);
         const tot = ath ? ath.speed + ath.power + ath.skill + ath.stamina : 0;
+        const spec = ath && ath.specialty ? athleteScore(ath, ath.specialty) : 0;
         const boys = state.players[seat].roster.filter((x) => x.gender === 'boys').length;
         const girls = state.players[seat].roster.filter((x) => x.gender === 'girls').length;
         const bal = ath && ((ath.gender === 'boys' && boys <= girls) || (ath.gender === 'girls' && girls <= boys)) ? 2 : 0;
-        return { a, tot: tot + bal };
+        return { a, tot: tot + bal + Math.floor(spec / 2) };
       });
       scored.sort((x, y) => y.tot - x.tot);
       return scored[0].a;
@@ -517,7 +575,16 @@
         .sort((a, b) => (a.speed + a.power + a.skill + a.stamina) - (b.speed + b.power + b.skill + b.stamina));
       if (fresh[0]) {
         const stats = ['speed', 'power', 'skill', 'stamina'];
-        const best = stats.filter((st) => fresh[0][st] < 6).sort((a, b) => fresh[0][a] - fresh[0][b])[0];
+        const sp = fresh[0].specialty && SPORTS[fresh[0].specialty];
+        const fav = sp ? [sp.primary, sp.secondary] : [];
+        const best = stats
+          .filter((st) => fresh[0][st] < 6)
+          .sort((a, b) => {
+            const fa = fav.includes(a) ? -1 : 0;
+            const fb = fav.includes(b) ? -1 : 0;
+            if (fa !== fb) return fa - fb;
+            return fresh[0][a] - fresh[0][b];
+          })[0];
         const pick = acts.find((a) => a.t === 'train' && a.athlete === fresh[0].id && a.stat === best);
         if (pick) return pick;
       }
@@ -542,6 +609,8 @@
     ROSTER_SIZE,
     DRAFT_ROUNDS,
     SPORTS,
+    PORTRAIT_LOOKS,
+    migrateState,
     SCHOOL_NAMES,
     SCHOOL_COLORS,
     newGame,
