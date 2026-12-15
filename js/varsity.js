@@ -27,6 +27,62 @@
     return `<img class="sport-ico" src="/img/varsity/sport-${key}.webp?v=1" alt="" width="36" height="36" loading="lazy">`;
   };
 
+  const ATHLETE_LOOKS = 5;
+  const ATHLETE_IMG_V = 1;
+
+  function athleteLook(ath) {
+    const n = Number(String(ath.id).replace(/\D/g, '')) || 1;
+    return (n % ATHLETE_LOOKS) + 1;
+  }
+
+  function athleteArtSrc(ath) {
+    const g = ath.gender === 'girls' ? 'girls' : 'boys';
+    return `/img/varsity/athlete-${g}-${athleteLook(ath)}.webp?v=${ATHLETE_IMG_V}`;
+  }
+
+  function athleteByName(name) {
+    for (const p of G.state.players) {
+      const hit = p.roster.find((a) => a.name === name);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  function athleteStatRow(ath, compact) {
+    const mk = (k, label) => `<span class="vc-stat" title="${label}"><b>${ath[k]}</b><small>${label}</small></span>`;
+    const cls = compact ? ' vc-stats compact' : ' vc-stats';
+    return `<div class="${cls.trim()}">${mk('speed', 'Sp')}${mk('power', 'Po')}${mk('skill', 'Sk')}${mk('stamina', 'St')}</div>`;
+  }
+
+  /** Dino/Atlantis-style player card with portrait art. */
+  function athleteCardHtml(ath, opts = {}) {
+    if (!ath) return '';
+    const o = opts;
+    const badge = o.sport != null
+      ? E.athleteScore(ath, o.sport)
+      : (ath.speed + ath.power + ath.skill + ath.stamina);
+    const badgeTitle = o.sport != null ? 'Contest rating' : 'Total stats';
+    const fatigue = ath.fatigue ? `<span class="vc-fat">Tired · ${ath.fatigue}/3</span>` : '';
+    const genderTag = o.hideTag ? '' : `<span class="vc-tag">${ath.gender === 'girls' ? 'Girls' : 'Boys'}</span>`;
+
+    if (o.mini) {
+      return `<span class="vc-card mini${o.on ? ' on' : ''}">
+        <span class="vc-art mini"><img src="${athleteArtSrc(ath)}" alt="" loading="lazy" draggable="false"></span>
+        <span class="vc-mini-body"><b class="vc-name">${esc(ath.name)}</b>
+          ${o.sport != null ? `<span class="vc-score">${badge}</span>` : `<span class="vc-mini-st">${athStats(ath)}</span>`}
+        </span>
+      </span>`;
+    }
+
+    return `<span class="vc-card${o.on ? ' on' : ''}${o.roster ? ' roster' : ''}">
+      ${genderTag}
+      <span class="vc-head"><span class="vc-name">${esc(ath.name)}</span><span class="vc-badge" title="${badgeTitle}">${badge}</span></span>
+      <span class="vc-art"><img src="${athleteArtSrc(ath)}" alt="" loading="lazy" draggable="false"></span>
+      ${athleteStatRow(ath, false)}
+      ${fatigue}
+    </span>`;
+  }
+
   const topRow = (extra = '') =>
     `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby">← <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${extra}</div>`;
 
@@ -161,15 +217,13 @@
     return `<div class="board-panel">
       <h2 class="display">Preseason draft</h2>
       <p>Round ${G.state.draftRound + 1} of ${E.DRAFT_ROUNDS} — <b>${esc(school.name)}</b> picks.${mine ? '' : ' (computer)'}</p>
-      <div class="pool">${G.state.pool.slice(0, 16).map((ath) =>
-        `<button type="button" data-draft="${ath.id}" ${mine ? '' : 'disabled'}>
-          <b>${esc(ath.name)}</b><div class="st">${ath.gender} · ${athStats(ath)}</div>
-        </button>`
+      <div class="vc-card-grid pool-grid">${G.state.pool.slice(0, 16).map((ath) =>
+        `<button type="button" class="vc-card-btn" data-draft="${ath.id}" ${mine ? '' : 'disabled'}>${athleteCardHtml(ath)}</button>`
       ).join('')}</div>
       <h3 style="margin:1rem 0 .4rem">Your roster</h3>
-      <div class="roster">${G.state.players[mySeat()].roster.map((a) =>
-        `<div class="ath"><b>${esc(a.name)}</b><div class="st">${a.gender} · ${athStats(a)}</div></div>`
-      ).join('') || '<div class="ath">No athletes yet</div>'}</div>
+      <div class="vc-card-grid roster-grid">${G.state.players[mySeat()].roster.map((a) =>
+        athleteCardHtml(a, { roster: true })
+      ).join('') || '<div class="ath-empty">No athletes yet — draft from the pool above.</div>'}</div>
     </div>`;
   }
 
@@ -185,8 +239,8 @@
       return `<div class="event-row">
         <div class="ttl">${sportImg(sportId)} ${esc(sp.name)}</div>
         <div class="pick-grid">${picks.map((a) =>
-          `<button type="button" class="${asg[sportId] === a.id ? 'on' : ''}" data-assign="${sportId}" data-ath="${a.id}" ${locked ? 'disabled' : ''}>
-            ${esc(a.name)} <small>(${E.athleteScore(a, sportId)})</small>
+          `<button type="button" class="vc-card-btn mini-btn${asg[sportId] === a.id ? ' on' : ''}" data-assign="${sportId}" data-ath="${a.id}" ${locked ? 'disabled' : ''}>
+            ${athleteCardHtml(a, { mini: true, sport: sportId, hideTag: true, on: asg[sportId] === a.id })}
           </button>`
         ).join('') || '<em>No eligible athletes</em>'}</div>
       </div>`;
@@ -214,8 +268,9 @@
         return `<button type="button" class="die-face${rev ? ' show' : ' hidden'}" data-reveal-seat="${e.seat}" data-reveal-i="${i}" ${rev ? 'disabled' : ''}>${rev ? d : '?'}</button>`;
       }).join('');
       const score = done ? `<div class="score-line">base ${e.base} + dice = <b>${e.total}</b> · ${e.pts} pts (#${e.place})</div>` : `<div class="score-line">base ${e.base} + dice…</div>`;
+      const ath = athleteByName(e.athlete);
       return `<div class="contest-entry" style="--sc:${G.state.players[e.seat].color}">
-        ${schoolImg(e.seat)}
+        ${ath ? `<span class="vc-art contest-ath"><img src="${athleteArtSrc(ath)}" alt="" loading="lazy"></span>` : schoolImg(e.seat)}
         <div>
           <b>${esc(e.school)}</b> · ${esc(e.athlete)}
           ${score}
@@ -259,9 +314,7 @@
     ];
     const roster = G.state.players[seat].roster.map((a) => {
       const on = trainPick === a.id ? ' on' : '';
-      return `<button type="button" class="ath-pick${on}" data-pick-train="${a.id}" ${trained ? 'disabled' : ''}>
-        <b>${esc(a.name)}</b><div class="st">${athStats(a)}</div>
-      </button>`;
+      return `<button type="button" class="vc-card-btn${on}" data-pick-train="${a.id}" ${trained ? 'disabled' : ''}>${athleteCardHtml(a, { on: !!on })}</button>`;
     }).join('');
     const picked = trainPick && G.state.players[seat].roster.find((a) => a.id === trainPick);
     const statBtns = picked && !trained
@@ -274,7 +327,7 @@
       <div class="results">${res}</div>
       <h3 style="margin:1rem 0 .4rem">Training</h3>
       <p>Choose who works out and which attribute they grind — or skip.</p>
-      <div class="roster train-roster">${roster}</div>
+      <div class="vc-card-grid train-grid">${roster}</div>
       ${statBtns}
       <div class="actions" style="margin-top:.75rem">
         <button type="button" class="btn" data-act="skipTrain" ${trained ? 'disabled' : ''}>${trained ? 'Waiting on rivals…' : 'Skip training'}</button>
