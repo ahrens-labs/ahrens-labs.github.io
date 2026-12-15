@@ -377,7 +377,6 @@
       const caret = document.createElement('span');
       caret.className = 'nav-caret';
       caret.setAttribute('aria-hidden', 'true');
-      caret.textContent = '▾';
       trigger.appendChild(document.createTextNode(' '));
       trigger.appendChild(caret);
       li.appendChild(trigger);

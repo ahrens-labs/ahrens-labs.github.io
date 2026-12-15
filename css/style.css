@@ -469,9 +469,16 @@ nav a.nav-dropdown-trigger {
 }
 
 nav .nav-caret {
-    font-size: 0.72em;
-    opacity: 0.85;
+    display: inline-block;
+    width: 0;
+    height: 0;
     margin-left: 0.15em;
+    border-left: 0.28em solid transparent;
+    border-right: 0.28em solid transparent;
+    border-top: 0.32em solid currentColor;
+    opacity: 0.85;
+    vertical-align: 0.1em;
+    flex-shrink: 0;
 }
 
 nav ul.nav-dropdown-menu {
