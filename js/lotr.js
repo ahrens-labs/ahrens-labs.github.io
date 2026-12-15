@@ -111,28 +111,24 @@
   }
 
   function labelAction(a) {
-    if (a.t === 'peek') return 'Guide: peek at next threat';
-    if (a.t === 'discardThreat') return 'Guide: turn threat aside (−1 supply)';
-    if (a.t === 'marchOn') return 'Guide: choose the road';
-    if (a.t === 'risk' && a.level === 'safe') return 'March safe (−1 supply)';
-    if (a.t === 'risk' && a.level === 'bold') return 'March bold';
-    if (a.t === 'risk' && a.level === 'reckless') return 'March reckless';
+    if (a.t === 'peek') return 'Peek at the next threat';
+    if (a.t === 'discardThreat') return 'Turn threat aside (−1 supply)';
+    if (a.t === 'marchOn') return 'Step onto the road';
     if (a.t === 'camp') return 'Make camp (−1 supply)';
-    if (a.t === 'prepareFight') return 'Warrior: stand and fight';
-    if (a.t === 'prepareEscape') return 'Scout: slip away';
-    if (a.t === 'warriorBoost') return 'Warrior: spend supply (+1 die)';
-    if (a.t === 'roll') return 'Roll the dice';
+    if (a.t === 'prepareFight') return 'Stand and fight';
+    if (a.t === 'prepareEscape') return 'Slip away';
+    if (a.t === 'warriorBoost') return 'Spend supply (+1 die)';
+    if (a.t === 'castDice') return 'Cast the dice';
     if (a.t === 'cancelPrep') return 'Choose a different response';
     if (a.t === 'endure') return 'Endure the cost';
     if (a.t === 'accept') return 'Accept aid';
-    if (a.t === 'phial') return 'Use Phial of light';
-    if (a.t === 'rest') return 'Scout leads rest (+1 hope)';
-    if (a.t === 'forage') return 'Scout: forage';
-    if (a.t === 'heal') return 'Tend wounds (−1 supply)';
+    if (a.t === 'phial') return 'Raise the Phial of light';
+    if (a.t === 'rest') return 'Rest by the fire (+1 hope)';
+    if (a.t === 'forage') return 'Forage for supplies';
     if (a.t === 'useGear' && a.gearId === 'lembas') return `Share Lembas (${E.ROLES[a.role]?.name || 'hero'})`;
     if (a.t === 'useGear' && a.gearId === 'pipeweed') return 'Smoke pipe-weed (+1 hope)';
     if (a.t === 'depart') return 'Break camp — continue';
-    if (a.t === 'ritual') return 'Ring-bearer: attempt this step';
+    if (a.t === 'ritual') return 'Attempt this ritual step';
     return a.t;
   }
 
@@ -141,25 +137,82 @@
     const st = E.stage(s);
     const roleId = E.activeRoleId(s);
     const lead = roleId ? E.ROLES[roleId] : null;
-    const who = lead ? `<b>${esc(lead.name)}</b> decides. ` : '';
+    const who = lead ? `<b>${esc(lead.name)}</b> acts. ` : '';
     if (s.phase === 'over') return s.result.win ? s.result.reason : s.result.reason;
-    if (s.phase === 'travel' && s.travelStep === 'guide') {
-      return `${who}Peek at the next threat (optional), then choose the march.`;
+    if (s.pendingRoll) {
+      const shown = s.pendingRoll.revealed.filter(Boolean).length;
+      return `${who}Tap each die to reveal it (${shown}/${s.pendingRoll.dice.length}). Need <b>${s.pendingRoll.need}</b> successes (4–6).`;
     }
-    if (s.phase === 'travel') return `${who}Pick how the fellowship marches from ${esc(st.name)}.`;
+    if (s.pendingThreat) return `${who}A threat card lies face-down — flip it to see what waits.`;
+    if (s.phase === 'travel' && s.travelStep === 'guide') {
+      return `${who}Scout the road, then step onto the path yourself.`;
+    }
+    if (s.phase === 'travel') return `${who}Choose a path out of ${esc(st.name)} — safer costs supplies, reckless risks more.`;
     if (s.phase === 'encounter' && s.rollPrep) {
       const pool = E.dicePool(s, s.rollPrep.kind, s.rollPrep.need, s.rollPrep.bonus || 0);
-      return `${who}Ready to roll — <b>${pool.dice}</b> dice, need <b>${pool.need}</b> successes (4–6). Boost or roll when ready.`;
+      return `${who}Ready — <b>${pool.dice}</b> dice, need <b>${pool.need}</b> successes. Boost if you want, then cast.`;
     }
     if (s.phase === 'encounter' && s.currentThreat) {
       return `${who}<b>${esc(s.currentThreat.name)}</b> — ${esc(s.currentThreat.text)}`;
     }
     if (s.phase === 'camp') {
-      const left = s.campSpent ? 'You already acted at camp. ' : 'One recovery action, then depart. ';
+      const left = s.campSpent ? 'Camp action spent. ' : 'Tend a wounded companion, rest, or forage — then depart. ';
       return `${who}${left}`;
     }
-    if (s.phase === 'ritual') return `${who}Cracks of Doom — step ${s.ritualStep + 1} of 3.`;
+    if (s.phase === 'ritual') return `${who}Cracks of Doom — step ${s.ritualStep + 1} of 3. Cast, then reveal each die.`;
     return st.name;
+  }
+
+  function interactivePanel(acts) {
+    const s = G.state;
+    if (s.pendingRoll) {
+      const pr = s.pendingRoll;
+      const shownOk = pr.dice.reduce((n, d, i) => n + (pr.revealed[i] && d >= 4 ? 1 : 0), 0);
+      const dice = pr.dice.map((d, i) => {
+        const rev = pr.revealed[i];
+        const ok = rev && d >= 4;
+        return `<button type="button" class="die-face${rev ? (ok ? ' ok' : ' miss') : ' hidden'}" data-die="${i}" ${rev ? 'disabled' : ''} aria-label="${rev ? `Die shows ${d}` : 'Reveal die'}">${rev ? d : '?'}</button>`;
+      }).join('');
+      const boost = acts.find((a) => a.t === 'warriorBoost');
+      return `<div class="interact dice-tray">
+        <div class="tray-meta">${esc(pr.kind)} · need ${pr.need} · showing ${shownOk} success${shownOk === 1 ? '' : 'es'}</div>
+        <div class="dice-row">${dice}</div>
+        <p class="hint">Tap each face-down die.</p>
+        ${boost ? `<button type="button" class="btn sm" data-act-key="warriorBoost">Spend supply for +1 die</button>` : ''}
+      </div>`;
+    }
+    if (s.pendingThreat) {
+      return `<div class="interact threat-flip">
+        <button type="button" class="threat-card back" data-act-key="flipThreat" aria-label="Flip threat card">
+          <span class="back-mark">?</span>
+          <span>Tap to flip</span>
+        </button>
+      </div>`;
+    }
+    if (s.phase === 'travel' && s.travelStep === 'march') {
+      const paths = [
+        { level: 'safe', title: 'Safe path', blurb: 'Spend 1 supply. Fewer threats.' },
+        { level: 'bold', title: 'Bold march', blurb: 'Normal road. Face the stage risk.' },
+        { level: 'reckless', title: 'Reckless push', blurb: 'More cards. Extra pressure in Mordor.' },
+      ].filter((p) => acts.some((a) => a.t === 'risk' && a.level === p.level));
+      const camp = acts.find((a) => a.t === 'camp');
+      return `<div class="interact path-picks">
+        ${paths.map((p) => `<button type="button" class="path-card ${p.level}" data-risk="${p.level}"><b>${esc(p.title)}</b><span>${esc(p.blurb)}</span></button>`).join('')}
+        ${camp ? `<button type="button" class="path-card camp" data-act-key="camp"><b>Make camp</b><span>Spend a supply to recover here.</span></button>` : ''}
+      </div>`;
+    }
+    if (s.phase === 'camp' && !s.campSpent) {
+      const heals = acts.filter((a) => a.t === 'heal');
+      const other = acts.filter((a) => a.t !== 'heal' && a.t !== 'depart');
+      const depart = acts.find((a) => a.t === 'depart');
+      return `<div class="interact camp-play">
+        ${heals.length ? `<p class="hint">Tap a wounded companion to tend them (−1 supply).</p>` : ''}
+        <div class="actions">${other.map((a, i) => `<button type="button" class="btn" data-act-ix="${acts.indexOf(a)}">${esc(labelAction(a))}</button>`).join('')}</div>
+        ${depart ? `<button type="button" class="btn big" data-act-key="depart">${esc(labelAction(depart))}</button>` : ''}
+      </div>`;
+    }
+    const list = acts.filter((a) => a.t !== 'revealDie' && a.t !== 'finishRoll' && a.t !== 'flipThreat' && a.t !== 'risk' && a.t !== 'heal');
+    return `<div class="actions">${list.map((a) => `<button type="button" class="btn" data-act-ix="${acts.indexOf(a)}">${esc(labelAction(a))}</button>`).join('')}</div>`;
   }
 
   function renderBoard() {
@@ -169,28 +222,39 @@
       return `<div class="stage-pip ${cls}"><span class="r">${esc(st.region)}</span>${esc(st.name)}</div>`;
     }).join('');
     const active = E.activeRoleId(s);
+    const seat = playSeat();
+    const p = G.state.players[seat];
+    const acts = s.phase === 'over' ? [] : (p && !p.ai ? E.actionsFor(s, seat) : []);
+    const healRoles = new Set(acts.filter((a) => a.t === 'heal').map((a) => a.role));
     const roles = s.roles.map((r) => {
       const meta = E.ROLES[r.role];
       const dead = r.wounds >= 3;
       const on = r.role === active ? ' active' : '';
-      return `<div class="role-card${on}" style="--rc:${meta.color};opacity:${dead ? 0.45 : 1}">
+      const healable = healRoles.has(r.role);
+      const tag = healable ? 'button' : 'div';
+      const attrs = healable
+        ? `type="button" data-heal="${r.role}"`
+        : 'role="group"';
+      return `<${tag} class="role-card${on}${healable ? ' heal-target' : ''}" style="--rc:${meta.color};opacity:${dead ? 0.45 : 1}" ${attrs}>
         ${roleImg(r.role)}
         <div class="role-body">
-          <div class="nm">${esc(meta.name)}</div>
+          <div class="nm">${esc(meta.name)}${healable ? ' · tend' : ''}</div>
           <div class="meta">${esc(s.players[r.seat].name)}${s.players[r.seat].ai ? ' · AI' : ''} · wounds ${r.wounds}/3</div>
           <div class="gear">${(r.gear || []).map((g) => `<span class="chip" title="${esc(g.text)}">${esc(g.name)}</span>`).join('') || '<span class="chip">no gear</span>'}</div>
         </div>
-      </div>`;
+      </${tag}>`;
     }).join('');
 
-    const seat = playSeat();
-    const p = G.state.players[seat];
-    const acts = s.phase === 'over' ? [] : (p && !p.ai ? E.actionsFor(s, seat) : []);
     const waitAi = p && p.ai && s.phase !== 'over';
-    const dice = s.lastDice
-      ? `<div class="dice-line">Dice (${esc(s.lastDice.kind)}): [${s.lastDice.dice.join(', ')}] » ${s.lastDice.ok}/${s.lastDice.need} successes</div>`
+    const dice = s.lastDice && !s.pendingRoll
+      ? `<div class="dice-line">Last roll (${esc(s.lastDice.kind)}): [${s.lastDice.dice.join(', ')}] » ${s.lastDice.ok}/${s.lastDice.need} successes</div>`
       : '';
     const peek = s.peek ? `<p class="blurb">Guide peeks: <b>${esc(s.peek.name)}</b> — ${esc(s.peek.text)}</p>` : '';
+    const playBody = s.phase === 'over'
+      ? `<div class="actions"><button type="button" class="btn big" data-act="again">New journey</button><a class="btn ghost" href="/">Lobby</a></div>`
+      : waitAi
+        ? `<p class="blurb muted">Waiting for ${esc(E.ROLES[E.activeRoleId(s)]?.name || 'another hero')}…</p><button type="button" class="btn" data-act="ai">Continue</button>`
+        : interactivePanel(acts);
 
     return `<div class="lotr-app">
       ${topRow(`<button type="button" class="btn ghost sm" data-act="menu">Setup</button>`)}
@@ -209,13 +273,7 @@
         <p class="blurb">${phaseBlurb()}</p>
         ${peek}
         ${dice}
-        <div class="actions">
-          ${s.phase === 'over'
-            ? `<button type="button" class="btn big" data-act="again">New journey</button><a class="btn ghost" href="/">Lobby</a>`
-            : waitAi
-              ? `<p class="blurb muted">Waiting for ${esc(E.ROLES[E.activeRoleId(s)]?.name || 'another hero')}…</p><button type="button" class="btn" data-act="ai">Continue</button>`
-              : acts.map((a, i) => `<button type="button" class="btn" data-i="${i}">${esc(labelAction(a))}</button>`).join('')}
-        </div>
+        ${playBody}
       </div>
       <div class="log-box"><b>Quest log</b><ul>${s.log.slice(0, 12).map((l) => `<li>${esc(l.text)}</li>`).join('')}</ul></div>
     </div>`;
@@ -230,8 +288,25 @@
     const seat = playSeat();
     const p = G.state.players[seat];
     const acts = G.state.phase === 'over' || !p || p.ai ? [] : E.actionsFor(G.state, seat);
-    app.querySelectorAll('[data-i]').forEach((btn) => {
-      btn.addEventListener('click', () => act(acts[Number(btn.dataset.i)]));
+    const byKey = (t) => acts.find((a) => a.t === t);
+
+    app.querySelectorAll('[data-die]').forEach((btn) => {
+      btn.addEventListener('click', () => act({ t: 'revealDie', i: Number(btn.dataset.die) }));
+    });
+    app.querySelectorAll('[data-risk]').forEach((btn) => {
+      btn.addEventListener('click', () => act({ t: 'risk', level: btn.dataset.risk }));
+    });
+    app.querySelectorAll('[data-heal]').forEach((btn) => {
+      btn.addEventListener('click', () => act({ t: 'heal', role: btn.dataset.heal }));
+    });
+    app.querySelectorAll('[data-act-key]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const a = byKey(btn.dataset.actKey);
+        if (a) act(a);
+      });
+    });
+    app.querySelectorAll('[data-act-ix]').forEach((btn) => {
+      btn.addEventListener('click', () => act(acts[Number(btn.dataset.actIx)]));
     });
     const aiBtn = app.querySelector('[data-act="ai"]');
     if (aiBtn) aiBtn.onclick = () => { runAiTurns(); save(); render(); };

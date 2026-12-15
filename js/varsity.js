@@ -55,6 +55,7 @@
   }
 
   let G = null;
+  let trainPick = null;
   let setup = {
     seats: [
       { human: true, name: (read('ahrenslabs_username') || 'Northridge High').slice(0, 22) },
@@ -175,7 +176,45 @@
     </div>`;
   }
 
-  function renderResultsTrain() {
+  function renderResolve() {
+    const results = G.state.lastResults || [];
+    const ix = G.state.resolveIndex || 0;
+    const c = results[ix];
+    if (!c) return `<div class="board-panel"><p>No contest to resolve.</p></div>`;
+    const done = c.entries.every((e) => (e.dice || []).every((_, i) => G.state.resolveRevealed[`${e.seat}:${i}`]));
+    const rows = c.entries.map((e) => {
+      const dice = (e.dice || []).map((d, i) => {
+        const rev = !!G.state.resolveRevealed[`${e.seat}:${i}`];
+        return `<button type="button" class="die-face${rev ? ' show' : ' hidden'}" data-reveal-seat="${e.seat}" data-reveal-i="${i}" ${rev ? 'disabled' : ''}>${rev ? d : '?'}</button>`;
+      }).join('');
+      const score = done ? `<div class="score-line">base ${e.base} + dice = <b>${e.total}</b> · ${e.pts} pts (#${e.place})</div>` : `<div class="score-line">base ${e.base} + dice…</div>`;
+      return `<div class="contest-entry" style="--sc:${G.state.players[e.seat].color}">
+        ${schoolImg(e.seat)}
+        <div>
+          <b>${esc(e.school)}</b> · ${esc(e.athlete)}
+          ${score}
+          <div class="dice-row">${dice}</div>
+        </div>
+      </div>`;
+    }).join('');
+    const past = results.slice(0, ix).map((r) =>
+      `<div class="res-card muted"><b>${sportImg(r.sportId)} ${esc(r.name)}</b>
+        <div class="mini-rank">${r.entries.map((e) => `${esc(e.school)} #${e.place} (${e.pts})`).join(' · ')}</div>
+      </div>`
+    ).join('');
+    return `<div class="board-panel">
+      <h2 class="display">Week ${G.state.week} — contest ${ix + 1}/${results.length}</h2>
+      <p>Tap each school's dice to reveal them. When every die is up, advance.</p>
+      <div class="contest-now">
+        <div class="contest-head">${sportImg(c.sportId)} <b>${esc(c.name)}</b></div>
+        ${rows}
+      </div>
+      ${done ? `<button type="button" class="btn big" data-act="nextContest">${ix + 1 >= results.length ? 'Finish week → training' : 'Next contest'}</button>` : '<p class="hint">Reveal every die to continue.</p>'}
+      ${past ? `<h3 style="margin:1.1rem 0 .4rem">Earlier this week</h3><div class="results">${past}</div>` : ''}
+    </div>`;
+  }
+
+  function renderTrain() {
     const res = (G.state.lastResults || []).map((r) =>
       `<div class="res-card"><b>${sportImg(r.sportId)} ${esc(r.name)}</b>
         <table><thead><tr><th>#</th><th>School</th><th>Athlete</th><th>Score</th><th>Pts</th></tr></thead>
@@ -186,16 +225,32 @@
     ).join('');
     const seat = mySeat();
     const trained = G.state._trained && G.state._trained[seat];
-    const roster = G.state.players[seat].roster.map((a) =>
-      `<button type="button" class="btn sm ghost" data-train="${a.id}" ${trained ? 'disabled' : ''}>Train ${esc(a.name)}</button>`
-    ).join('');
+    const stats = [
+      { id: 'speed', label: 'Speed' },
+      { id: 'power', label: 'Power' },
+      { id: 'skill', label: 'Skill' },
+      { id: 'stamina', label: 'Stamina' },
+    ];
+    const roster = G.state.players[seat].roster.map((a) => {
+      const on = trainPick === a.id ? ' on' : '';
+      return `<button type="button" class="ath-pick${on}" data-pick-train="${a.id}" ${trained ? 'disabled' : ''}>
+        <b>${esc(a.name)}</b><div class="st">${athStats(a)}</div>
+      </button>`;
+    }).join('');
+    const picked = trainPick && G.state.players[seat].roster.find((a) => a.id === trainPick);
+    const statBtns = picked && !trained
+      ? `<div class="stat-train"><p>Train <b>${esc(picked.name)}</b> — pick a stat to raise:</p><div class="actions">${stats.map((st) =>
+          `<button type="button" class="btn sm" data-train-stat="${st.id}" ${picked[st.id] >= 6 ? 'disabled' : ''}>${st.label} (${picked[st.id]})</button>`
+        ).join('')}</div></div>`
+      : (!trained ? '<p class="hint">Select an athlete, then choose which stat to train.</p>' : '');
     return `<div class="board-panel">
       <h2 class="display">Week ${G.state.week} results</h2>
       <div class="results">${res}</div>
-      <h3 style="margin:1rem 0 .4rem">Optional training</h3>
-      <p>Train one athlete (small stat bump, more fatigue) or skip.</p>
-      <div class="actions" style="display:flex;gap:8px;flex-wrap:wrap">
-        ${roster}
+      <h3 style="margin:1rem 0 .4rem">Training</h3>
+      <p>Choose who works out and which attribute they grind — or skip.</p>
+      <div class="roster train-roster">${roster}</div>
+      ${statBtns}
+      <div class="actions" style="margin-top:.75rem">
         <button type="button" class="btn" data-act="skipTrain" ${trained ? 'disabled' : ''}>${trained ? 'Waiting on rivals…' : 'Skip training'}</button>
       </div>
     </div>`;
@@ -214,10 +269,12 @@
 
   function render() {
     if (!G) return showSetup();
+    if (G.state.phase !== 'train') trainPick = null;
     let body = '';
     if (G.state.phase === 'draft') body = renderDraft();
     else if (G.state.phase === 'assign') body = renderAssign();
-    else if (G.state.phase === 'train') body = renderResultsTrain();
+    else if (G.state.phase === 'resolve') body = renderResolve();
+    else if (G.state.phase === 'train') body = renderTrain();
     else if (G.state.phase === 'over') body = renderOver();
 
     app.innerHTML = `<div class="vc-app">
@@ -240,13 +297,25 @@
     app.querySelectorAll('[data-assign]').forEach((b) => {
       b.onclick = () => act({ t: 'assign', sport: b.dataset.assign, athlete: b.dataset.ath });
     });
-    app.querySelectorAll('[data-train]').forEach((b) => {
-      b.onclick = () => act({ t: 'train', athlete: b.dataset.train });
+    app.querySelectorAll('[data-reveal-seat]').forEach((b) => {
+      b.onclick = () => act({ t: 'revealDie', seat: Number(b.dataset.revealSeat), i: Number(b.dataset.revealI) });
+    });
+    app.querySelectorAll('[data-pick-train]').forEach((b) => {
+      b.onclick = () => { trainPick = b.dataset.pickTrain; render(); };
+    });
+    app.querySelectorAll('[data-train-stat]').forEach((b) => {
+      b.onclick = () => {
+        if (!trainPick) return;
+        act({ t: 'train', athlete: trainPick, stat: b.dataset.trainStat });
+        trainPick = null;
+      };
     });
     const clear = app.querySelector('[data-act="clear"]');
     if (clear) clear.onclick = () => act({ t: 'clear' });
     const lock = app.querySelector('[data-act="lock"]');
     if (lock) lock.onclick = () => act({ t: 'lock' });
+    const next = app.querySelector('[data-act="nextContest"]');
+    if (next) next.onclick = () => act({ t: 'nextContest' });
     const skip = app.querySelector('[data-act="skipTrain"]');
     if (skip) skip.onclick = () => act({ t: 'skipTrain' });
     const menu = app.querySelector('[data-act="menu"]');

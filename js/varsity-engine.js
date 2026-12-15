@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
 
-  const SAVE_V = 1;
+  const SAVE_V = 2;
   const WEEKS = 12;
   const ROSTER_SIZE = 8;
   const DRAFT_ROUNDS = 8;
@@ -188,7 +188,6 @@
         if (!week || !week.events.includes(a.sport)) return false;
         const ath = p.roster.find((x) => x.id === a.athlete);
         if (!eligible(ath, a.sport)) return false;
-        // Athlete not already used this week
         const used = Object.values((p.assignments[state.week] || {})).filter(Boolean);
         if (used.includes(a.athlete) && (p.assignments[state.week] || {})[a.sport] !== a.athlete) return false;
         return true;
@@ -201,12 +200,27 @@
       }
       return false;
     }
+    if (state.phase === 'resolve') {
+      const c = currentContest(state);
+      if (!c) return false;
+      if (a.t === 'revealDie') {
+        const entry = c.entries.find((e) => e.seat === a.seat);
+        if (!entry || a.i == null || a.i < 0 || a.i >= (entry.dice || []).length) return false;
+        return !state.resolveRevealed[`${a.seat}:${a.i}`];
+      }
+      if (a.t === 'nextContest') return contestDiceDone(state);
+      return false;
+    }
     if (state.phase === 'train') {
       if (a.t === 'train') {
         const p = state.players[seat];
-        return p.roster.some((x) => x.id === a.athlete);
+        if (state._trained && state._trained[seat]) return false;
+        const ath = p.roster.find((x) => x.id === a.athlete);
+        if (!ath) return false;
+        const stats = ['speed', 'power', 'skill', 'stamina'];
+        return stats.includes(a.stat) && ath[a.stat] < 6;
       }
-      if (a.t === 'skipTrain') return true;
+      if (a.t === 'skipTrain') return !(state._trained && state._trained[seat]);
       return false;
     }
     return false;
@@ -228,8 +242,22 @@
       out.push({ t: 'clear' });
       out.push({ t: 'lock' });
     }
+    if (state.phase === 'resolve') {
+      // Any waiting seat can flip dice / advance — use seat 0 as canonical for AI loop,
+      // but legal() does not seat-gate resolve actions.
+      const c = currentContest(state);
+      if (c) {
+        c.entries.forEach((e) => {
+          (e.dice || []).forEach((_, i) => out.push({ t: 'revealDie', seat: e.seat, i }));
+        });
+        out.push({ t: 'nextContest' });
+      }
+    }
     if (state.phase === 'train') {
-      state.players[seat].roster.forEach((ath) => out.push({ t: 'train', athlete: ath.id }));
+      const stats = ['speed', 'power', 'skill', 'stamina'];
+      state.players[seat].roster.forEach((ath) => {
+        stats.forEach((stat) => out.push({ t: 'train', athlete: ath.id, stat }));
+      });
       out.push({ t: 'skipTrain' });
     }
     return out.filter((a) => legal(state, seat, a));
@@ -313,8 +341,30 @@
     });
 
     state.lastResults = results;
+    state.phase = 'resolve';
+    state.resolveIndex = 0;
+    state.resolveRevealed = {}; // `${seat}:${die}` -> true for current contest
+    state._trained = null;
+    log(state, "Contests are set — reveal each school's dice.");
+  }
+
+  function currentContest(state) {
+    if (state.phase !== 'resolve' || !state.lastResults) return null;
+    return state.lastResults[state.resolveIndex] || null;
+  }
+
+  function contestDiceDone(state) {
+    const c = currentContest(state);
+    if (!c) return true;
+    return c.entries.every((e) => (e.dice || []).every((_, i) => state.resolveRevealed[`${e.seat}:${i}`]));
+  }
+
+  function finishResolve(state) {
     state.phase = 'train';
+    state.resolveIndex = 0;
+    state.resolveRevealed = {};
     state._trained = state.players.map(() => false);
+    log(state, 'Week complete. Optional training.');
   }
 
   function nextWeekOrEnd(state) {
@@ -371,16 +421,31 @@
       return { ok: true };
     }
 
+    if (a.t === 'revealDie' && state.phase === 'resolve') {
+      state.resolveRevealed[`${a.seat}:${a.i}`] = true;
+      return { ok: true };
+    }
+
+    if (a.t === 'nextContest' && state.phase === 'resolve') {
+      if (!contestDiceDone(state)) return { ok: false, error: 'Reveal every die first.' };
+      const c = currentContest(state);
+      if (c) log(state, `${c.icon} ${c.name} ranked.`);
+      state.resolveIndex += 1;
+      state.resolveRevealed = {};
+      if (state.resolveIndex >= (state.lastResults || []).length) {
+        finishResolve(state);
+      }
+      return { ok: true };
+    }
+
     if (a.t === 'train' || a.t === 'skipTrain') {
       if (!state._trained) state._trained = state.players.map(() => false);
       if (a.t === 'train') {
         const ath = state.players[seat].roster.find((x) => x.id === a.athlete);
-        if (ath) {
-          const stats = ['speed', 'power', 'skill', 'stamina'];
-          const st = stats[rint(state, stats.length)];
-          if (ath[st] < 6) ath[st] += 1;
+        if (ath && a.stat && ath[a.stat] < 6) {
+          ath[a.stat] += 1;
           ath.fatigue = Math.min(3, ath.fatigue + 1);
-          log(state, `${ath.name} trains ${st}.`);
+          log(state, `${ath.name} trains ${a.stat}.`);
         }
       }
       state._trained[seat] = true;
@@ -397,6 +462,12 @@
     if (state.phase === 'assign') {
       return state.players.map((_, i) => i).filter((i) => !(state._locks && state._locks[`${state.week}:${i}`]));
     }
+    if (state.phase === 'resolve') {
+      // Humans drive the reveal; AI seats also listed so runComputers can advance when no human.
+      const humans = state.players.map((p, i) => (!p.ai ? i : -1)).filter((i) => i >= 0);
+      if (humans.length) return [humans[0]];
+      return [0];
+    }
     if (state.phase === 'train') {
       return state.players.map((_, i) => i).filter((i) => !(state._trained && state._trained[i]));
     }
@@ -407,7 +478,6 @@
     const acts = actionsFor(state, seat);
     if (!acts.length) return null;
     if (state.phase === 'draft') {
-      // Prefer balanced gender + high total stats
       const scored = acts.map((a) => {
         const ath = state.pool.find((x) => x.id === a.id);
         const tot = ath ? ath.speed + ath.power + ath.skill + ath.stamina : 0;
@@ -435,11 +505,21 @@
       }
       return acts.find((a) => a.t === 'lock') || acts[0];
     }
+    if (state.phase === 'resolve') {
+      const die = acts.find((a) => a.t === 'revealDie');
+      if (die) return die;
+      return acts.find((a) => a.t === 'nextContest') || acts[0];
+    }
     if (state.phase === 'train') {
       const p = state.players[seat];
-      const fresh = p.roster.filter((x) => (x.fatigue || 0) < 2).sort((a, b) => (a.speed + a.power + a.skill + a.stamina) - (b.speed + b.power + b.skill + b.stamina));
-      if (fresh[0] && acts.some((a) => a.t === 'train' && a.athlete === fresh[0].id)) {
-        return { t: 'train', athlete: fresh[0].id };
+      const fresh = p.roster
+        .filter((x) => (x.fatigue || 0) < 2)
+        .sort((a, b) => (a.speed + a.power + a.skill + a.stamina) - (b.speed + b.power + b.skill + b.stamina));
+      if (fresh[0]) {
+        const stats = ['speed', 'power', 'skill', 'stamina'];
+        const best = stats.filter((st) => fresh[0][st] < 6).sort((a, b) => fresh[0][a] - fresh[0][b])[0];
+        const pick = acts.find((a) => a.t === 'train' && a.athlete === fresh[0].id && a.stat === best);
+        if (pick) return pick;
       }
       return acts.find((a) => a.t === 'skipTrain') || acts[0];
     }
@@ -475,6 +555,8 @@
     athleteScore,
     currentDraftSeat,
     draftOrder,
+    currentContest,
+    contestDiceDone,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.VarsityEngine = api;

@@ -135,8 +135,41 @@ body {
 .res-card {
   border-radius: 14px; padding: 0.7rem 0.8rem; background: #0c2240; color: #eef4ff;
 }
+.res-card.muted { opacity: 0.85; }
 .res-card table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 .res-card td, .res-card th { padding: 0.25rem 0.3rem; text-align: left; }
+.mini-rank { font-size: 0.85rem; opacity: 0.9; margin-top: 0.35rem; }
+.contest-now { display: grid; gap: 10px; margin: 0.75rem 0 1rem; }
+.contest-head { display: flex; align-items: center; gap: 0.5rem; font-size: 1.15rem; }
+.contest-entry {
+  display: grid; grid-template-columns: 48px 1fr; gap: 0.65rem; align-items: start;
+  padding: 0.7rem 0.8rem; border-radius: 14px; background: #fff;
+  box-shadow: inset 0 0 0 2px #c5d4e8, inset 5px 0 0 var(--sc, #1f4d8c);
+}
+.contest-entry .score-line { font-size: 0.88rem; opacity: 0.85; margin: 0.2rem 0 0.45rem; }
+.dice-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.die-face {
+  width: 48px; height: 48px; border-radius: 10px; border: 0; cursor: pointer;
+  font: 800 1.25rem/1 "Lilita One", sans-serif; color: #10233f;
+  background: linear-gradient(160deg, #fff, #dce6f5);
+  box-shadow: 0 3px 0 #1f4d8c;
+  transition: transform 0.12s ease;
+}
+.die-face.hidden {
+  color: #e8b923; background: linear-gradient(160deg, #1f4d8c, #0c2240);
+}
+.die-face.hidden:hover { transform: translateY(-2px) rotate(-3deg); }
+.die-face.show { background: linear-gradient(160deg, #fff8e1, #f0d36a); }
+.die-face:disabled { cursor: default; transform: none; }
+.hint { font-weight: 600; opacity: 0.85; margin: 0.4rem 0; }
+.train-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0.5rem 0; }
+.ath-pick {
+  text-align: left; border: 0; border-radius: 12px; padding: 0.6rem 0.7rem; cursor: pointer;
+  background: #fff; box-shadow: inset 0 0 0 2px #c5d4e8; font: inherit; color: var(--ink);
+}
+.ath-pick.on { box-shadow: inset 0 0 0 2px #e8b923; background: #fff8e1; outline: 3px solid rgba(232,185,35,.45); }
+.ath-pick .st { font-size: 0.82rem; opacity: 0.85; margin-top: 0.25rem; }
+.stat-train { margin-top: 0.65rem; }
 .log-box {
   border-radius: 14px; padding: 0.75rem 0.9rem; background: rgba(255,255,255,.88); max-height: 150px; overflow: auto; color: var(--ink);
 }
