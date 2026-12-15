@@ -573,4 +573,14 @@
             document.addEventListener('click', onSiteLinkClick);
         }
     }
+
+    if (
+        document.querySelector('link[href*="emoji.css"]') &&
+        !document.querySelector('script[src*="emoji-paint.js"]')
+    ) {
+        const ep = document.createElement('script');
+        ep.src = '/js/emoji-paint.js?v=20261215';
+        ep.defer = true;
+        document.head.appendChild(ep);
+    }
 })();
