@@ -72,7 +72,7 @@ table.lb-table {
   color: var(--lb-stat-neg);
 }
 .lb-rank {
-  font-family: "DM Sans", "Inter", system-ui, sans-serif, var(--ahrens-emoji);
+  font-family: "DM Sans", "Inter", var(--ahrens-ui-font), system-ui, sans-serif;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -84,7 +84,7 @@ table.lb-table {
   color: #0f172a;
 }
 .lb-stat {
-  font-family: "DM Sans", "Inter", system-ui, sans-serif, var(--ahrens-emoji);
+  font-family: "DM Sans", "Inter", var(--ahrens-ui-font), system-ui, sans-serif;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
@@ -93,7 +93,7 @@ table.lb-table {
   -moz-osx-font-smoothing: grayscale;
 }
 .lb-num {
-  font-family: inherit;
+  font-family: inherit, var(--ahrens-ui-font);
   font-weight: inherit;
   font-variant-numeric: tabular-nums;
 }

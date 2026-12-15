@@ -2,7 +2,7 @@
    Load after the game's own stylesheet; each game sets the --gh-* colours. */
 .gh { max-width: 860px; margin: 0 auto; padding: 16px 18px 48px; display: flex; flex-direction: column; gap: 18px; text-align: left; }
 .gh-top { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
-.gh-lobby { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.95rem; border-radius: 999px; font: 600 0.95rem/1 inherit; font-family: inherit;
+.gh-lobby { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.95rem; border-radius: 999px; font: 600 0.95rem/1 inherit; font-family: inherit, var(--ahrens-ui-font);
   text-decoration: none; color: #fff6e2; background: rgba(0, 0, 0, 0.28); box-shadow: inset 0 0 0 1.5px rgba(255, 236, 200, 0.35); transition: background 0.15s; }
 .gh-lobby:hover { background: rgba(0, 0, 0, 0.42); }
 .gh-top .gh-music { margin-left: auto; color: #fff6e2; background: rgba(0, 0, 0, 0.28); border-color: transparent; box-shadow: inset 0 0 0 1.5px rgba(255, 236, 200, 0.35); }
@@ -30,7 +30,7 @@
   border: 2px solid var(--gh-line, #e3d2ac); background: #fffdf6; color: #3b2a14; font: inherit; cursor: pointer; text-align: center; box-shadow: none;
   transition: transform 0.15s, box-shadow 0.15s; }
 .gh-mode span { font-size: 1.8rem; line-height: 1.1; }
-.gh-mode b { font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-weight: 400; font-size: 1.1rem; }
+.gh-mode b { font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-weight: 400; font-size: 1.1rem; }
 .gh-mode small { opacity: 0.7; font-size: 0.82rem; }
 .gh-modes .gh-mode:hover { transform: translateY(-2px); }
 .gh-modes .gh-mode.on { border-color: var(--gh-accent, #ffb300); background: #fff8e1; box-shadow: 0 0 0 3px var(--gh-accent-soft, rgba(255, 179, 0, 0.35)); }

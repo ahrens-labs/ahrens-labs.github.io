@@ -1,10 +1,10 @@
 /* Whiteout Station */
 * { box-sizing: border-box; }
 html { background: #071624; }
-body { margin: 0; min-height: 100vh; font-family: "Fredoka", system-ui, sans-serif, var(--ahrens-emoji); color: #eaf6ff;
+body { margin: 0; min-height: 100vh; font-family: "Fredoka", var(--ahrens-ui-font), system-ui, sans-serif; color: #eaf6ff;
   background: radial-gradient(ellipse at 50% -10%, rgba(88, 214, 190, 0.22), transparent 55%), radial-gradient(ellipse at 90% 0%, rgba(124, 92, 214, 0.18), transparent 45%), linear-gradient(180deg, #0c2a40, #08192a 60%, #050d17);
   background-attachment: fixed; -webkit-font-smoothing: antialiased; }
-h1, h2, h3 { font-family: "Lilita One", "Fredoka", sans-serif, var(--ahrens-emoji); font-weight: 400; letter-spacing: 0.02em; }
+h1, h2, h3 { font-family: "Lilita One", "Fredoka", sans-serif, var(--ahrens-ui-font); font-weight: 400; letter-spacing: 0.02em; }
 button { font: inherit; }
 .wo { max-width: 1320px; margin: 0 auto; padding: 0 1rem 2rem; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; border: 0; border-radius: 12px; padding: 0.6rem 1.1rem; cursor: pointer; font-weight: 700; font-size: 1rem; color: #fff;
@@ -26,7 +26,7 @@ button { font: inherit; }
 .rrow img { width: 58px; height: 58px; object-fit: cover; object-position: 50% 15%; border-radius: 50%; background: var(--rc); box-shadow: 0 0 0 3px var(--rc); }
 .rrow b { display: block; font-size: 1.05rem; }
 .rrow small { color: rgba(222, 240, 255, 0.75); line-height: 1.3; display: block; }
-.rrow input { width: 100%; margin-top: 0.3rem; padding: 0.3rem 0.5rem; border: 0; border-radius: 8px; font: 600 0.95rem "Fredoka", sans-serif; background: #eaf6ff; color: #082033; }
+.rrow input { width: 100%; margin-top: 0.3rem; padding: 0.3rem 0.5rem; border: 0; border-radius: 8px; font: 600 0.95rem "Fredoka", var(--ahrens-ui-font), sans-serif; background: #eaf6ff; color: #082033; }
 .seg { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; }
 .seg button { border: 0; border-radius: 10px; padding: 0.4rem 0.75rem; cursor: pointer; font-weight: 700; color: #dff4ff; background: rgba(255, 255, 255, 0.1); }
 .seg button.on { color: #052033; background: #8fe3d3; }
@@ -51,9 +51,9 @@ button { font: inherit; }
 .paths .trail.cut { stroke: #fff; stroke-width: 1.6; opacity: 0.9; }
 .node { position: absolute; transform: translate(-50%, -50%); width: 14%; aspect-ratio: 1; display: grid; place-items: center; border: 0; padding: 0; background: none; cursor: default; }
 .node img.art { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 6px rgba(20, 40, 60, 0.35)); transition: filter 0.2s, transform 0.2s; }
-.node .lbl { position: absolute; left: 50%; top: -6%; transform: translateX(-50%); z-index: 4; white-space: nowrap; padding: 0.12rem 0.55rem; border-radius: 999px; font: 700 clamp(0.6rem, 1.05vw, 0.82rem) "Fredoka", sans-serif; color: #0b2a40; background: rgba(255, 255, 255, 0.92); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
+.node .lbl { position: absolute; left: 50%; top: -6%; transform: translateX(-50%); z-index: 4; white-space: nowrap; padding: 0.12rem 0.55rem; border-radius: 999px; font: 700 clamp(0.6rem, 1.05vw, 0.82rem) "Fredoka", var(--ahrens-ui-font), sans-serif; color: #0b2a40; background: rgba(255, 255, 255, 0.92); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
 .node.dmg img.art { filter: grayscale(0.7) brightness(0.8) drop-shadow(0 6px 6px rgba(20, 40, 60, 0.35)); }
-.node.dmg::after { content: "⚠️ Damaged"; position: absolute; top: 4%; left: 50%; transform: translateX(-50%); padding: 0.1rem 0.45rem; border-radius: 8px; font: 700 clamp(0.55rem, 0.95vw, 0.75rem) "Fredoka", sans-serif; color: #fff; background: #d0463a; white-space: nowrap; }
+.node.dmg::after { content: "⚠️ Damaged"; position: absolute; top: 4%; left: 50%; transform: translateX(-50%); padding: 0.1rem 0.45rem; border-radius: 8px; font: 700 clamp(0.55rem, 0.95vw, 0.75rem) "Fredoka", var(--ahrens-ui-font), sans-serif; color: #fff; background: #d0463a; white-space: nowrap; }
 .node.fog::before { content: ""; position: absolute; inset: -12%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.55) 55%, rgba(255, 255, 255, 0) 72%); z-index: 2; pointer-events: none; animation: fog 4s ease-in-out infinite alternate; }
 @keyframes fog { to { transform: scale(1.06) rotate(4deg); } }
 .node.go { cursor: pointer; }
@@ -62,7 +62,7 @@ button { font: inherit; }
 .node.pick { cursor: pointer; }
 .node.pick:hover img.art, .node.chosen img.art { filter: drop-shadow(0 0 0.55rem #8fe3d3) drop-shadow(0 0 0.25rem #8fe3d3); }
 .tags { position: absolute; top: 14%; right: -6%; display: grid; gap: 2px; justify-items: end; z-index: 3; pointer-events: none; }
-.tag { display: inline-flex; align-items: center; gap: 2px; padding: 0.08rem 0.35rem; border-radius: 8px; font: 700 clamp(0.52rem, 0.9vw, 0.72rem) "Fredoka", sans-serif; background: rgba(8, 30, 48, 0.88); color: #fff; white-space: nowrap; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3); }
+.tag { display: inline-flex; align-items: center; gap: 2px; padding: 0.08rem 0.35rem; border-radius: 8px; font: 700 clamp(0.52rem, 0.9vw, 0.72rem) "Fredoka", var(--ahrens-ui-font), sans-serif; background: rgba(8, 30, 48, 0.88); color: #fff; white-space: nowrap; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3); }
 .tag.secret { background: #ffd76a; color: #3a2400; }
 .tag.sig { box-shadow: 0 0 0 2px var(--rc), 0 2px 5px rgba(0, 0, 0, 0.3); }
 .ground { position: absolute; left: -2%; top: 8%; display: flex; flex-direction: column; gap: 1px; z-index: 3; pointer-events: none; }
@@ -75,7 +75,7 @@ button { font: inherit; }
 .token .pips { position: absolute; left: 50%; bottom: -26%; transform: translateX(-50%); display: flex; gap: 1px; }
 .token .pips i { width: clamp(4px, 0.55vw, 7px); height: clamp(4px, 0.55vw, 7px); border-radius: 50%; background: #ff9b4a; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
 .token .pips i.off { background: #a9c7dc; }
-.token .band { position: absolute; left: 50%; bottom: -30%; transform: translateX(-50%); padding: 0 0.3rem; border-radius: 6px; font: 700 clamp(0.48rem, 0.8vw, 0.66rem) "Fredoka", sans-serif; white-space: nowrap; color: #fff; }
+.token .band { position: absolute; left: 50%; bottom: -30%; transform: translateX(-50%); padding: 0 0.3rem; border-radius: 6px; font: 700 clamp(0.48rem, 0.8vw, 0.66rem) "Fredoka", var(--ahrens-ui-font), sans-serif; white-space: nowrap; color: #fff; }
 .band.warm { background: #e0782b; } .band.cold { background: #3c86c9; } .band.freezing { background: #6e57d6; } .band.frozen { background: #a8dcff; color: #08304a; }
 
 /* side panels */
@@ -235,7 +235,7 @@ button { font: inherit; }
 .top-mid { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
 .day-meter { display: flex; align-items: center; gap: 0.7rem; }
 .dm-label { white-space: nowrap; font-size: 0.95rem; }
-.dm-label b { font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-size: 1.2rem; color: #8fe3d3; }
+.dm-label b { font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: 1.2rem; color: #8fe3d3; }
 .dm-bar { flex: 1; height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; max-width: 360px; }
 .dm-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8fe3d3, #9fb7ff, #ff8a7a); transition: width 0.4s ease; }
 .top-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
@@ -278,13 +278,13 @@ button { font: inherit; }
 .rules-body th { color: #1f5b73; }
 .rulebook { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 1.1rem; align-items: start; }
 .rb-toc { position: sticky; top: 0; flex-direction: column; flex-wrap: nowrap; gap: 0.25rem; margin: 0; }
-.rb-toc-head { font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-weight: 400; letter-spacing: 0.03em; font-size: 1.05rem; color: #4d6c7e; padding: 0 0.3rem 0.2rem; }
+.rb-toc-head { font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-weight: 400; letter-spacing: 0.03em; font-size: 1.05rem; color: #4d6c7e; padding: 0 0.3rem 0.2rem; }
 .rb-toc button { text-align: left; border-radius: 10px; padding: 0.4rem 0.6rem; display: flex; gap: 0.45rem; align-items: baseline; }
 .rb-toc button span { font-variant-numeric: tabular-nums; color: #4d6c7e; min-width: 1.2em; }
 .rb-toc button.on span { color: #e3faf4; }
 .rb-ch { margin: 0 0 0.6rem; font-size: 1.75rem; color: #0b2a40; border-bottom: 3px solid #0b2a40; padding-bottom: 0.35rem; }
-.rb-ch small { display: block; font-family: "Fredoka", sans-serif, var(--ahrens-emoji); font-size: 0.8rem; font-weight: 600; color: #4d6c7e; letter-spacing: 0.08em; text-transform: uppercase; }
-.rb-sec { margin: 1rem 0 0.35rem; font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-weight: 400; font-size: 1.25rem; letter-spacing: 0.02em; color: #0b2a40; }
+.rb-ch small { display: block; font-family: "Fredoka", sans-serif, var(--ahrens-ui-font); font-size: 0.8rem; font-weight: 600; color: #4d6c7e; letter-spacing: 0.08em; text-transform: uppercase; }
+.rb-sec { margin: 1rem 0 0.35rem; font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-weight: 400; font-size: 1.25rem; letter-spacing: 0.02em; color: #0b2a40; }
 .rb-sec span { color: #1f8f86; margin-right: 0.25rem; }
 .rb-flow { padding-left: 1.3rem; display: grid; gap: 0.3rem; }
 .rb-flow li::marker { font-weight: 800; color: #1f8f86; }
@@ -314,9 +314,9 @@ button { font: inherit; }
 }
 
 /* ---------------- turn guidance */
-.yourturn { margin-top: 0.7rem; padding: 0.5rem 0.75rem; border-radius: 12px; font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-size: 1.15rem; letter-spacing: 0.02em; color: #052033; background: linear-gradient(180deg, #ffe08a, #ffc94a); box-shadow: 0 3px 0 #b8860b; }
+.yourturn { margin-top: 0.7rem; padding: 0.5rem 0.75rem; border-radius: 12px; font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: 1.15rem; letter-spacing: 0.02em; color: #052033; background: linear-gradient(180deg, #ffe08a, #ffc94a); box-shadow: 0 3px 0 #b8860b; }
 .act-h { margin: 0.9rem 0 0.1rem; font-size: 1rem; color: #8fe3d3; }
-.act-h small { font-family: "Fredoka", sans-serif, var(--ahrens-emoji); font-size: 0.8rem; font-weight: 500; color: rgba(222, 240, 255, 0.7); letter-spacing: 0; }
+.act-h small { font-family: "Fredoka", sans-serif, var(--ahrens-ui-font); font-size: 0.8rem; font-weight: 500; color: rgba(222, 240, 255, 0.7); letter-spacing: 0; }
 .act.walk span { display: grid; gap: 0.1rem; }
 .act.walk em { font-style: normal; font-size: 0.8rem; font-weight: 500; color: rgba(222, 240, 255, 0.72); }
 .step { display: flex; align-items: center; gap: 0.5rem; margin: 0.15rem 0; }

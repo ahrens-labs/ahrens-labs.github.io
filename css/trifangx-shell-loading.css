@@ -63,7 +63,7 @@ body.trifangx-page-replay > .wrapper {
 
 .trifangx-shell-loading-text {
   margin: 0;
-  font-family: 'Inter', system-ui, sans-serif, var(--ahrens-emoji);
+  font-family: 'Inter', var(--ahrens-ui-font), system-ui, sans-serif;
   font-size: 1rem;
   font-weight: 500;
   color: #5a6a7a;

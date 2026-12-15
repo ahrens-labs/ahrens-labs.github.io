@@ -12,11 +12,11 @@ body {
   margin: 0;
   min-height: 100vh;
   color: var(--ink);
-  font: 500 16px/1.45 "Fredoka", system-ui, sans-serif;
+  font: 500 16px/1.45 "Fredoka", system-ui, var(--ahrens-ui-font), sans-serif;
   background:
     linear-gradient(180deg, #0c2240 0%, #1a3a66 35%, #243f6b 100%);
 }
-.display { font-family: "Lilita One", "Fredoka", sans-serif, var(--ahrens-emoji); font-weight: 400; }
+.display { font-family: "Lilita One", "Fredoka", sans-serif, var(--ahrens-ui-font); font-weight: 400; }
 .gh-arrow { font-weight: 800; }
 .em-img {
   display: inline-block;
@@ -28,7 +28,7 @@ body {
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
   padding: 0.65rem 1.1rem; border: 0; border-radius: 12px; cursor: pointer;
-  font: 700 0.98rem/1.1 "Fredoka", system-ui, sans-serif; color: #10233f;
+  font: 700 0.98rem/1.1 "Fredoka", system-ui, var(--ahrens-ui-font), sans-serif; color: #10233f;
   background: linear-gradient(180deg, #f0d36a, #e8b923); box-shadow: 0 3px 0 #8a6a12;
 }
 .btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
@@ -58,7 +58,7 @@ body {
   box-shadow: 0 4px 0 rgba(0,0,0,.25);
 }
 .school-card b { display: block; font-size: 1.05rem; }
-.school-card .pts { font: 800 1.5rem/1 "Lilita One", sans-serif; color: #f0d36a; }
+.school-card .pts { font: 800 1.5rem/1 "Lilita One", var(--ahrens-ui-font), sans-serif; color: #f0d36a; }
 
 .calendar {
   display: flex; gap: 6px; overflow-x: auto; padding: 0.4rem 0 0.8rem; margin-bottom: 8px;

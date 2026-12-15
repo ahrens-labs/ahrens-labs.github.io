@@ -42,7 +42,7 @@
 }
 
 .cs-hero h2 {
-  font-family: "Saira", sans-serif, var(--ahrens-emoji);
+  font-family: "Saira", sans-serif, var(--ahrens-ui-font);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   font-size: clamp(1.45rem, 4vw, 2rem);
@@ -80,7 +80,7 @@
 }
 
 .cs-wallet-value {
-  font-family: "Saira", sans-serif, var(--ahrens-emoji);
+  font-family: "Saira", sans-serif, var(--ahrens-ui-font);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   font-size: 1.35rem;
@@ -125,7 +125,7 @@
   font-size: 1.2rem;
   font-weight: 800;
   color: #0f766e;
-  font-family: "DM Sans", sans-serif, var(--ahrens-emoji);
+  font-family: "DM Sans", sans-serif, var(--ahrens-ui-font);
 }
 
 .cs-stat-value--accent {
@@ -174,7 +174,7 @@
   background: transparent;
   color: #334155;
   cursor: pointer;
-  font-family: inherit;
+  font-family: inherit, var(--ahrens-ui-font);
   transition: background 0.2s, color 0.2s;
 }
 
@@ -274,7 +274,7 @@
   background: #fff;
   color: #0f172a;
   font-size: 0.9rem;
-  font-family: inherit;
+  font-family: inherit, var(--ahrens-ui-font);
   box-sizing: border-box;
 }
 
@@ -292,7 +292,7 @@
   background: #fff;
   color: #334155;
   font-size: 0.85rem;
-  font-family: inherit;
+  font-family: inherit, var(--ahrens-ui-font);
 }
 
 .cs-section-head {
@@ -333,7 +333,7 @@
   padding: 0.75rem 0.85rem;
   cursor: pointer;
   text-align: left;
-  font-family: inherit;
+  font-family: inherit, var(--ahrens-ui-font);
   transition: transform 0.2s, box-shadow 0.2s;
 }
 
@@ -531,7 +531,7 @@
   font-size: 0.82rem;
   border: none;
   cursor: pointer;
-  font-family: inherit;
+  font-family: inherit, var(--ahrens-ui-font);
 }
 
 .cs-grid .shop-item-button.unlock {
@@ -662,7 +662,7 @@
   padding: 0.55rem 1rem;
   border-radius: 8px;
   font-weight: 600;
-  font-family: inherit;
+  font-family: inherit, var(--ahrens-ui-font);
   cursor: pointer;
   border: none;
 }
@@ -777,7 +777,7 @@
   border-radius: 10px;
   font-weight: 600;
   cursor: pointer;
-  font-family: inherit;
+  font-family: inherit, var(--ahrens-ui-font);
 }
 
 .generic-confirm-cancel {

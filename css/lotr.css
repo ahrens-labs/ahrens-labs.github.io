@@ -13,12 +13,12 @@ body {
   margin: 0;
   min-height: 100vh;
   color: var(--ink);
-  font: 500 16px/1.45 "Fredoka", system-ui, sans-serif;
+  font: 500 16px/1.45 "Fredoka", system-ui, var(--ahrens-ui-font), sans-serif;
   background:
     radial-gradient(ellipse at 20% 0%, rgba(201, 162, 39, 0.18), transparent 50%),
     linear-gradient(180deg, #1a120c 0%, #3a2818 40%, #2a1c12 100%);
 }
-.display { font-family: "Lilita One", "Fredoka", sans-serif, var(--ahrens-emoji); font-weight: 400; letter-spacing: 0.02em; }
+.display { font-family: "Lilita One", "Fredoka", sans-serif, var(--ahrens-ui-font); font-weight: 400; letter-spacing: 0.02em; }
 .gh-arrow { font-weight: 800; }
 .em-img {
   display: inline-block;
@@ -30,7 +30,7 @@ body {
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
   padding: 0.65rem 1.1rem; border: 0; border-radius: 12px; cursor: pointer;
-  font: 700 0.98rem/1.1 "Fredoka", system-ui, sans-serif; color: #fff8e8;
+  font: 700 0.98rem/1.1 "Fredoka", system-ui, var(--ahrens-ui-font), sans-serif; color: #fff8e8;
   background: linear-gradient(180deg, #8b5a2b, #5c3a18); box-shadow: 0 3px 0 #2a1810;
 }
 .btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
@@ -56,7 +56,7 @@ body {
   box-shadow: inset 0 0 0 2px rgba(107, 74, 42, 0.35); color: var(--ink);
 }
 .meter b { display: block; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
-.meter span { font: 800 1.25rem/1.1 "Lilita One", sans-serif; }
+.meter span { font: 800 1.25rem/1.1 "Lilita One", var(--ahrens-ui-font), sans-serif; }
 .meter.bad span { color: #8b1e1e; }
 .meter.good span { color: #1a6b3c; }
 
@@ -191,7 +191,7 @@ body {
   color: var(--gh-accent);
 }
 .diff-card-name {
-  font: 800 1.05rem/1.2 "Lilita One", "Fredoka", sans-serif;
+  font: 800 1.05rem/1.2 "Lilita One", "Fredoka", var(--ahrens-ui-font), sans-serif;
 }
 .diff-card-stats {
   display: flex;

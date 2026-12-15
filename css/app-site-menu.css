@@ -146,7 +146,7 @@ header.th-app-header #header-auth-buttons {
   cursor: pointer;
   font-weight: 600;
   font-size: 0.85rem;
-  font-family: inherit;
+  font-family: inherit, var(--ahrens-ui-font);
   text-decoration: none;
   display: inline-block;
   line-height: 1.25;
@@ -246,7 +246,7 @@ header.th-app-header #header-auth-buttons {
   padding: 0;
   display: flex;
   flex-direction: column;
-  font-family: Inter, system-ui, sans-serif, var(--ahrens-emoji);
+  font-family: Inter, var(--ahrens-ui-font), system-ui, sans-serif;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
 }

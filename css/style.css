@@ -19,7 +19,7 @@ html {
 .lab-button,
 .lab-section h3,
 .project-card h4 {
-    font-family: var(--font-display), var(--ahrens-emoji);
+    font-family: var(--font-display), var(--ahrens-ui-font);
     text-transform: uppercase;
     letter-spacing: var(--font-display-spacing);
 }
@@ -32,7 +32,7 @@ body {
     background: linear-gradient(135deg, #f0f4f8 0%, #e8f2f7 50%, #f0f4f8 100%);
     background-attachment: fixed;
     color: #333;
-    font-family: "Inter", sans-serif, var(--ahrens-emoji);
+    font-family: "Inter", sans-serif, var(--ahrens-ui-font);
     font-size: 1rem;
     line-height: 1.6;
     margin: 0;
@@ -253,7 +253,7 @@ header:hover::before {
         }
  	
 	@font-face {
-  		font-family: 'Kyrachyng', var(--ahrens-emoji);
+  		font-family: 'Kyrachyng', var(--ahrens-ui-font);
   		src: url('./Kyrachyng.ttf') format('truetype');
   		font-weight: normal;
   		font-style: normal;
@@ -261,7 +261,7 @@ header:hover::before {
 
 	/* Now, apply it to your text */
 	.my-language-text {
-  		font-family: 'Kyrachyng', sans-serif, var(--ahrens-emoji);
+  		font-family: 'Kyrachyng', sans-serif, var(--ahrens-ui-font);
   		font-size: 1.5rem;
   		/* Use this to fix the spacing issues we discussed earlier */
   		letter-spacing: -0.05em; 
@@ -656,7 +656,7 @@ main {
     box-shadow: 0 8px 25px rgba(0,0,0,0.12);
 }
 .about p {
-    font-family: "Inter", sans-serif, var(--ahrens-emoji);
+    font-family: "Inter", sans-serif, var(--ahrens-ui-font);
     font-size: 1rem;
 }
 
@@ -916,7 +916,7 @@ footer a:hover {
 #status,
 #pgn-output,
 .mono-font {
-    font-family: "Roboto Mono", monospace, var(--ahrens-emoji);
+    font-family: "Roboto Mono", monospace, var(--ahrens-ui-font);
 }
 
 /* Responsive adjustments */

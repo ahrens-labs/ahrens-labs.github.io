@@ -22,7 +22,7 @@ html, body { margin: 0; min-height: 100%; }
 /* Quick repeated taps (like + buttons) must not count as a double-tap zoom. */
 html, button, a, [data-act] { touch-action: manipulation; }
 body {
-  font-family: "Fredoka", system-ui, sans-serif, var(--ahrens-emoji);
+  font-family: "Fredoka", var(--ahrens-ui-font), system-ui, sans-serif;
   color: var(--parchment);
   background:
     radial-gradient(ellipse at 50% -20%, rgba(255, 196, 120, 0.25), transparent 60%),
@@ -33,10 +33,10 @@ body {
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
 }
-h1, h2, h3, h4, .display { font-family: "Lilita One", "Fredoka", sans-serif, var(--ahrens-emoji); font-weight: 400; letter-spacing: 0.02em; }
+h1, h2, h3, h4, .display { font-family: "Lilita One", "Fredoka", sans-serif, var(--ahrens-ui-font); font-weight: 400; letter-spacing: 0.02em; }
 h3 { margin: 0 0 0.5rem; font-size: 1.1rem; }
-button { font-family: inherit; }
-.muted { color: var(--muted); font-size: 0.88rem; font-family: "Fredoka", sans-serif, var(--ahrens-emoji); }
+button { font-family: inherit, var(--ahrens-ui-font); }
+.muted { color: var(--muted); font-size: 0.88rem; font-family: "Fredoka", sans-serif, var(--ahrens-ui-font); }
 .good { color: var(--good); }
 .bad { color: var(--bad); }
 
@@ -167,8 +167,8 @@ button { font-family: inherit; }
 .th-art img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .tonight .th-art img { animation: prowl 3s ease-in-out infinite; }
 .th-body { min-width: 0; }
-.th-name { font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-size: 1.08rem; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
-.th-str { display: inline-block; background: #3d2617; color: #ffd27a; border-radius: 999px; padding: 0 0.45rem; font-family: "Fredoka", sans-serif, var(--ahrens-emoji); font-weight: 700; font-size: 0.85rem; }
+.th-name { font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: 1.08rem; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.th-str { display: inline-block; background: #3d2617; color: #ffd27a; border-radius: 999px; padding: 0 0.45rem; font-family: "Fredoka", sans-serif, var(--ahrens-ui-font); font-weight: 700; font-size: 0.85rem; }
 .th-kind { font-size: 0.8rem; color: #5a4630; }
 .th-def { font-size: 0.82rem; font-weight: 700; margin: 0.15rem 0; }
 .th-def.ok { color: var(--good); }
@@ -179,7 +179,7 @@ button { font-family: inherit; }
 .th-def.maybe { color: #a0620c; }
 .threats-head .th-hint { font-size: 0.72rem; margin-top: 0.3rem; line-height: 1.25; }
 .threat.unknown { background: linear-gradient(180deg, #d9cdb4, #c2b391); }
-.th-q { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-size: 2.6rem; color: #6b4a2a; background: radial-gradient(circle, #efe3c6, #cdb98f); }
+.th-q { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: 2.6rem; color: #6b4a2a; background: radial-gradient(circle, #efe3c6, #cdb98f); }
 
 /* ---------- season event & goals ---------- */
 .event-card { border-radius: 14px; padding: 0.7rem 0.8rem; background: linear-gradient(180deg, #fff3d6, #f3dca8); box-shadow: 0 0 0 2px #b9842f, 0 6px 14px rgba(0, 0, 0, 0.18); }
@@ -260,7 +260,7 @@ button { font-family: inherit; }
 .site-ring { fill: none; stroke: #ffb300; stroke-width: 3; stroke-dasharray: 6 4; pointer-events: none; animation: site-spin 6s linear infinite; }
 .site-tag { pointer-events: none; }
 .site-tag rect { fill: #3e2723; stroke: #ffb300; stroke-width: 1.5; }
-.site-tag text { fill: #ffe082; font: 700 9.5px Fredoka, sans-serif; text-anchor: middle; }
+.site-tag text { fill: #ffe082; font: 700 9.5px Fredoka, var(--ahrens-ui-font), sans-serif; text-anchor: middle; }
 @keyframes site-spin { to { stroke-dashoffset: -40; } }
 .bld:hover .bld-ring { stroke: #ffe08a; stroke-width: 3.5; }
 .slot { stroke: #fff; stroke-width: 2; }
@@ -357,7 +357,7 @@ button { font-family: inherit; }
 .v-art { aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #fff; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.06); }
 .v-art img { width: 100%; height: 100%; object-fit: contain; display: block; transition: transform 0.4s ease; }
 .vcard:hover .v-art img { transform: scale(1.03); }
-.v-name { font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-size: 1.02rem; margin-top: 0.35rem; }
+.v-name { font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: 1.02rem; margin-top: 0.35rem; }
 .v-price { display: flex; justify-content: space-between; font-weight: 700; font-size: 0.9rem; }
 .v-pts { color: #8a5d00; }
 .v-text { font-size: 0.78rem; line-height: 1.25; margin-top: 0.2rem; }
@@ -417,13 +417,13 @@ button { font-family: inherit; }
 .b-art.big { width: 150px; height: 150px; aspect-ratio: 1; border-radius: 18px; flex: none; box-shadow: 0 0 0 4px #fff, 0 6px 14px rgba(0, 0, 0, 0.25); }
 .b-art.big.v { background: #fff; }
 .b-n { position: absolute; right: 6px; top: 6px; background: rgba(0, 0, 0, 0.6); color: #fff; border-radius: 999px; padding: 0 0.45rem; font-weight: 700; font-size: 0.8rem; }
-.b-name { font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-size: 1.05rem; }
+.b-name { font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: 1.05rem; }
 .b-cost { font-weight: 700; }
 .b-text { line-height: 1.3; flex: 1; }
 .b-foot { display: flex; justify-content: space-between; gap: 0.4rem; font-size: 0.74rem; color: var(--muted); }
 .b-job { font-size: 0.78rem; color: #4a5d23; background: #eef5dc; border-radius: 8px; padding: 0.2rem 0.4rem; }
 .b-why { font-size: 0.76rem; font-weight: 700; color: #a0560c; }
-.wtag { font-family: "Fredoka", sans-serif, var(--ahrens-emoji); font-size: 0.68rem; background: #8a5d00; color: #fff; padding: 0.05rem 0.4rem; border-radius: 999px; vertical-align: middle; }
+.wtag { font-family: "Fredoka", sans-serif, var(--ahrens-ui-font); font-size: 0.68rem; background: #8a5d00; color: #fff; padding: 0.05rem 0.4rem; border-radius: 999px; vertical-align: middle; }
 .binfo { display: flex; gap: 1.1rem; align-items: flex-start; }
 .binfo p { margin: 0.4rem 0; }
 .trade .tr-step { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.5rem 0; }
@@ -451,7 +451,7 @@ button { font-family: inherit; }
 .dusk-foe img { width: 124px; height: 124px; border-radius: 18px; object-fit: contain; background: #fff; box-shadow: 0 0 0 4px #fff, 0 0 30px rgba(255, 90, 60, 0.6); flex: none; }
 .dusk-foe.charge img { animation: charge 1.1s cubic-bezier(.2, .8, .3, 1.2) 0.2s both; }
 .dusk-foe.swoop img { animation: swoop 1.3s cubic-bezier(.2, .8, .3, 1.1) 0.2s both; }
-.dusk-foe b { font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-size: 1.4rem; }
+.dusk-foe b { font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: 1.4rem; }
 .dusk-foe .muted { color: rgba(255, 255, 255, 0.75); display: block; }
 .dcols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; margin-top: 1rem; }
 .dcol { background: #fbf3df; border-radius: 14px; padding: 0.7rem 0.8rem; box-shadow: inset 0 4px 0 var(--pc); }
@@ -466,7 +466,7 @@ button { font-family: inherit; }
 .bar.def span { background: linear-gradient(90deg, #5aa1e3, #2f6fb5); }
 .bar.str span { background: linear-gradient(90deg, #e86a5c, #b23a48); }
 .bar b { position: relative; z-index: 1; padding-left: 0.5rem; font-size: 0.8rem; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); line-height: 20px; }
-.stamp { display: inline-block; font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-size: 1.3rem; padding: 0.1rem 0.7rem; border-radius: 8px; border: 3px solid currentColor; transform: rotate(-4deg); animation: stamp 0.5s cubic-bezier(.2, .8, .3, 1.3) 1.9s both; }
+.stamp { display: inline-block; font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: 1.3rem; padding: 0.1rem 0.7rem; border-radius: 8px; border: 3px solid currentColor; transform: rotate(-4deg); animation: stamp 0.5s cubic-bezier(.2, .8, .3, 1.3) 1.9s both; }
 .stamp.ok { color: var(--good); }
 .stamp.bad { color: var(--bad); }
 .dcol.breach { animation: shake 0.45s ease 2s 1; }
@@ -477,13 +477,13 @@ button { font-family: inherit; }
 .season-banner.out { animation: fadeOut 0.5s ease forwards; }
 .sb-in { display: flex; align-items: center; gap: 1rem; padding: 1rem 2rem 1rem 1.4rem; border-radius: 20px; color: var(--ink); background: linear-gradient(180deg, var(--parchment), #f0dfb9); box-shadow: 0 0 0 4px #6b4a2a, 0 0 0 7px #3e2a16, 0 30px 60px rgba(0, 0, 0, 0.5); animation: bannerSweep 0.6s var(--pop); }
 .sb-icon { font-size: 3.4rem; animation: bump 1s ease 0.3s; }
-.sb-in b { display: block; font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-size: 2rem; }
+.sb-in b { display: block; font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: 2rem; }
 .sb-in small, .sb-in em { display: block; font-size: 0.9rem; color: var(--muted); font-style: normal; }
 .sb-spring .sb-in { box-shadow: 0 0 0 4px #e48fb0, 0 0 0 7px #8a3f5e, 0 30px 60px rgba(0, 0, 0, 0.5); }
 .sb-summer .sb-in { box-shadow: 0 0 0 4px #f2c14e, 0 0 0 7px #8a5d00, 0 30px 60px rgba(0, 0, 0, 0.5); }
 .sb-autumn .sb-in { box-shadow: 0 0 0 4px #d9772c, 0 0 0 7px #6b3410, 0 30px 60px rgba(0, 0, 0, 0.5); }
 .sb-winter .sb-in { box-shadow: 0 0 0 4px #9fd0f0, 0 0 0 7px #3d6a8a, 0 30px 60px rgba(0, 0, 0, 0.5); }
-.handoff { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 45; pointer-events: none; padding: 0.6rem 1.6rem; border-radius: 999px; background: var(--pc); color: #fff; font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-size: 1.6rem; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); animation: handoff 1.3s ease both; }
+.handoff { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 45; pointer-events: none; padding: 0.6rem 1.6rem; border-radius: 999px; background: var(--pc); color: #fff; font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: 1.6rem; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); animation: handoff 1.3s ease both; }
 #toasts { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 60; display: grid; gap: 0.4rem; justify-items: center; pointer-events: none; }
 .toast { background: #2b1f12; color: var(--parchment); padding: 0.55rem 1rem; border-radius: 12px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4); animation: toastIn 0.3s var(--pop); font-size: 0.92rem; max-width: 90vw; }
 .toast.bad { background: #7d1f2a; }
@@ -692,16 +692,16 @@ button { font-family: inherit; }
 .hh-reveal.announced .hr-rays { opacity: 1; animation: hrSpin 30s linear infinite; }
 @keyframes hrSpin { to { transform: rotate(360deg); } }
 .hr-stage { position: relative; width: min(680px, 100%); display: grid; gap: 1rem; justify-items: center; text-align: center; }
-.hr-title { font-family: "Lilita One", Georgia, serif, var(--ahrens-emoji); font-size: clamp(1.8rem, 5vw, 2.6rem); color: #ffe08a; text-shadow: 0 4px 0 rgba(0, 0, 0, 0.5); animation: hrDrop 0.7s cubic-bezier(.34, 1.56, .64, 1) both; }
+.hr-title { font-family: "Lilita One", Georgia, serif, var(--ahrens-ui-font); font-size: clamp(1.8rem, 5vw, 2.6rem); color: #ffe08a; text-shadow: 0 4px 0 rgba(0, 0, 0, 0.5); animation: hrDrop 0.7s cubic-bezier(.34, 1.56, .64, 1) both; }
 @keyframes hrDrop { from { transform: translateY(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
 .hr-duel { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.8rem; align-items: center; width: 100%; margin-top: 0.8rem; }
 .hr-side { position: relative; display: grid; justify-items: center; gap: 0.35rem; padding: 1rem 0.6rem; border-radius: 18px; background: rgba(255, 246, 226, 0.08);
   box-shadow: 0 0 0 3px var(--pc); transition: transform 0.5s ease, filter 0.5s ease, box-shadow 0.5s ease; }
 .hr-side img { width: clamp(72px, 16vw, 110px); height: clamp(72px, 16vw, 110px); border-radius: 20px; object-fit: contain; background: #fff; box-shadow: 0 0 0 4px var(--pc); }
 .hr-name { font-weight: 700; font-size: 1.15rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hr-total { font-family: "Lilita One", Georgia, serif, var(--ahrens-emoji); font-size: clamp(2.4rem, 8vw, 3.4rem); line-height: 1; min-width: 2ch; text-shadow: 0 4px 0 rgba(0, 0, 0, 0.5); }
+.hr-total { font-family: "Lilita One", Georgia, serif, var(--ahrens-ui-font); font-size: clamp(2.4rem, 8vw, 3.4rem); line-height: 1; min-width: 2ch; text-shadow: 0 4px 0 rgba(0, 0, 0, 0.5); }
 .hr-crown { position: absolute; top: -1.8rem; font-size: 2.4rem; opacity: 0; }
-.hr-vs { font-family: "Lilita One", Georgia, serif, var(--ahrens-emoji); font-size: 1.8rem; color: #ff8a65; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.6); }
+.hr-vs { font-family: "Lilita One", Georgia, serif, var(--ahrens-ui-font); font-size: 1.8rem; color: #ff8a65; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.6); }
 .hh-reveal.suspense .hr-side { animation: hrShake 0.35s ease-in-out infinite; }
 @keyframes hrShake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-2deg); } 75% { transform: rotate(2deg); } }
 .hh-reveal.announced .hr-side { animation: none; }
@@ -711,12 +711,12 @@ button { font-family: inherit; }
 @keyframes hrCrown { from { opacity: 0; transform: translateY(-50px) rotate(-20deg); } to { opacity: 1; transform: none; } }
 .hr-side.lose { transform: scale(0.9); filter: grayscale(0.7) brightness(0.75); }
 .hr-verdict { min-height: 4.4rem; display: grid; place-items: center; }
-.hr-drum { font-family: "Lilita One", Georgia, serif, var(--ahrens-emoji); font-size: clamp(1.3rem, 4vw, 1.8rem); color: #ffe08a; }
+.hr-drum { font-family: "Lilita One", Georgia, serif, var(--ahrens-ui-font); font-size: clamp(1.3rem, 4vw, 1.8rem); color: #ffe08a; }
 .hr-drum i { font-style: normal; display: inline-block; animation: hrDot 0.9s ease-in-out infinite; }
 .hr-drum i:nth-child(2) { animation-delay: 0.15s; }
 .hr-drum i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes hrDot { 50% { transform: translateY(-6px); } }
-.hr-head { font-family: "Lilita One", Georgia, serif, var(--ahrens-emoji); font-size: clamp(2rem, 7vw, 3.2rem); line-height: 1.1; color: #ffd24d; text-shadow: 0 4px 0 #6b3f0a, 0 0 30px rgba(255, 210, 77, 0.55); animation: hrDrop 0.6s cubic-bezier(.34, 1.56, .64, 1) both; }
+.hr-head { font-family: "Lilita One", Georgia, serif, var(--ahrens-ui-font); font-size: clamp(2rem, 7vw, 3.2rem); line-height: 1.1; color: #ffd24d; text-shadow: 0 4px 0 #6b3f0a, 0 0 30px rgba(255, 210, 77, 0.55); animation: hrDrop 0.6s cubic-bezier(.34, 1.56, .64, 1) both; }
 .hr-sub { opacity: 0; transition: opacity 0.5s ease; }
 .hh-reveal.announced .hr-sub { opacity: 0.9; }
 .hr-rows { display: grid; gap: 0.35rem; width: min(500px, 100%); }
@@ -771,7 +771,7 @@ button { font-family: inherit; }
 
 /* ---------- rules v3: hidden threats, events, goals, frost, wages ---------- */
 .threat.unknown { background: linear-gradient(180deg, #d9cdb4, #c4b38f); }
-.th-art .th-q { display: grid; place-items: center; width: 100%; height: 100%; font-family: "Lilita One", sans-serif, var(--ahrens-emoji); font-size: 2.6rem; color: #6b4a2a; background: repeating-linear-gradient(45deg, #efe3c8 0 8px, #e4d4b0 8px 16px); }
+.th-art .th-q { display: grid; place-items: center; width: 100%; height: 100%; font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: 2.6rem; color: #6b4a2a; background: repeating-linear-gradient(45deg, #efe3c8 0 8px, #e4d4b0 8px 16px); }
 .th-def.maybe { color: #a2621a; }
 .threats-head .th-hint { font-size: 0.72rem; margin-top: 0.35rem; }
 .dstep.s4 { animation-delay: 2.9s; } .dstep.s5 { animation-delay: 3.3s; }
