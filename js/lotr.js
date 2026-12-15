@@ -12,7 +12,7 @@
   const $ = (sel, r = document) => r.querySelector(sel);
 
   const topRow = (extra = '') =>
-    `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby">← <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${extra}</div>`;
+    `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby"><span class="gh-arrow" aria-hidden="true">«</span> <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${extra}</div>`;
   function heroHtml(withTagline) {
     return `${topRow()}
       <div class="gh-hero">
@@ -134,7 +134,7 @@
       const meta = E.ROLES[r.role];
       const dead = r.wounds >= 3;
       return `<div class="role-card" style="border-top:4px solid ${meta.color};opacity:${dead ? 0.45 : 1}">
-        <div class="nm">${meta.icon} ${esc(meta.name)}</div>
+        <div class="nm"><span class="em" aria-hidden="true">${meta.icon}</span> ${esc(meta.name)}</div>
         <div class="meta">${esc(s.players[r.seat].name)}${s.players[r.seat].ai ? ' · AI' : ''} · wounds ${r.wounds}/3</div>
         <div class="gear">${(r.gear || []).map((g) => `<span class="chip" title="${esc(g.text)}">${esc(g.name)}</span>`).join('') || '<span class="chip">no gear</span>'}</div>
       </div>`;
@@ -143,7 +143,7 @@
     const seat = humanSeat() >= 0 ? humanSeat() : 0;
     const acts = s.phase === 'over' ? [] : E.actionsFor(s, seat);
     const dice = s.lastDice
-      ? `<div class="dice-line">Dice (${esc(s.lastDice.kind)}): [${s.lastDice.dice.join(', ')}] → ${s.lastDice.ok}/${s.lastDice.need} successes</div>`
+      ? `<div class="dice-line">Dice (${esc(s.lastDice.kind)}): [${s.lastDice.dice.join(', ')}] » ${s.lastDice.ok}/${s.lastDice.need} successes</div>`
       : '';
     const peek = s.peek ? `<p class="blurb">Guide peeks: <b>${esc(s.peek.name)}</b> — ${esc(s.peek.text)}</p>` : '';
 
@@ -211,7 +211,7 @@
     ).join('');
     const seats = setup.seats.map((s, i) =>
       `<div class="seat-row">
-        <b>${esc(E.ROLES[E.ROLE_ORDER[i]].icon)} ${esc(E.ROLES[E.ROLE_ORDER[i]].name)}</b>
+        <b><span class="em" aria-hidden="true">${E.ROLES[E.ROLE_ORDER[i]].icon}</span> ${esc(E.ROLES[E.ROLE_ORDER[i]].name)}</b>
         <label><input type="checkbox" data-human="${i}" ${s.human ? 'checked' : ''}> Human</label>
         <input type="text" maxlength="18" data-name="${i}" value="${esc(s.name)}" placeholder="Name">
       </div>`
@@ -226,8 +226,8 @@
         <div class="diff-row">${diffs}</div>
         <p><b>Seats</b></p>
         <div class="seats">${seats}</div>
-        <button type="button" class="btn big" id="start">Begin the quest →</button>
-        <div class="gh-links"><a class="btn ghost sm" href="/">← Game lobby</a></div>
+        <button type="button" class="btn big" id="start">Begin the quest <span class="gh-arrow" aria-hidden="true">»</span></button>
+        <div class="gh-links"><a class="btn ghost sm" href="/"><span class="gh-arrow" aria-hidden="true">«</span> Game lobby</a></div>
       </div>
     </div>`;
 

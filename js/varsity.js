@@ -12,7 +12,7 @@
   const $ = (sel, r = document) => r.querySelector(sel);
 
   const topRow = (extra = '') =>
-    `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby">← <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${extra}</div>`;
+    `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby"><span class="gh-arrow" aria-hidden="true">«</span> <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${extra}</div>`;
   function heroHtml(withTagline) {
     return `${topRow()}
       <div class="gh-hero">
@@ -140,7 +140,7 @@
       const sp = E.SPORTS[sportId];
       const picks = p.roster.filter((a) => E.eligible(a, sportId));
       return `<div class="event-row">
-        <div class="ttl">${sp.icon} ${esc(sp.name)}</div>
+        <div class="ttl"><span class="em" aria-hidden="true">${sp.icon}</span> ${esc(sp.name)}</div>
         <div class="pick-grid">${picks.map((a) =>
           `<button type="button" class="${asg[sportId] === a.id ? 'on' : ''}" data-assign="${sportId}" data-ath="${a.id}" ${locked ? 'disabled' : ''}>
             ${esc(a.name)} <small>(${E.athleteScore(a, sportId)})</small>
@@ -161,7 +161,7 @@
 
   function renderResultsTrain() {
     const res = (G.state.lastResults || []).map((r) =>
-      `<div class="res-card"><b>${r.icon} ${esc(r.name)}</b>
+      `<div class="res-card"><b><span class="em" aria-hidden="true">${r.icon}</span> ${esc(r.name)}</b>
         <table><thead><tr><th>#</th><th>School</th><th>Athlete</th><th>Score</th><th>Pts</th></tr></thead>
         <tbody>${r.entries.map((e) =>
           `<tr><td>${e.place}</td><td>${esc(e.school)}</td><td>${esc(e.athlete)}</td><td>${e.total}</td><td>${e.pts}</td></tr>`
@@ -267,8 +267,8 @@
         ${canResume ? `<div class="gh-resume"><div><b>Season in progress</b><span>Week ${saved.state.week}</span></div><button class="btn" id="resume">Continue</button></div>` : ''}
         <p>Competitive board game for 2–4 schools. Draft a mixed boys/girls roster, then score points across a 12-week calendar.</p>
         <div class="seats">${seats}</div>
-        <button type="button" class="btn big" id="start">Tip off →</button>
-        <div class="gh-links"><a class="btn ghost sm" href="/">← Game lobby</a></div>
+        <button type="button" class="btn big" id="start">Tip off <span class="gh-arrow" aria-hidden="true">»</span></button>
+        <div class="gh-links"><a class="btn ghost sm" href="/"><span class="gh-arrow" aria-hidden="true">«</span> Game lobby</a></div>
       </div>
     </div>`;
 
