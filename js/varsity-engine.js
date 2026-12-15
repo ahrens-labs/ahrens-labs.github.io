@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
 
-  const SAVE_V = 3;
+  const SAVE_V = 4;
   const PORTRAIT_LOOKS = 24;
   const WEEKS = 12;
   const ROSTER_SIZE = 8;
@@ -17,7 +17,6 @@
     soccer_b: { name: 'Boys Soccer', gender: 'boys', team: true, icon: '⚽', primary: 'stamina', secondary: 'skill' },
     soccer_g: { name: 'Girls Soccer', gender: 'girls', team: true, icon: '⚽', primary: 'stamina', secondary: 'skill' },
     volleyball_g: { name: 'Girls Volleyball', gender: 'girls', team: true, icon: '🏐', primary: 'skill', secondary: 'power' },
-    flag_b: { name: 'Boys Flag Football', gender: 'boys', team: true, icon: '🚩', primary: 'speed', secondary: 'skill' },
     flag_g: { name: 'Girls Flag Football', gender: 'girls', team: true, icon: '🚩', primary: 'speed', secondary: 'skill' },
     wrestling_b: { name: 'Boys Wrestling', gender: 'boys', team: false, icon: '🤼', primary: 'power', secondary: 'stamina' },
     baseball_b: { name: 'Boys Baseball', gender: 'boys', team: true, icon: '⚾', primary: 'skill', secondary: 'power' },
@@ -36,6 +35,30 @@
     boys: Object.keys(SPORTS).filter((k) => SPORTS[k].gender === 'boys'),
     girls: Object.keys(SPORTS).filter((k) => SPORTS[k].gender === 'girls'),
   };
+
+  // Portrait look index (1–24) → specialty sport; matches generated athlete art in img/varsity/.
+  const LOOK_SPECIALTY = {
+    boys: {
+      1: 'football_b', 2: 'basketball_b', 3: 'football_b', 4: 'soccer_b', 5: 'wrestling_b',
+      6: 'baseball_b', 7: 'track_b', 8: 'xc_b', 9: 'basketball_b', 10: 'football_b',
+      11: 'baseball_b', 12: 'basketball_b', 13: 'football_b', 14: 'track_b', 15: 'wrestling_b',
+      16: 'soccer_b', 17: 'basketball_b', 18: 'baseball_b', 19: 'track_b', 20: 'soccer_b',
+      21: 'basketball_b', 22: 'soccer_b', 23: 'basketball_b', 24: 'xc_b',
+    },
+    girls: {
+      1: 'basketball_g', 2: 'basketball_g', 3: 'volleyball_g', 4: 'soccer_g', 5: 'gymnastics_g',
+      6: 'softball_g', 7: 'track_g', 8: 'xc_g', 9: 'basketball_g', 10: 'flag_g',
+      11: 'volleyball_g', 12: 'softball_g', 13: 'soccer_g', 14: 'gymnastics_g', 15: 'track_g',
+      16: 'track_g', 17: 'soccer_g', 18: 'basketball_g', 19: 'softball_g', 20: 'xc_g',
+      21: 'volleyball_g', 22: 'track_g', 23: 'basketball_g', 24: 'gymnastics_g',
+    },
+  };
+
+  function specialtyForLook(gender, look) {
+    const g = gender === 'girls' ? 'girls' : 'boys';
+    const id = LOOK_SPECIALTY[g][look];
+    return id && SPORTS[id] ? id : null;
+  }
 
   const FIRST = {
     boys: ['Jake', 'Marcus', 'Tyler', 'Diego', 'Owen', 'Caleb', 'Noah', 'Eli', 'Kai', 'Sam', 'Ben', 'Luis', 'Aaron', 'Cole', 'Ryan'],
@@ -80,16 +103,11 @@
     return 1 + rint(state, PORTRAIT_LOOKS);
   }
 
-  function pickSpecialty(state, gender) {
-    const g = gender === 'girls' ? 'girls' : 'boys';
-    const list = SPORTS_BY_GENDER[g];
-    return list[rint(state, list.length)];
-  }
-
   function makeAthlete(state, gender) {
     const g = gender === 'girls' ? 'girls' : 'boys';
     const name = `${FIRST[g][rint(state, FIRST[g].length)]} ${LAST[rint(state, LAST.length)]}`;
-    const specialty = pickSpecialty(state, g);
+    const look = takePortraitLook(state, g);
+    const specialty = specialtyForLook(g, look) || SPORTS_BY_GENDER[g][0];
     const sp = SPORTS[specialty];
     const stat = () => 2 + rint(state, 4); // 2–5
     const stats = { speed: stat(), power: stat(), skill: stat(), stamina: stat() };
@@ -102,7 +120,7 @@
       name,
       gender: g,
       specialty,
-      look: takePortraitLook(state, g),
+      look,
       speed: stats.speed,
       power: stats.power,
       skill: stats.skill,
@@ -116,15 +134,29 @@
     if (!ath) return;
     const g = ath.gender === 'girls' ? 'girls' : 'boys';
     const n = Number(String(ath.id).replace(/\D/g, '')) || 1;
-    if (!ath.specialty) {
-      const list = SPORTS_BY_GENDER[g];
-      ath.specialty = list[n % list.length];
-    }
     if (!ath.look) ath.look = ((n - 1) % PORTRAIT_LOOKS) + 1;
+    const fromLook = specialtyForLook(g, ath.look);
+    if (fromLook) ath.specialty = fromLook;
+    else if (!ath.specialty || ath.specialty === 'flag_b') {
+      ath.specialty = g === 'boys' ? 'football_b' : (SPORTS_BY_GENDER[g][0] || 'basketball_g');
+    }
+    if (ath.specialty === 'flag_b') ath.specialty = 'football_b';
+  }
+
+  function migrateCalendar(state) {
+    if (!state.calendar) return;
+    state.calendar.forEach((w) => {
+      if (!w.events) return;
+      w.events = w.events.map((id) => {
+        if (id === 'flag_b') return 'football_b';
+        return id;
+      });
+    });
   }
 
   function migrateState(state) {
     if (!state || state.v >= SAVE_V) return;
+    migrateCalendar(state);
     (state.pool || []).forEach(patchAthlete);
     (state.players || []).forEach((p) => (p.roster || []).forEach(patchAthlete));
     state.v = SAVE_V;
@@ -610,6 +642,8 @@
     DRAFT_ROUNDS,
     SPORTS,
     PORTRAIT_LOOKS,
+    LOOK_SPECIALTY,
+    specialtyForLook,
     migrateState,
     SCHOOL_NAMES,
     SCHOOL_COLORS,

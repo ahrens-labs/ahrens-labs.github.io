@@ -14,7 +14,7 @@
   const SPORT_ART = {
     football_b: 'football', basketball_b: 'basketball', basketball_g: 'basketball',
     soccer_b: 'soccer', soccer_g: 'soccer', volleyball_g: 'volleyball',
-    flag_b: 'flag', flag_g: 'flag', wrestling_b: 'wrestling',
+    flag_g: 'flag', wrestling_b: 'wrestling',
     baseball_b: 'baseball', softball_g: 'softball',
     track_b: 'track', track_g: 'track', xc_b: 'xc', xc_g: 'xc', gymnastics_g: 'gymnastics',
   };
@@ -27,7 +27,7 @@
     return `<img class="sport-ico" src="/img/varsity/sport-${key}.webp?v=1" alt="" width="36" height="36" loading="lazy">`;
   };
 
-  const ATHLETE_IMG_V = 3;
+  const ATHLETE_IMG_V = 4;
   const VENUE_IMG_V = 1;
 
   function athleteLook(ath) {
