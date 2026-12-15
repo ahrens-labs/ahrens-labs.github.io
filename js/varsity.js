@@ -58,8 +58,33 @@
     }).join('')}</div>`;
   }
 
+  function teamRevealKey(contest, seg, seat) {
+    return `g:${contest.matchupIndex}:${seg}:${seat}`;
+  }
+
+  function teamEntryFromMatchup(m, seat) {
+    if (seat === m.homeSeat) {
+      return { seat, school: m.homeSchool, athlete: m.homeAthlete, dice: m.homeDice, base: m.homeBase };
+    }
+    return { seat, school: m.awaySchool, athlete: m.awayAthlete, dice: m.awayDice, base: m.awayBase };
+  }
+
   function nextRevealTarget(c) {
     if (!c) return null;
+    if (c.team) {
+      if (E.teamContestDone(c)) return null;
+      const m = E.currentMatchup(c);
+      if (!m) return null;
+      const seg = c.segment;
+      const dieIx = seg % 2;
+      for (const seat of [m.homeSeat, m.awaySeat]) {
+        if (!G.state.resolveRevealed[teamRevealKey(c, seg, seat)]) {
+          const entry = teamEntryFromMatchup(m, seat);
+          return { seat, i: dieIx, value: entry.dice[dieIx], entry, team: true };
+        }
+      }
+      return null;
+    }
     for (const e of c.entries) {
       for (let i = 0; i < (e.dice || []).length; i++) {
         if (!G.state.resolveRevealed[`${e.seat}:${i}`]) {
@@ -114,13 +139,15 @@
     }, value >= 6 ? 2200 : 1600);
   }
 
-  function pulseFieldAthlete(seat, good) {
+  function pulseFieldAthlete(seat, good, value) {
     const el = document.querySelector(`.vc-field-ath[data-seat="${seat}"]`);
     if (!el) return;
-    el.classList.remove('cheer', 'miss', 'big-play');
+    el.classList.remove('cheer', 'miss', 'big-play', 'with-ball');
     void el.offsetWidth;
     el.classList.add(good ? 'cheer' : 'miss');
-    if (good) el.classList.add('big-play');
+    if (good) el.classList.add('big-play', 'with-ball');
+    const c = G && G.state.lastResults[G.state.resolveIndex];
+    if (c) playSportMoment(seat, c.sportId, good ? (value || 4) : 2);
   }
 
   function revealDieOnly(seat, i) {
@@ -136,7 +163,7 @@
     const value = target.value;
     const good = value >= 4;
     const who = `${esc(target.entry.school)}`;
-    pulseFieldAthlete(target.seat, good);
+    pulseFieldAthlete(target.seat, good, value);
     const floater = document.createElement('div');
     floater.className = `vc-field-die${good ? ' good' : ' bad'}`;
     floater.textContent = '?';
@@ -175,6 +202,43 @@
     });
   }
 
+  const FIELD_SLOTS = [
+    { x: 14, y: 58 },
+    { x: 36, y: 44 },
+    { x: 58, y: 52 },
+    { x: 78, y: 40 },
+  ];
+
+  function slotForContestEntry(c, seat) {
+    if (c && c.team) {
+      const m = E.currentMatchup(c);
+      if (m) {
+        if (seat === m.homeSeat) return FIELD_SLOTS[0];
+        if (seat === m.awaySeat) return FIELD_SLOTS[3];
+      }
+    }
+    const i = (c.entries || []).findIndex((e) => e.seat === seat);
+    return FIELD_SLOTS[Math.max(0, i)];
+  }
+
+  function playSportMoment(seat, sportId, value) {
+    const stage = document.querySelector('.vc-venue-stage');
+    const c = G && G.state.lastResults[G.state.resolveIndex];
+    if (!stage || !c) return;
+    const slot = slotForContestEntry(c, seat);
+    stage.style.setProperty('--ax', `${slot.x}%`);
+    stage.style.setProperty('--ay', `${slot.y}%`);
+    stage.dataset.momentSeat = String(seat);
+    const intense = value >= 6 ? 'big' : value >= 4 ? 'good' : 'ok';
+    stage.classList.remove('vc-moment', 'vc-moment-ok', 'vc-moment-good', 'vc-moment-big');
+    void stage.offsetWidth;
+    stage.classList.add('vc-moment', `vc-moment-${intense}`);
+    window.setTimeout(() => {
+      stage.classList.remove('vc-moment', 'vc-moment-ok', 'vc-moment-good', 'vc-moment-big');
+      delete stage.dataset.momentSeat;
+    }, intense === 'big' ? 1400 : 1100);
+  }
+
   function revealedDiceSum(e) {
     let s = 0;
     (e.dice || []).forEach((d, i) => {
@@ -183,47 +247,64 @@
     return s;
   }
 
-  function fieldActorsHtml(c, upNext) {
-    if (!c || !c.entries) return '';
-    const slots = [
-      { x: 14, y: 58, z: 1 },
-      { x: 36, y: 44, z: 2 },
-      { x: 58, y: 52, z: 3 },
-      { x: 78, y: 40, z: 4 },
-    ];
-    return c.entries.map((e, i) => {
+  function fieldActorsHtml(c, focusSeat, vk) {
+    if (!c) return '';
+    let lineup = c.entries || [];
+    let slots = FIELD_SLOTS;
+    if (c.team) {
+      const m = E.currentMatchup(c);
+      if (!m) return '';
+      lineup = [
+        teamEntryFromMatchup(m, m.homeSeat),
+        teamEntryFromMatchup(m, m.awaySeat),
+      ];
+      slots = [FIELD_SLOTS[0], FIELD_SLOTS[3]];
+    }
+    return lineup.map((e, i) => {
       const ath = athleteByName(e.athlete);
       if (!ath) return '';
-      const slot = slots[i] || slots[0];
-      const active = upNext && upNext.seat === e.seat;
+      const slot = slots[i] || FIELD_SLOTS[0];
+      const active = focusSeat === e.seat;
       const cheer = G.flashCheer && G.flashCheer.seat === e.seat;
-      let cls = 'vc-field-ath';
+      let cls = `vc-field-ath vc-ath-${vk}`;
       if (active) cls += ' active';
+      else cls += ' playing';
       if (cheer) cls += cheer.good ? ' cheer' : ' miss';
       const school = esc((e.school || '').split(/\s+/)[0]);
-      return `<div class="${cls}" data-seat="${e.seat}" style="--fx:${slot.x}%;--fy:${slot.y}%;--fz:${slot.z};--sc:${athleteSc(ath)}">
+      return `<div class="${cls}" data-seat="${e.seat}" data-slot="${i}" style="--fx:${slot.x}%;--fy:${slot.y}%;--fz:${i + 1};--slot:${i};--sc:${athleteSc(ath)}">
+        <span class="vc-ath-shadow" aria-hidden="true"></span>
         <img src="${athleteArtSrc(ath)}" alt="" loading="lazy" draggable="false">
         <span class="vc-field-label">${school}</span>
       </div>`;
     }).join('');
   }
 
+  const GAME_BALL = {
+    football: '🏈', basketball: '🏀', soccer: '⚽', volleyball: '🏐', flag: '🏈',
+    wrestling: '🤼', baseball: '⚾', softball: '🥎', track: '🏃', xc: '🏃', gymnastics: '🤸',
+  };
+
   function sportPlayLayer(sportId) {
     const k = venueKey(sportId);
-    const layers = {
-      football: '<span class="vc-prop ball-fb" aria-hidden="true">🏈</span><span class="vc-prop sprinter spr-a" aria-hidden="true">🏃</span><span class="vc-prop sprinter spr-b" aria-hidden="true">🏃</span>',
-      basketball: '<span class="vc-prop ball-bb" aria-hidden="true">🏀</span><span class="vc-prop hoop-glow" aria-hidden="true"></span>',
-      soccer: '<span class="vc-prop ball-soc" aria-hidden="true">⚽</span><span class="vc-prop sprinter spr-a" aria-hidden="true">🏃</span>',
-      volleyball: '<span class="vc-prop ball-vb" aria-hidden="true">🏐</span>',
-      flag: '<span class="vc-prop flag-p" aria-hidden="true">🚩</span><span class="vc-prop sprinter spr-a" aria-hidden="true">🏃</span>',
-      wrestling: '<span class="vc-prop grapple" aria-hidden="true">🤼</span>',
-      baseball: '<span class="vc-prop ball-base" aria-hidden="true">⚾</span>',
-      softball: '<span class="vc-prop ball-soft" aria-hidden="true">🥎</span>',
-      track: '<span class="vc-prop sprinter spr-a" aria-hidden="true">🏃</span><span class="vc-prop sprinter spr-b" aria-hidden="true">🏃</span><span class="vc-prop sprinter spr-c" aria-hidden="true">🏃</span>',
-      xc: '<span class="vc-prop sprinter spr-a" aria-hidden="true">🏃</span><span class="vc-prop sprinter spr-b" aria-hidden="true">🏃</span>',
-      gymnastics: '<span class="vc-prop flip" aria-hidden="true">🤸</span>',
+    const ball = GAME_BALL[k] || '⚽';
+    const markers = {
+      basketball: '<span class="vc-court-mark vc-hoop" aria-hidden="true"></span>',
+      volleyball: '<span class="vc-court-mark vc-net" aria-hidden="true"></span>',
+      football: '<span class="vc-court-mark vc-endzone" aria-hidden="true"></span>',
+      flag: '<span class="vc-court-mark vc-endzone" aria-hidden="true"></span>',
+      soccer: '<span class="vc-court-mark vc-goal-l" aria-hidden="true"></span><span class="vc-court-mark vc-goal-r" aria-hidden="true"></span>',
+      baseball: '<span class="vc-court-mark vc-mound" aria-hidden="true"></span>',
+      softball: '<span class="vc-court-mark vc-mound" aria-hidden="true"></span>',
+      track: '<span class="vc-court-mark vc-lanes" aria-hidden="true"></span>',
+      xc: '<span class="vc-court-mark vc-trail" aria-hidden="true"></span>',
+      gymnastics: '<span class="vc-court-mark vc-beam" aria-hidden="true"></span>',
+      wrestling: '<span class="vc-court-mark vc-mat" aria-hidden="true"></span>',
     };
-    return `<div class="vc-play vc-play-${k}">${layers[k] || '<span class="vc-prop pulse">✨</span>'}</div>`;
+    return `<div class="vc-ball-play vc-ball-play-${k}">
+      ${markers[k] || ''}
+      <span class="vc-game-ball" aria-hidden="true">${ball}</span>
+      <span class="vc-game-ball vc-ball-trail" aria-hidden="true">${ball}</span>
+    </div>`;
   }
 
   function playD6Roll(value, heading, sub, onDone, fieldCtx) {
@@ -280,7 +361,7 @@
           ? (play ? `<b>${esc(play)}</b> — rolled <b>${value}</b>.` : `Big play! <b>${value}</b> adds to your total.`)
           : `Tough break — <b>${value}</b>, but every point still counts.`;
         if (good && fieldCtx) {
-          pulseFieldAthlete(fieldCtx.seat, true);
+          pulseFieldAthlete(fieldCtx.seat, true, value);
           showFieldPlayCallout(fieldCtx.sportId, value, fieldCtx.who, true);
         }
         landTimer = window.setTimeout(close, good ? 880 : 720);
@@ -296,14 +377,23 @@
     const c = G.state.lastResults[G.state.resolveIndex];
     const manual = nextManualRevealTarget(c);
     if (!manual || manual.seat !== seat || manual.i !== i) return;
-    const e = c && c.entries.find((x) => x.seat === seat);
-    if (!e || G.state.resolveRevealed[`${seat}:${i}`]) return;
-    const value = e.dice[i];
+    const e = manual.entry;
+    if (!e) return;
+    if (c.team) {
+      if (G.state.resolveRevealed[teamRevealKey(c, c.segment, seat)]) return;
+    } else if (G.state.resolveRevealed[`${seat}:${i}`]) return;
+    const value = c.team ? manual.value : e.dice[i];
     const ath = athleteByName(e.athlete);
+    const period = c.team
+      ? E.segmentLabel(c.sportId, c.segment, c.segments || E.gameSegments(c.sportId))
+      : '';
+    const dieSub = c.team
+      ? `${period} — ${ath && ath.specialty === c.sportId ? 'Specialist ★ · ' : ''}team possession die`
+      : `${ath && ath.specialty === c.sportId ? 'Specialist ★ · ' : ''}Your performance die ${i + 1} of 2`;
     playD6Roll(
       value,
       `${esc(e.school)} — ${esc(e.athlete)}`,
-      `${ath && ath.specialty === c.sportId ? 'Specialist ★ · ' : ''}Your performance die ${i + 1} of 2`,
+      dieSub,
       () => {
         G.flashCheer = { seat, i, good: value >= 4 };
         revealDieOnly(seat, i);
@@ -654,11 +744,134 @@
     </div>`;
   }
 
+  function resultPastLine(r) {
+    if (r.team && r.entries && r.entries.length) {
+      return r.entries.map((e) => {
+        const wl = e.ties ? `${e.wins}-${e.losses}-${e.ties}` : `${e.wins}-${e.losses}`;
+        return `${esc(e.school)} ${wl} (${e.pts}pts)`;
+      }).join(' · ');
+    }
+    return (r.entries || []).map((e) => `${esc(e.school)} #${e.place} (${e.pts})`).join(' · ');
+  }
+
+  function renderTeamSideRow(c, m, seat, manualNext, done) {
+    const e = teamEntryFromMatchup(m, seat);
+    const seg = c.segment;
+    const dieIx = seg % 2;
+    const isActive = manualNext && manualNext.seat === seat;
+    const isAi = G.state.players[seat].ai;
+    let entryCls = 'contest-entry vc-team-side';
+    if (seat === m.homeSeat) entryCls += ' home';
+    else entryCls += ' away';
+    if (isActive) entryCls += ' active';
+    if (G.flashCheer && G.flashCheer.seat === seat) {
+      entryCls += G.flashCheer.good ? ' cheer' : ' slump';
+    }
+    const revKey = teamRevealKey(c, seg, seat);
+    const rev = !!G.state.resolveRevealed[revKey];
+    const d = e.dice[dieIx];
+    let dice;
+    if (isAi) {
+      dice = `<span class="die-face${rev ? ' show ai-done' : ' ai-auto'}" aria-label="${rev ? `Rolled ${d}` : 'Computer rolling'}">${rev ? d : '🤖'}</span>`;
+    } else {
+      const isNext = manualNext && manualNext.seat === seat && !rev;
+      const canRoll = isNext && !rollBusy && !aiRollBusy;
+      dice = `<button type="button" class="die-face${rev ? ' show' : ' hidden'}${isNext ? ' next' : ''}" data-reveal-seat="${seat}" data-reveal-i="${dieIx}" ${rev || !canRoll ? 'disabled' : ''} aria-label="${rev ? `Rolled ${d}` : 'Roll your die'}">${rev ? d : '?'}</button>`;
+    }
+    const scoreLine = done
+      ? `<div class="score-line">Game total <b>${seat === m.homeSeat ? m.score.home : m.score.away}</b> · season pts after all games</div>`
+      : `<div class="score-line">On board <b>${seat === m.homeSeat ? m.score.home : m.score.away}</b> · base ${e.base}</div>`;
+    const ath = athleteByName(e.athlete);
+    const portraitCls = `contest-ath ma${isActive ? ' on-field' : ''}${G.flashCheer && G.flashCheer.seat === seat ? (G.flashCheer.good ? ' celebrate' : ' slump-p') : ''}`;
+    return `<div class="${entryCls}" data-entry-seat="${seat}" style="--sc:${G.state.players[seat].color}">
+      ${ath ? `<span class="${portraitCls}" style="--sc:${athleteSc(ath)}"><img src="${athleteArtSrc(ath)}" alt="" loading="lazy" draggable="false"></span>` : schoolImg(seat)}
+      <div>
+        <b>${esc(e.school)}</b> · ${esc(e.athlete)}
+        ${scoreLine}
+        <div class="dice-row">${dice}</div>
+      </div>
+    </div>`;
+  }
+
+  function renderTeamResolve(c, ix, results) {
+    const done = E.contestDiceDone(G.state);
+    const m = E.currentMatchup(c);
+    const upNext = nextRevealTarget(c);
+    const manualNext = nextManualRevealTarget(c);
+    const past = results.slice(0, ix).map((r) =>
+      `<div class="res-card muted"><b>${sportImg(r.sportId)} ${esc(r.name)}</b>
+        <div class="mini-rank">${resultPastLine(r)}</div>
+      </div>`
+    ).join('');
+    const venueUrl = venueBgUrl(c.sportId);
+    const vk = venueKey(c.sportId);
+    const sp = E.SPORTS[c.sportId];
+    const venueLine = sp ? esc(sp.name.replace(/^(Boys|Girls)\s/, '')) : 'field';
+    const watchingAi = upNext && !manualNext && !done;
+    const rollHint = manualNext
+      ? `<p class="hint">Your roll: <b>${esc(manualNext.entry.school)}</b> — ${esc(manualNext.entry.athlete)}.</p>
+         <div class="actions" style="margin:.35rem 0 .65rem"><button type="button" class="btn" id="vc-roll-next" ${rollBusy || aiRollBusy ? 'disabled' : ''}>🎲 Roll for your school</button></div>`
+      : (watchingAi ? '<p class="hint">Rivals are playing on the field…</p>' : (done ? '' : '<p class="hint">Waiting for this drive to finish…</p>'));
+    const liveCls = done ? '' : ' vc-live-play';
+    const focusSeat = manualNext ? manualNext.seat : (upNext ? upNext.seat : '');
+    const actors = fieldActorsHtml(c, focusSeat, vk);
+    const period = m
+      ? E.segmentLabel(c.sportId, c.segment, c.segments || E.gameSegments(c.sportId))
+      : 'Final';
+    const gameN = (c.matchups || []).length > 1
+      ? ` · Game ${Math.min((c.matchupIndex || 0) + (m ? 1 : 0), (c.matchups || []).length)}/${c.matchups.length}`
+      : '';
+    const scoreboard = m
+      ? `<div class="vc-team-scoreboard">
+          <div class="vc-team-score home" style="--sc:${G.state.players[m.homeSeat].color}"><span class="vc-team-name">${esc(m.homeSchool)}</span><span class="vc-team-pts">${m.score.home}</span></div>
+          <div class="vc-team-mid"><span class="vc-team-period">${esc(period)}</span>${gameN ? `<span class="vc-team-game">${esc(gameN.trim())}</span>` : ''}</div>
+          <div class="vc-team-score away" style="--sc:${G.state.players[m.awaySeat].color}"><span class="vc-team-pts">${m.score.away}</span><span class="vc-team-name">${esc(m.awaySchool)}</span></div>
+        </div>`
+      : '';
+    const playLog = (m && m.plays && m.plays.length)
+      ? `<ul class="vc-play-log">${m.plays.slice(-6).map((p) =>
+        `<li><span class="vc-play-period">${esc(p.label)}</span> ${esc(m.homeSchool.split(/\s+/)[0])} +${p.homePts} / ${esc(m.awaySchool.split(/\s+/)[0])} +${p.awayPts}<em>${esc(p.text)}</em></li>`
+      ).join('')}</ul>`
+      : '<p class="hint vc-play-empty">Kickoff — rolls decide each possession.</p>';
+    const sides = m
+      ? `${renderTeamSideRow(c, m, m.homeSeat, manualNext, done)}${renderTeamSideRow(c, m, m.awaySeat, manualNext, done)}`
+      : '';
+    const finals = done && c.matchups
+      ? `<div class="vc-game-finals">${c.matchups.map((gm) =>
+        `<div class="vc-final-line"><b>Final</b> ${esc(gm.homeSchool)} <span>${gm.score.home}</span> – <span>${gm.score.away}</span> ${esc(gm.awaySchool)}</div>`
+      ).join('')}</div>`
+      : '';
+    const focusSlot = focusSeat !== '' ? slotForContestEntry(c, focusSeat) : FIELD_SLOTS[1];
+    const stageStyle = `--venue:url('${venueUrl}');--ax:${focusSlot.x}%;--ay:${focusSlot.y}%`;
+    return `<div class="board-panel contest-panel vc-team-contest">
+      <h2 class="display">Week ${G.state.week} — contest ${ix + 1}/${results.length}</h2>
+      <p>Head-to-head ${venueLine} — play through every period; final scores stand.</p>
+      <div class="vc-contest-venue-wrap">
+        <div class="vc-venue-stage venue-${vk}${liveCls}" data-active-seat="${focusSeat}" style="${stageStyle}">
+          ${scoreboard}
+          <div class="vc-play-layer" aria-hidden="true">${sportPlayLayer(c.sportId)}</div>
+          <div class="vc-venue-shade vc-venue-shade--lite" aria-hidden="true"></div>
+          <div class="vc-field-roster vc-roster-${vk}" aria-hidden="true">${actors}</div>
+          <div class="contest-head venue-head vc-stage-title">${sportImg(c.sportId)} <b>${esc(c.name)}</b></div>
+        </div>
+        <div class="vc-venue-scoreboard">
+          ${playLog}
+          <div class="contest-on-field vc-team-sides">${sides}</div>
+        </div>
+      </div>
+      ${rollHint}
+      ${finals}
+      ${done ? `<button type="button" class="btn big" data-act="nextContest">${ix + 1 >= results.length ? 'Finish week → training' : 'Next contest'}</button>` : ''}
+      ${past ? `<h3 style="margin:1.1rem 0 .4rem">Earlier this week</h3><div class="results">${past}</div>` : ''}
+    </div>`;
+  }
+
   function renderResolve() {
     const results = G.state.lastResults || [];
     const ix = G.state.resolveIndex || 0;
     const c = results[ix];
     if (!c) return `<div class="board-panel"><p>No contest to resolve.</p></div>`;
+    if (c.team) return renderTeamResolve(c, ix, results);
     const done = c.entries.every((e) => (e.dice || []).every((_, i) => G.state.resolveRevealed[`${e.seat}:${i}`]));
     const upNext = nextRevealTarget(c);
     const manualNext = nextManualRevealTarget(c);
@@ -696,7 +909,7 @@
     }).join('');
     const past = results.slice(0, ix).map((r) =>
       `<div class="res-card muted"><b>${sportImg(r.sportId)} ${esc(r.name)}</b>
-        <div class="mini-rank">${r.entries.map((e) => `${esc(e.school)} #${e.place} (${e.pts})`).join(' · ')}</div>
+        <div class="mini-rank">${resultPastLine(r)}</div>
       </div>`
     ).join('');
     const venueUrl = venueBgUrl(c.sportId);
@@ -709,15 +922,18 @@
          <div class="actions" style="margin:.35rem 0 .65rem"><button type="button" class="btn" id="vc-roll-next" ${rollBusy || aiRollBusy ? 'disabled' : ''}>🎲 Roll your die</button></div>`
       : (watchingAi ? '<p class="hint">Rivals are playing on the field…</p>' : (done ? '' : '<p class="hint">Waiting for rolls to finish…</p>'));
     const liveCls = done ? '' : ' vc-live-play';
-    const actors = fieldActorsHtml(c, upNext);
+    const focusSeat = manualNext ? manualNext.seat : (upNext ? upNext.seat : '');
+    const focusSlot = focusSeat !== '' ? slotForContestEntry(c, focusSeat) : FIELD_SLOTS[0];
+    const actors = fieldActorsHtml(c, focusSeat, vk);
+    const stageStyle = `--venue:url('${venueUrl}');--ax:${focusSlot.x}%;--ay:${focusSlot.y}%`;
     return `<div class="board-panel contest-panel">
       <h2 class="display">Week ${G.state.week} — contest ${ix + 1}/${results.length}</h2>
       <p>Live ${venueLine} — rivals play out automatically; you only roll for your schools.</p>
       <div class="vc-contest-venue-wrap">
-        <div class="vc-venue-stage venue-${vk}${liveCls}" style="--venue:url('${venueUrl}')">
-          <div class="vc-play-layer vc-play-has-roster" aria-hidden="true">${sportPlayLayer(c.sportId)}</div>
+        <div class="vc-venue-stage venue-${vk}${liveCls}" data-active-seat="${focusSeat}" style="${stageStyle}">
+          <div class="vc-play-layer" aria-hidden="true">${sportPlayLayer(c.sportId)}</div>
           <div class="vc-venue-shade vc-venue-shade--lite" aria-hidden="true"></div>
-          <div class="vc-field-roster" aria-hidden="true">${actors}</div>
+          <div class="vc-field-roster vc-roster-${vk}" aria-hidden="true">${actors}</div>
           <div class="contest-head venue-head vc-stage-title">${sportImg(c.sportId)} <b>${esc(c.name)}</b></div>
         </div>
         <div class="vc-venue-scoreboard">
@@ -731,14 +947,27 @@
   }
 
   function renderTrain() {
-    const res = (G.state.lastResults || []).map((r) =>
-      `<div class="res-card"><b>${sportImg(r.sportId)} ${esc(r.name)}</b>
-        <table><thead><tr><th>#</th><th>School</th><th>Athlete</th><th>Score</th><th>Pts</th></tr></thead>
-        <tbody>${r.entries.map((e) =>
-          `<tr><td>${e.place}</td><td>${esc(e.school)}</td><td>${esc(e.athlete)}</td><td>${e.total}</td><td>${e.pts}</td></tr>`
-        ).join('')}</tbody></table>
-      </div>`
-    ).join('');
+    const res = (G.state.lastResults || []).map((r) => {
+      const team = !!r.team;
+      const head = team
+        ? '<tr><th>#</th><th>School</th><th>Athlete</th><th>W-L</th><th>PF</th><th>Pts</th></tr>'
+        : '<tr><th>#</th><th>School</th><th>Athlete</th><th>Score</th><th>Pts</th></tr>';
+      const rows = (r.entries || []).map((e) => {
+        if (team) {
+          const wl = e.ties ? `${e.wins}-${e.losses}-${e.ties}` : `${e.wins}-${e.losses}`;
+          return `<tr><td>${e.place}</td><td>${esc(e.school)}</td><td>${esc(e.athlete)}</td><td>${wl}</td><td>${e.total}</td><td>${e.pts}</td></tr>`;
+        }
+        return `<tr><td>${e.place}</td><td>${esc(e.school)}</td><td>${esc(e.athlete)}</td><td>${e.total}</td><td>${e.pts}</td></tr>`;
+      }).join('');
+      const matchups = team && r.matchups
+        ? `<div class="vc-train-finals">${r.matchups.map((m) =>
+          `<div class="vc-final-line">${esc(m.homeSchool)} <b>${m.score.home}</b> – <b>${m.score.away}</b> ${esc(m.awaySchool)}</div>`
+        ).join('')}</div>`
+        : '';
+      return `<div class="res-card"><b>${sportImg(r.sportId)} ${esc(r.name)}</b>${matchups}
+        <table><thead>${head}</thead><tbody>${rows}</tbody></table>
+      </div>`;
+    }).join('');
     const seat = mySeat();
     const trained = G.state._trained && G.state._trained[seat];
     const stats = [

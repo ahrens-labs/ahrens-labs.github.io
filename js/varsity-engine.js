@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
 
-  const SAVE_V = 4;
+  const SAVE_V = 5;
   const PORTRAIT_LOOKS = 24;
   const WEEKS = 12;
   const ROSTER_SIZE = 8;
@@ -375,6 +375,15 @@
       const c = currentContest(state);
       if (!c) return false;
       if (a.t === 'revealDie') {
+        if (c.team) {
+          const m = currentMatchup(c);
+          if (!m) return false;
+          if (a.seat !== m.homeSeat && a.seat !== m.awaySeat) return false;
+          const seg = c.segment;
+          const dieIx = seg % 2;
+          if (a.i !== dieIx) return false;
+          return !state.resolveRevealed[teamRevealKey(c, seg, a.seat)];
+        }
         const entry = c.entries.find((e) => e.seat === a.seat);
         if (!entry || a.i == null || a.i < 0 || a.i >= (entry.dice || []).length) return false;
         return !state.resolveRevealed[`${a.seat}:${a.i}`];
@@ -418,9 +427,23 @@
       // but legal() does not seat-gate resolve actions.
       const c = currentContest(state);
       if (c) {
-        c.entries.forEach((e) => {
-          (e.dice || []).forEach((_, i) => out.push({ t: 'revealDie', seat: e.seat, i }));
-        });
+        if (c.team) {
+          const m = currentMatchup(c);
+          if (m) {
+            const dieIx = c.segment % 2;
+            [m.homeSeat, m.awaySeat].forEach((seat) => {
+              if (!state.resolveRevealed[teamRevealKey(c, c.segment, seat)]) {
+                out.push({ t: 'revealDie', seat, i: dieIx });
+              }
+            });
+          } else if (teamContestDone(c) && !c.entriesFinalized) {
+            out.push({ t: 'finalizeContest' });
+          }
+        } else {
+          c.entries.forEach((e) => {
+            (e.dice || []).forEach((_, i) => out.push({ t: 'revealDie', seat: e.seat, i }));
+          });
+        }
         out.push({ t: 'nextContest' });
       }
     }
@@ -450,6 +473,229 @@
     }
   }
 
+  const SPORT_ART_KEY = {
+    football_b: 'football', basketball_b: 'basketball', basketball_g: 'basketball',
+    soccer_b: 'soccer', soccer_g: 'soccer', volleyball_g: 'volleyball',
+    flag_g: 'flag', wrestling_b: 'wrestling', baseball_b: 'baseball', softball_g: 'softball',
+    track_b: 'track', track_g: 'track', xc_b: 'xc', xc_g: 'xc', gymnastics_g: 'gymnastics',
+  };
+
+  function sportArtKey(sportId) {
+    return SPORT_ART_KEY[sportId] || 'football';
+  }
+
+  function gameSegments(sportId) {
+    const k = sportArtKey(sportId);
+    if (k === 'soccer') return 2;
+    if (k === 'volleyball') return 5;
+    if (k === 'baseball' || k === 'softball') return 6;
+    return 4;
+  }
+
+  function segmentLabel(sportId, seg, total) {
+    const k = sportArtKey(sportId);
+    if (k === 'soccer') return seg === 0 ? '1st half' : '2nd half';
+    if (k === 'volleyball') return `Set ${seg + 1}`;
+    if (k === 'baseball' || k === 'softball') return `Inning ${seg + 1}`;
+    return `Q${seg + 1}`;
+  }
+
+  function segmentPoints(sportId, base, die, oppBase) {
+    const power = base + die * 2;
+    const margin = power - oppBase;
+    const k = sportArtKey(sportId);
+    const cfg = {
+      football: { elite: 7, good: 3 },
+      flag: { elite: 6, good: 3 },
+      basketball: { elite: 10, good: 5 },
+      soccer: { elite: 2, good: 1 },
+      volleyball: { elite: 7, good: 4 },
+      baseball: { elite: 3, good: 1 },
+      softball: { elite: 3, good: 1 },
+    }[k] || { elite: 6, good: 3 };
+    if (die <= 1) return 0;
+    if (die === 6 || margin >= 6) return cfg.elite;
+    if (die >= 4 || margin >= 2) return cfg.good;
+    if (die === 3) return Math.max(0, Math.floor(cfg.good / 2));
+    return 0;
+  }
+
+  function playLine(sportId, side, pts) {
+    if (!pts) return `${side} stalls.`;
+    const k = sportArtKey(sportId);
+    const lines = {
+      football: pts >= 7 ? `${side} punches it in for six!` : `${side} splits the uprights.`,
+      flag: pts >= 6 ? `${side} house call — touchdown!` : `${side} breaks a long gainer.`,
+      basketball: pts >= 8 ? `${side} rattles the rim on a run!` : `${side} knocks down a jumper.`,
+      soccer: pts >= 2 ? `${side} buries a strike!` : `${side} taps one past the keeper.`,
+      volleyball: pts >= 6 ? `${side} wins a big rally!` : `${side} scores on the play.`,
+      baseball: pts >= 3 ? `${side} clears the fence!` : `${side} plates a run.`,
+      softball: pts >= 3 ? `${side} sends it deep!` : `${side} scratches a run across.`,
+    };
+    return lines[k] || `${side} scores ${pts}.`;
+  }
+
+  function buildMatchups(state, entries) {
+    const seats = shuffle(state, entries.map((e) => e.seat));
+    const out = [];
+    for (let i = 0; i < seats.length; i += 2) {
+      if (i + 1 >= seats.length) break;
+      const home = entries.find((e) => e.seat === seats[i]);
+      const away = entries.find((e) => e.seat === seats[i + 1]);
+      if (!home || !away) continue;
+      out.push({
+        homeSeat: home.seat,
+        awaySeat: away.seat,
+        homeSchool: home.school,
+        awaySchool: away.school,
+        homeAthlete: home.athlete,
+        awayAthlete: away.athlete,
+        homeBase: home.base,
+        awayBase: away.base,
+        homeDice: home.dice.slice(),
+        awayDice: away.dice.slice(),
+        score: { home: 0, away: 0 },
+        plays: [],
+        finished: false,
+      });
+    }
+    return out;
+  }
+
+  function currentMatchup(contest) {
+    if (!contest || !contest.team || !contest.matchups) return null;
+    return contest.matchups[contest.matchupIndex] || null;
+  }
+
+  function teamRevealKey(contest, seg, seat) {
+    return `g:${contest.matchupIndex}:${seg}:${seat}`;
+  }
+
+  function teamSegmentReady(state, contest) {
+    const m = currentMatchup(contest);
+    if (!m) return false;
+    const seg = contest.segment;
+    const dieIx = seg % 2;
+    return !!state.resolveRevealed[teamRevealKey(contest, seg, m.homeSeat)]
+      && !!state.resolveRevealed[teamRevealKey(contest, seg, m.awaySeat)]
+      && m.homeDice[dieIx] != null
+      && m.awayDice[dieIx] != null;
+  }
+
+  function scoreTeamSegment(state, contest, m) {
+    const sportId = contest.sportId;
+    const seg = contest.segment;
+    const dieIx = seg % 2;
+    const hDie = m.homeDice[dieIx];
+    const aDie = m.awayDice[dieIx];
+    const hPts = segmentPoints(sportId, m.homeBase, hDie, m.awayBase);
+    const aPts = segmentPoints(sportId, m.awayBase, aDie, m.homeBase);
+    m.score.home += hPts;
+    m.score.away += aPts;
+    const label = segmentLabel(sportId, seg, gameSegments(sportId));
+    m.plays.push({
+      seg,
+      label,
+      homePts: hPts,
+      awayPts: aPts,
+      homeDie: hDie,
+      awayDie: aDie,
+      text: [playLine(sportId, m.homeSchool.split(/\s+/)[0], hPts), playLine(sportId, m.awaySchool.split(/\s+/)[0], aPts)].filter((t) => !t.includes('stalls')).join(' '),
+    });
+    if (!m.plays[m.plays.length - 1].text) {
+      m.plays[m.plays.length - 1].text = `${label}: defensive stand — no points.`;
+    }
+    log(state, `${contest.icon} ${label}: ${m.homeSchool} ${m.score.home}, ${m.awaySchool} ${m.score.away}`);
+    contest.segment += 1;
+    if (contest.segment >= gameSegments(sportId)) {
+      m.finished = true;
+      const win = m.score.home > m.score.away ? m.homeSeat : m.score.away > m.score.home ? m.awaySeat : null;
+      m.winnerSeat = win;
+      log(state, `${contest.icon} Final — ${m.homeSchool} ${m.score.home}, ${m.awaySchool} ${m.score.away}`);
+      contest.matchupIndex += 1;
+      contest.segment = 0;
+    }
+  }
+
+  function finalizeTeamContest(state, contest) {
+    if (contest.entriesFinalized) return;
+    const POINTS = [5, 3, 2, 1];
+    const records = state.players.map((p, seat) => ({
+      seat,
+      school: p.name,
+      wins: 0,
+      losses: 0,
+      ties: 0,
+      pf: 0,
+      pa: 0,
+      athlete: '—',
+      base: 0,
+      dice: [],
+      total: 0,
+    }));
+    const rec = (seat) => records.find((r) => r.seat === seat);
+
+    contest.matchups.forEach((m) => {
+      const h = rec(m.homeSeat);
+      const a = rec(m.awaySeat);
+      if (!h || !a) return;
+      h.athlete = m.homeAthlete;
+      a.athlete = m.awayAthlete;
+      h.base = m.homeBase;
+      a.base = m.awayBase;
+      h.dice = m.homeDice;
+      a.dice = m.awayDice;
+      h.total += m.score.home;
+      a.total += m.score.away;
+      h.pf += m.score.home;
+      h.pa += m.score.away;
+      a.pf += m.score.away;
+      a.pa += m.score.home;
+      if (m.score.home > m.score.away) {
+        h.wins += 1;
+        a.losses += 1;
+      } else if (m.score.away > m.score.home) {
+        a.wins += 1;
+        h.losses += 1;
+      } else {
+        h.ties += 1;
+        a.ties += 1;
+      }
+    });
+
+    records.sort((x, y) => {
+      if (y.wins !== x.wins) return y.wins - x.wins;
+      if (y.ties !== x.ties) return y.ties - x.ties;
+      const diffY = y.pf - y.pa;
+      const diffX = x.pf - x.pa;
+      if (diffY !== diffX) return diffY - diffX;
+      return y.pf - x.pf;
+    });
+
+    records.forEach((e, place) => {
+      const pts = POINTS[place] || 0;
+      e.place = place + 1;
+      e.pts = pts;
+      e.sportId = contest.sportId;
+      state.players[e.seat].points += pts;
+      const athId = (state.players[e.seat].assignments[state.week] || {})[contest.sportId];
+      const ath = state.players[e.seat].roster.find((x) => x.id === athId);
+      if (ath) {
+        ath.fatigue = Math.min(3, (ath.fatigue || 0) + 1);
+        ath.xp += 1;
+      }
+    });
+
+    contest.entries = records;
+    contest.entriesFinalized = true;
+    log(state, `${contest.icon} ${contest.name}: ${records.map((e) => `${e.school} ${e.pts}pts`).join(', ')}`);
+  }
+
+  function teamContestDone(contest) {
+    if (!contest || !contest.team) return true;
+    return (contest.matchupIndex || 0) >= (contest.matchups || []).length;
+  }
+
   function allLocked(state) {
     return state.players.every((p) => {
       const week = state.calendar[state.week - 1];
@@ -473,21 +719,38 @@
         const total = base + sum(dice);
         return { seat, school: p.name, athlete: ath ? ath.name : '—', total, dice, base, sportId };
       });
-      entries.sort((a, b) => b.total - a.total);
-      entries.forEach((e, place) => {
-        const pts = POINTS[place] || 0;
-        e.place = place + 1;
-        e.pts = pts;
-        state.players[e.seat].points += pts;
-        const athId = (state.players[e.seat].assignments[state.week] || {})[sportId];
-        const ath = state.players[e.seat].roster.find((x) => x.id === athId);
-        if (ath) {
-          ath.fatigue = Math.min(3, (ath.fatigue || 0) + 1);
-          ath.xp += 1;
-        }
-      });
-      results.push({ sportId, name: sp.name, icon: sp.icon, entries });
-      log(state, `${sp.icon} ${sp.name}: ${entries.map((e) => `${e.school} ${e.pts}pts`).join(', ')}`);
+      if (sp.team) {
+        const matchups = buildMatchups(state, entries);
+        results.push({
+          sportId,
+          name: sp.name,
+          icon: sp.icon,
+          team: true,
+          matchups,
+          matchupIndex: 0,
+          segment: 0,
+          segments: gameSegments(sportId),
+          entries: [],
+          entriesFinalized: false,
+        });
+        log(state, `${sp.icon} ${sp.name}: ${matchups.length} head-to-head game${matchups.length === 1 ? '' : 's'} — play it out on the field.`);
+      } else {
+        entries.sort((a, b) => b.total - a.total);
+        entries.forEach((e, place) => {
+          const pts = POINTS[place] || 0;
+          e.place = place + 1;
+          e.pts = pts;
+          state.players[e.seat].points += pts;
+          const athId = (state.players[e.seat].assignments[state.week] || {})[sportId];
+          const ath = state.players[e.seat].roster.find((x) => x.id === athId);
+          if (ath) {
+            ath.fatigue = Math.min(3, (ath.fatigue || 0) + 1);
+            ath.xp += 1;
+          }
+        });
+        results.push({ sportId, name: sp.name, icon: sp.icon, team: false, entries });
+        log(state, `${sp.icon} ${sp.name}: ${entries.map((e) => `${e.school} ${e.pts}pts`).join(', ')}`);
+      }
     });
 
     state.players.forEach((p) => {
@@ -516,7 +779,7 @@
     state.resolveIndex = 0;
     state.resolveRevealed = {}; // `${seat}:${die}` -> true for current contest
     state._trained = null;
-    log(state, "Contests are set — reveal each school's dice.");
+    log(state, 'Contests are set — play team games and roll for your school.');
   }
 
   function currentContest(state) {
@@ -527,6 +790,7 @@
   function contestDiceDone(state) {
     const c = currentContest(state);
     if (!c) return true;
+    if (c.team) return teamContestDone(c) && !!c.entriesFinalized;
     return c.entries.every((e) => (e.dice || []).every((_, i) => state.resolveRevealed[`${e.seat}:${i}`]));
   }
 
@@ -592,14 +856,35 @@
       return { ok: true };
     }
 
+    if (a.t === 'finalizeContest' && state.phase === 'resolve') {
+      const c = currentContest(state);
+      if (!c || !c.team || !teamContestDone(c)) return { ok: false, error: 'Finish the game first.' };
+      finalizeTeamContest(state, c);
+      return { ok: true };
+    }
+
     if (a.t === 'revealDie' && state.phase === 'resolve') {
+      const c = currentContest(state);
+      if (c && c.team) {
+        const m = currentMatchup(c);
+        if (!m) return { ok: false, error: 'No active game.' };
+        if (a.seat !== m.homeSeat && a.seat !== m.awaySeat) return { ok: false, error: 'Not in this game.' };
+        const seg = c.segment;
+        state.resolveRevealed[teamRevealKey(c, seg, a.seat)] = true;
+        if (teamSegmentReady(state, c)) {
+          scoreTeamSegment(state, c, m);
+          if (teamContestDone(c) && !c.entriesFinalized) finalizeTeamContest(state, c);
+        }
+        return { ok: true };
+      }
       state.resolveRevealed[`${a.seat}:${a.i}`] = true;
       return { ok: true };
     }
 
     if (a.t === 'nextContest' && state.phase === 'resolve') {
-      if (!contestDiceDone(state)) return { ok: false, error: 'Reveal every die first.' };
       const c = currentContest(state);
+      if (c && c.team && teamContestDone(c) && !c.entriesFinalized) finalizeTeamContest(state, c);
+      if (!contestDiceDone(state)) return { ok: false, error: c && c.team ? 'Finish every game first.' : 'Reveal every die first.' };
       if (c) log(state, `${c.icon} ${c.name} ranked.`);
       state.resolveIndex += 1;
       state.resolveRevealed = {};
@@ -680,6 +965,8 @@
     if (state.phase === 'resolve') {
       const die = acts.find((a) => a.t === 'revealDie');
       if (die) return die;
+      const fin = acts.find((a) => a.t === 'finalizeContest');
+      if (fin) return fin;
       return acts.find((a) => a.t === 'nextContest') || acts[0];
     }
     if (state.phase === 'train') {
@@ -742,6 +1029,11 @@
     draftOrder,
     currentContest,
     contestDiceDone,
+    currentMatchup,
+    teamContestDone,
+    gameSegments,
+    segmentLabel,
+    sportArtKey,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.VarsityEngine = api;
