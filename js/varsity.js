@@ -32,7 +32,7 @@
   function heroHtml(withTagline) {
     return `${topRow()}
       <div class="gh-hero">
-        <img src="/img/varsity/cover.webp" alt="Letterman jackets and trophies on a high-school athletics board game box" class="gh-hero-img">
+        <img src="/img/varsity/cover.webp?v=2" alt="Bright cartoon stadium with a golden trophy, letterman jackets, and athlete tokens" class="gh-hero-img">
         <div class="gh-shade"></div>
         <div class="gh-title"><h1 class="display">Varsity Cup</h1>${withTagline ? '<p>Draft athletes, fill a 12-week calendar of boys and girls sports, and race rival schools for the most season points.</p>' : ''}</div>
       </div>`;

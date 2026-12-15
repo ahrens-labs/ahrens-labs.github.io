@@ -18,7 +18,7 @@
   function heroHtml(withTagline) {
     return `${topRow()}
       <div class="gh-hero">
-        <img src="/img/lotr/cover.webp" alt="Fellowship tokens on a painted path toward a volcanic mountain" class="gh-hero-img" onerror="this.style.background='#3a2818'">
+        <img src="/img/lotr/cover.webp?v=2" alt="Colorful meeples on a sunny path through the Shire toward a cartoon volcano" class="gh-hero-img" onerror="this.style.background='#3a2818'">
         <div class="gh-shade"></div>
         <div class="gh-title"><h1 class="display">Journey to Mount Doom</h1>${withTagline ? '<p>A cooperative trek across Middle-earth. Share roles, manage supplies and corruption, face threat cards with dice, and cast the Ring into the fire.</p>' : ''}</div>
       </div>`;
