@@ -35,6 +35,161 @@
     return `/img/varsity/venue-${venueKey(sportId)}.webp?v=${VENUE_IMG_V}`;
   }
 
+  let rollBusy = false;
+
+  const D6_SVG = (fill) =>
+    `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="10" y="10" width="80" height="80" rx="14" fill="${fill}" stroke="#fff" stroke-width="4"/><rect x="20" y="20" width="60" height="60" rx="10" fill="rgba(255,255,255,0.2)"/></svg>`;
+
+  function d6Track(rolled) {
+    return `<div class="d6-track" aria-hidden="true">${[1, 2, 3, 4, 5, 6].map((n) => {
+      const ok = n >= 4;
+      const hit = rolled === n;
+      return `<i class="${ok ? 'ok' : 'no'}${hit ? ' hit' : ''}">${n}</i>`;
+    }).join('')}</div>`;
+  }
+
+  function nextRevealTarget(c) {
+    if (!c) return null;
+    for (const e of c.entries) {
+      for (let i = 0; i < (e.dice || []).length; i++) {
+        if (!G.state.resolveRevealed[`${e.seat}:${i}`]) {
+          return { seat: e.seat, i, value: e.dice[i], entry: e };
+        }
+      }
+    }
+    return null;
+  }
+
+  function revealedDiceSum(e) {
+    let s = 0;
+    (e.dice || []).forEach((d, i) => {
+      if (G.state.resolveRevealed[`${e.seat}:${i}`]) s += d;
+    });
+    return s;
+  }
+
+  function sportPlayLayer(sportId) {
+    const k = venueKey(sportId);
+    const layers = {
+      football: '<span class="vc-prop ball-fb" aria-hidden="true">🏈</span><span class="vc-prop sprinter spr-a" aria-hidden="true">🏃</span><span class="vc-prop sprinter spr-b" aria-hidden="true">🏃</span>',
+      basketball: '<span class="vc-prop ball-bb" aria-hidden="true">🏀</span><span class="vc-prop hoop-glow" aria-hidden="true"></span>',
+      soccer: '<span class="vc-prop ball-soc" aria-hidden="true">⚽</span><span class="vc-prop sprinter spr-a" aria-hidden="true">🏃</span>',
+      volleyball: '<span class="vc-prop ball-vb" aria-hidden="true">🏐</span>',
+      flag: '<span class="vc-prop flag-p" aria-hidden="true">🚩</span><span class="vc-prop sprinter spr-a" aria-hidden="true">🏃</span>',
+      wrestling: '<span class="vc-prop grapple" aria-hidden="true">🤼</span>',
+      baseball: '<span class="vc-prop ball-base" aria-hidden="true">⚾</span>',
+      softball: '<span class="vc-prop ball-soft" aria-hidden="true">🥎</span>',
+      track: '<span class="vc-prop sprinter spr-a" aria-hidden="true">🏃</span><span class="vc-prop sprinter spr-b" aria-hidden="true">🏃</span><span class="vc-prop sprinter spr-c" aria-hidden="true">🏃</span>',
+      xc: '<span class="vc-prop sprinter spr-a" aria-hidden="true">🏃</span><span class="vc-prop sprinter spr-b" aria-hidden="true">🏃</span>',
+      gymnastics: '<span class="vc-prop flip" aria-hidden="true">🤸</span>',
+    };
+    return `<div class="vc-play vc-play-${k}">${layers[k] || '<span class="vc-prop pulse">✨</span>'}</div>`;
+  }
+
+  function playD6Roll(value, heading, sub, onDone) {
+    rollBusy = true;
+    const good = value >= 4;
+    const overlay = document.createElement('div');
+    overlay.className = 'vc-roll-overlay';
+    overlay.innerHTML = `<div class="vc-roll-card" role="dialog" aria-modal="true" aria-labelledby="vc-roll-title">
+      <h2 id="vc-roll-title">${heading}</h2>
+      <p class="vc-roll-sub">${sub}</p>
+      <div class="d6 neutral" id="vc-d6">${D6_SVG('#78858c')}<span>?</span></div>
+      <div id="vc-d6-track">${d6Track()}</div>
+      <p class="vc-roll-msg" id="vc-roll-msg">Strong roll is <b>4–6</b> — tap Roll!</p>
+      <div class="actions"><button type="button" class="btn" id="vc-roll-go">🎲 Roll</button></div>
+      <button type="button" class="btn ghost sm vc-roll-ok" id="vc-roll-ok" hidden>Continue</button>
+    </div>`;
+    document.body.appendChild(overlay);
+    const die = overlay.querySelector('#vc-d6');
+    const num = die.querySelector('span');
+    const go = overlay.querySelector('#vc-roll-go');
+    const ok = overlay.querySelector('#vc-roll-ok');
+    let spin;
+    let finished = false;
+    const close = () => {
+      if (finished) return;
+      finished = true;
+      clearInterval(spin);
+      overlay.remove();
+      rollBusy = false;
+      onDone();
+    };
+    const runRoll = () => {
+      go.hidden = true;
+      die.classList.add('spin');
+      spin = setInterval(() => {
+        num.textContent = String(1 + Math.floor(Math.random() * 6));
+      }, 70);
+      setTimeout(() => {
+        clearInterval(spin);
+        die.classList.remove('spin');
+        die.classList.add('land');
+        die.classList.remove('neutral');
+        die.classList.add(good ? 'success' : 'failure');
+        num.textContent = String(value);
+        overlay.querySelector('#vc-d6-track').innerHTML = d6Track(value);
+        overlay.querySelector('#vc-roll-msg').innerHTML = good
+          ? `Big play! <b>${value}</b> adds to the school’s total.`
+          : `Tough break — <b>${value}</b>, but every point still counts.`;
+        ok.hidden = false;
+        ok.focus();
+        ok.onclick = close;
+      }, 1100);
+    };
+    go.onclick = runRoll;
+    go.focus();
+    overlay.addEventListener('click', (ev) => {
+      if (ev.target === overlay) ev.preventDefault();
+    });
+  }
+
+  function beginRevealDie(seat, i) {
+    if (rollBusy || !G || G.state.phase !== 'resolve') return;
+    const c = G.state.lastResults[G.state.resolveIndex];
+    const e = c && c.entries.find((x) => x.seat === seat);
+    if (!e || G.state.resolveRevealed[`${seat}:${i}`]) return;
+    const value = e.dice[i];
+    const ath = athleteByName(e.athlete);
+    const k = c ? venueKey(c.sportId) : 'football';
+    const venue = document.querySelector('.vc-contest-venue');
+    if (venue) venue.classList.add('vc-live-play');
+    playD6Roll(
+      value,
+      `${esc(e.school)} — ${esc(e.athlete)}`,
+      `${ath && ath.specialty === c.sportId ? 'Specialist ★ · ' : ''}Performance die ${i + 1} of 2`,
+      () => {
+        G.flashCheer = { seat, i, good: value >= 4 };
+        if (venue) venue.classList.remove('vc-live-play');
+        act({ t: 'revealDie', seat, i });
+        window.setTimeout(() => {
+          if (G.flashCheer && G.flashCheer.seat === seat && G.flashCheer.i === i) {
+            G.flashCheer = null;
+            if (G && G.state.phase === 'resolve') render();
+          }
+        }, 900);
+      }
+    );
+  }
+
+  function bindResolveUi() {
+    const nextBtn = document.querySelector('#vc-roll-next');
+    if (nextBtn) {
+      nextBtn.onclick = () => {
+        const c = G.state.lastResults[G.state.resolveIndex];
+        const t = nextRevealTarget(c);
+        if (t) beginRevealDie(t.seat, t.i);
+      };
+    }
+    app.querySelectorAll('[data-reveal-seat]').forEach((b) => {
+      if (b.disabled) return;
+      b.onclick = (ev) => {
+        ev.preventDefault();
+        beginRevealDie(Number(b.dataset.revealSeat), Number(b.dataset.revealI));
+      };
+    });
+  }
+
   const ATHLETE_IMG_V = 4;
   const VENUE_IMG_V = 1;
 
@@ -353,15 +508,27 @@
     const c = results[ix];
     if (!c) return `<div class="board-panel"><p>No contest to resolve.</p></div>`;
     const done = c.entries.every((e) => (e.dice || []).every((_, i) => G.state.resolveRevealed[`${e.seat}:${i}`]));
+    const upNext = nextRevealTarget(c);
     const rows = c.entries.map((e) => {
+      const isActive = upNext && upNext.seat === e.seat;
+      let entryCls = 'contest-entry';
+      if (isActive) entryCls += ' active';
+      if (G.flashCheer && G.flashCheer.seat === e.seat) {
+        entryCls += G.flashCheer.good ? ' cheer' : ' slump';
+      }
       const dice = (e.dice || []).map((d, i) => {
         const rev = !!G.state.resolveRevealed[`${e.seat}:${i}`];
-        return `<button type="button" class="die-face${rev ? ' show' : ' hidden'}" data-reveal-seat="${e.seat}" data-reveal-i="${i}" ${rev ? 'disabled' : ''}>${rev ? d : '?'}</button>`;
+        const isNext = upNext && upNext.seat === e.seat && upNext.i === i && !rev;
+        return `<button type="button" class="die-face${rev ? ' show' : ' hidden'}${isNext ? ' next' : ''}" data-reveal-seat="${e.seat}" data-reveal-i="${i}" ${rev || rollBusy ? 'disabled' : ''} aria-label="${rev ? `Rolled ${d}` : 'Roll die'}">${rev ? d : '?'}</button>`;
       }).join('');
-      const score = done ? `<div class="score-line">base ${e.base} + dice = <b>${e.total}</b> · ${e.pts} pts (#${e.place})</div>` : `<div class="score-line">base ${e.base} + dice…</div>`;
+      const revSum = revealedDiceSum(e);
+      const score = done
+        ? `<div class="score-line">base ${e.base} + dice = <b>${e.total}</b> · ${e.pts} pts (#${e.place})</div>`
+        : `<div class="score-line">base ${e.base} + dice <b>${revSum || '—'}</b> so far</div>`;
       const ath = athleteByName(e.athlete);
-      return `<div class="contest-entry" style="--sc:${G.state.players[e.seat].color}">
-        ${ath ? `<span class="contest-ath ma" style="--sc:${athleteSc(ath)}"><img src="${athleteArtSrc(ath)}" alt="" loading="lazy" draggable="false"></span>` : schoolImg(e.seat)}
+      const portraitCls = `contest-ath ma${isActive ? ' on-field' : ''}${G.flashCheer && G.flashCheer.seat === e.seat ? (G.flashCheer.good ? ' celebrate' : ' slump-p') : ''}`;
+      return `<div class="${entryCls}" data-entry-seat="${e.seat}" style="--sc:${G.state.players[e.seat].color}">
+        ${ath ? `<span class="${portraitCls}" style="--sc:${athleteSc(ath)}"><img src="${athleteArtSrc(ath)}" alt="" loading="lazy" draggable="false"></span>` : schoolImg(e.seat)}
         <div>
           <b>${esc(e.school)}</b> · ${esc(e.athlete)}
           ${score}
@@ -375,19 +542,26 @@
       </div>`
     ).join('');
     const venueUrl = venueBgUrl(c.sportId);
+    const vk = venueKey(c.sportId);
     const sp = E.SPORTS[c.sportId];
     const venueLine = sp ? esc(sp.name.replace(/^(Boys|Girls)\s/, '')) : 'field';
+    const rollHint = upNext
+      ? `<p class="hint">Up now: <b>${esc(upNext.entry.school)}</b> — ${esc(upNext.entry.athlete)}. Roll both dice to finish the contest.</p>
+         <div class="actions" style="margin:.35rem 0 .65rem"><button type="button" class="btn" id="vc-roll-next" ${rollBusy ? 'disabled' : ''}>🎲 Roll next die</button></div>`
+      : (done ? '' : '<p class="hint">Reveal every die to continue.</p>');
     return `<div class="board-panel contest-panel">
       <h2 class="display">Week ${G.state.week} — contest ${ix + 1}/${results.length}</h2>
-      <p>Live at the ${venueLine} — tap each die to reveal it.</p>
-      <div class="vc-contest-venue" style="--venue:url('${venueUrl}')">
+      <p>Live ${venueLine} — watch the action, then roll for each athlete.</p>
+      <div class="vc-contest-venue venue-${vk}" style="--venue:url('${venueUrl}')">
+        <div class="vc-play-layer" aria-hidden="true">${sportPlayLayer(c.sportId)}</div>
         <div class="vc-venue-shade" aria-hidden="true"></div>
         <div class="vc-venue-inner">
           <div class="contest-head venue-head">${sportImg(c.sportId)} <b>${esc(c.name)}</b></div>
           <div class="contest-on-field">${rows}</div>
         </div>
       </div>
-      ${done ? `<button type="button" class="btn big" data-act="nextContest">${ix + 1 >= results.length ? 'Finish week → training' : 'Next contest'}</button>` : '<p class="hint">Reveal every die to continue.</p>'}
+      ${rollHint}
+      ${done ? `<button type="button" class="btn big" data-act="nextContest">${ix + 1 >= results.length ? 'Finish week → training' : 'Next contest'}</button>` : ''}
       ${past ? `<h3 style="margin:1.1rem 0 .4rem">Earlier this week</h3><div class="results">${past}</div>` : ''}
     </div>`;
   }
@@ -469,9 +643,7 @@
     app.querySelectorAll('[data-assign]').forEach((b) => {
       b.onclick = () => act({ t: 'assign', sport: b.dataset.assign, athlete: b.dataset.ath });
     });
-    app.querySelectorAll('[data-reveal-seat]').forEach((b) => {
-      b.onclick = () => act({ t: 'revealDie', seat: Number(b.dataset.revealSeat), i: Number(b.dataset.revealI) });
-    });
+    if (G.state.phase === 'resolve') bindResolveUi();
     app.querySelectorAll('[data-pick-train]').forEach((b) => {
       b.onclick = () => { trainPick = b.dataset.pickTrain; render(); };
     });
