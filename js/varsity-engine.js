@@ -61,10 +61,22 @@
   }
 
   const FIRST = {
-    boys: ['Jake', 'Marcus', 'Tyler', 'Diego', 'Owen', 'Caleb', 'Noah', 'Eli', 'Kai', 'Sam', 'Ben', 'Luis', 'Aaron', 'Cole', 'Ryan'],
-    girls: ['Maya', 'Ava', 'Zoe', 'Nina', 'Grace', 'Lila', 'Emma', 'Sofia', 'Jade', 'Chloe', 'Riley', 'Harper', 'Quinn', 'Nora', 'Ivy'],
+    boys: [
+      'Jake', 'Marcus', 'Tyler', 'Diego', 'Owen', 'Caleb', 'Noah', 'Eli', 'Kai', 'Ben', 'Luis', 'Aaron', 'Cole', 'Ryan', 'Ethan',
+      'Malik', 'Jordan', 'Andre', 'Lucas', 'Hugo', 'Mateo', 'Isaiah', 'Dylan', 'Grant', 'Sebastian', 'Vincent', 'Tariq', 'Jamal',
+      'Nolan', 'Oscar', 'Parker', 'Ruben', 'Santiago', 'Zach', 'Declan', 'Finn', 'Greg', 'Hector', 'Ivan', 'Joel',
+    ],
+    girls: [
+      'Maya', 'Ava', 'Zoe', 'Nina', 'Grace', 'Lila', 'Emma', 'Sofia', 'Jade', 'Chloe', 'Riley', 'Harper', 'Quinn', 'Nora', 'Ivy',
+      'Aaliyah', 'Brianna', 'Camila', 'Daniela', 'Elena', 'Fatima', 'Giselle', 'Hannah', 'Isla', 'Jasmine', 'Keira', 'Leah',
+      'Morgan', 'Naomi', 'Olivia', 'Priya', 'Rosa', 'Talia', 'Uma', 'Violet', 'Wren', 'Yasmin', 'Anika', 'Brooklyn', 'Carmen',
+    ],
   };
-  const LAST = ['Brooks', 'Patel', 'Nguyen', 'Garcia', 'Kim', 'Walsh', 'Reed', 'Torres', 'Chen', 'Bailey', 'Hughes', 'Diaz', 'Foster', 'Price', 'Singh'];
+  const LAST = [
+    'Brooks', 'Patel', 'Nguyen', 'Garcia', 'Kim', 'Walsh', 'Reed', 'Torres', 'Chen', 'Bailey', 'Hughes', 'Diaz', 'Foster', 'Price', 'Singh',
+    'Anderson', 'Bennett', 'Campbell', 'Davis', 'Edwards', 'Flores', 'Gonzalez', 'Hayes', 'Ibrahim', 'Johnson', 'Khan', 'Lopez',
+    'Mitchell', 'Nakamura', 'Okafor', 'Perry', 'Quintero', 'Ramos', 'Stewart', 'Turner', 'Upton', 'Vargas', 'Williams', 'Youssef', 'Zhang',
+  ];
 
   function rnd(state) {
     let t = (state.seed = (state.seed + 0x6d2b79f5) | 0);
@@ -103,9 +115,57 @@
     return 1 + rint(state, PORTRAIT_LOOKS);
   }
 
+  function buildNameDeck(state, gender) {
+    const g = gender === 'girls' ? 'girls' : 'boys';
+    const pairs = [];
+    for (const f of FIRST[g]) {
+      for (const l of LAST) pairs.push(`${f} ${l}`);
+    }
+    return shuffle(state, pairs);
+  }
+
+  function initNameDecks(state) {
+    if (state._nameDeck) return;
+    state._nameDeck = {
+      boys: buildNameDeck(state, 'boys'),
+      girls: buildNameDeck(state, 'girls'),
+    };
+  }
+
+  function usedNames(state) {
+    const set = new Set();
+    const add = (ath) => {
+      if (ath && ath.name) set.add(ath.name);
+    };
+    (state.pool || []).forEach(add);
+    (state.players || []).forEach((p) => (p.roster || []).forEach(add));
+    return set;
+  }
+
+  function takeName(state, gender) {
+    const g = gender === 'girls' ? 'girls' : 'boys';
+    initNameDecks(state);
+    const deck = state._nameDeck[g];
+    const taken = usedNames(state);
+    while (deck.length) {
+      const candidate = deck.pop();
+      if (!taken.has(candidate)) return candidate;
+    }
+    // Pool larger than name deck — suffix initial
+    let n = 0;
+    let name;
+    do {
+      const f = FIRST[g][rint(state, FIRST[g].length)];
+      const l = LAST[rint(state, LAST.length)];
+      name = n ? `${f} ${l} ${String.fromCharCode(65 + (n % 26))}` : `${f} ${l}`;
+      n += 1;
+    } while (taken.has(name) && n < 40);
+    return name;
+  }
+
   function makeAthlete(state, gender) {
     const g = gender === 'girls' ? 'girls' : 'boys';
-    const name = `${FIRST[g][rint(state, FIRST[g].length)]} ${LAST[rint(state, LAST.length)]}`;
+    const name = takeName(state, g);
     const look = takePortraitLook(state, g);
     const specialty = specialtyForLook(g, look) || SPORTS_BY_GENDER[g][0];
     const sp = SPORTS[specialty];
@@ -163,6 +223,7 @@
   }
 
   function buildPool(state, n) {
+    initNameDecks(state);
     initLookDeck(state);
     const pool = [];
     for (let i = 0; i < n; i++) pool.push(makeAthlete(state, i % 2 === 0 ? 'boys' : 'girls'));
