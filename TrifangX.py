@@ -38,7 +38,7 @@ except (AttributeError, OSError, ValueError):
 ENABLE_MULTIPROCESSING = False
 
 # Bump when HTTP contract changes (pause/resume `/sync`, etc.) so deploys are easy to verify.
-TRIFANGX_API_VERSION = '20261215-board-coords-v6'
+TRIFANGX_API_VERSION = '20261215-move-uci-v7'
 
 # Noisy debug prints can dominate runtime on web servers due to log I/O.
 DEBUG_LOGS = True
@@ -575,15 +575,22 @@ def _same_move_request(last_result, move_notation, color, request_ply):
 def _remember_completed_move_result(gid, move_notation, color, request_ply, out_move):
     if not out_move:
         return
+    san = out_move.get('move') if isinstance(out_move, dict) else out_move
+    if not san:
+        return
     with _GAMES_LOCK:
         if gid in GAMES:
-            GAMES[gid]['last_move_result'] = {
+            entry = {
                 'player_move': move_notation,
                 'reply_color': color,
                 'request_ply': request_ply,
-                'move': out_move,
+                'move': san,
                 'created': time.time(),
             }
+            if isinstance(out_move, dict) and out_move.get('from') and out_move.get('to'):
+                entry['from'] = out_move['from']
+                entry['to'] = out_move['to']
+            GAMES[gid]['last_move_result'] = entry
 
 ENGINE_STATE_KEYS = (
     'draws', 'fifty_move_rule', 'wins', 'castled', 'castled_white', 'dragon', 'middlegame', 'opening', 'endgame', 'bots',
@@ -915,7 +922,10 @@ def _game_worker_entry(conn, initial_snap):
                 msg.get('history_verbose'),
             )
             out_snap = _capture_engine_state_to_dict()
-            conn.send({'ok': True, 'move': return_move, 'snap': out_snap})
+            payload = _build_move_response(return_move)
+            payload['snap'] = out_snap
+            payload['ok'] = True
+            conn.send(payload)
         except Exception as e:
             try:
                 conn.send({'ok': False, 'error': str(e), 'trace': traceback.format_exc()})
@@ -1021,7 +1031,9 @@ def _dedicated_worker_move(gid, move_notation, color, client_history=None, clien
     with _GAMES_LOCK:
         if gid not in GAMES:
             return None, 'Game ended'
-    return _normalize_engine_move_for_json(raw_mv), None
+    if isinstance(raw_mv, dict) and raw_mv.get('move'):
+        return raw_mv, None
+    return _build_move_response(raw_mv), None
 
 
 def _account_username_from_payload(data):
@@ -1626,7 +1638,7 @@ def _pool_worker_move_commit(gid, snap, move_notation, color, pool, client_histo
             return None, 'Game ended'
     if not return_move:
         return None, 'Engine failed to generate move'
-    return _normalize_engine_move_for_json(return_move), None
+    return _build_move_response(return_move), None
 
 
 def _normalize_engine_move_for_json(return_move):
@@ -1635,6 +1647,61 @@ def _normalize_engine_move_for_json(return_move):
     if return_move == '0-0-0':
         return 'O-O-O'
     return return_move
+
+
+def _resolve_san_on_board(san):
+    """Return (from_row, from_col, to_row, to_col) for engine reply SAN on current board."""
+    if not san:
+        return None, None, None, None
+    s = str(san).strip()
+    if s in ('O-O', '0-0'):
+        if len(game_moves) % 2 == 0:
+            return 0, 4, 0, 6
+        return 7, 4, 7, 6
+    if s in ('O-O-O', '0-0-0'):
+        if len(game_moves) % 2 == 0:
+            return 0, 4, 0, 2
+        return 7, 4, 7, 2
+    if len(clean_move(s)) == 5 and s not in ('0-0-0', '0-0'):
+        try:
+            piece, from_row_ch, from_col_ch, to_row_ch, to_col_ch = extract_long_algebraic(clean_move(s))
+            fr, fc = pos_to_indices(from_col_ch + from_row_ch)
+            tr, tc = pos_to_indices(to_col_ch + to_row_ch)
+            return fr, fc, tr, tc
+        except ValueError:
+            pass
+    if is_pawn_capture(s):
+        from_col = pos_to_indices_col(s[0])
+        tr, tc = pos_to_indices(s[2:4])
+        side = 'w' if len(game_moves) % 2 == 0 else 'b'
+        if side == 'w':
+            return tr + 1, from_col, tr, tc
+        return tr - 1, from_col, tr, tc
+    cleaned = clean_move(s)
+    piece, to_col, to_row, disambig = parse_move(cleaned)
+    if not piece or to_col is None or to_row is None:
+        return None, None, None, None
+    tr, tc = pos_to_indices(str(to_col) + str(to_row))
+    side = 'w' if (len(game_moves) % 2 == 0) else 'b'
+    fr, fc = convert_move(board, tr, tc, piece.lower(), side)
+    if fr is None:
+        fr, fc = _find_san_from_square(board, piece, tr, tc, side, disambig)
+    if fr is None:
+        return None, None, None, None
+    return fr, fc, tr, tc
+
+
+def _build_move_response(return_move):
+    """JSON payload for clients (SAN + from/to squares in chess.js coordinates)."""
+    san = _normalize_engine_move_for_json(return_move) if return_move else None
+    out = {'move': san}
+    if not san:
+        return out
+    fr, fc, tr, tc = _resolve_san_on_board(return_move)
+    if fr is not None:
+        out['from'] = indices_to_pos(fr, fc)
+        out['to'] = indices_to_pos(tr, tc)
+    return out
 
 
 def _execute_move_core(gid, snap, move_notation, color, client_history=None, client_history_verbose=None):
@@ -1706,7 +1773,7 @@ def _execute_move_core_locked(gid, snap, move_notation, color, client_history=No
                 return None, 'Game ended'
         if not return_move:
             return None, 'Engine failed to generate move'
-        return _normalize_engine_move_for_json(return_move), None
+        return _build_move_response(return_move), None
     except Exception as e:
         import traceback
         print(f"ERROR in move: {e}")
@@ -1740,7 +1807,12 @@ def _run_move_job(job_id, gid, snap, move_notation, color, request_ply, client_h
             rec['error'] = err_text
         else:
             rec['status'] = 'done'
-            rec['move'] = out_move
+            if isinstance(out_move, dict):
+                rec['move'] = out_move.get('move')
+                rec['from'] = out_move.get('from')
+                rec['to'] = out_move.get('to')
+            else:
+                rec['move'] = out_move
         if _PENDING_MOVE_JOB_BY_GAME.get(gid) == job_id:
             _PENDING_MOVE_JOB_BY_GAME.pop(gid, None)
 
@@ -1775,7 +1847,11 @@ def get_move():
         last_result = GAMES[gid].get('last_move_result')
         if _same_move_request(last_result, move_notation, color, request_ply):
             GAMES[gid]['active_since'] = time.time()
-            return jsonify({'move': last_result['move'], 'dedup': True}), 200
+            dedup = {'move': last_result['move'], 'dedup': True}
+            if last_result.get('from') and last_result.get('to'):
+                dedup['from'] = last_result['from']
+                dedup['to'] = last_result['to']
+            return jsonify(dedup), 200
         multiple_games = len(GAMES) > 1
         force_pool_move = os.environ.get('TRIFANGX_FORCE_MOVE_POOL') == '1'
         dedicated_ok = os.environ.get('TRIFANGX_DISABLE_DEDICATED_WORKERS') != '1'
@@ -1822,6 +1898,8 @@ def get_move():
                 _remember_completed_move_result(gid, move_notation, color, request_ply, out_move)
             if err_text:
                 return jsonify({'error': err_text}), 500
+            if isinstance(out_move, dict):
+                return jsonify(out_move), 200
             return jsonify({'move': out_move}), 200
         finally:
             try:
@@ -1900,7 +1978,11 @@ def move_result(job_id):
             MOVE_JOBS.pop(job_id, None)
             return jsonify({'status': 'error', 'error': rec.get('error', 'unknown')}), 500
         MOVE_JOBS.pop(job_id, None)
-        return jsonify({'status': 'done', 'move': rec['move']})
+        body = {'status': 'done', 'move': rec['move']}
+        if rec.get('from') and rec.get('to'):
+            body['from'] = rec['from']
+            body['to'] = rec['to']
+        return jsonify(body)
 
 @app.route('/modifiers', methods=['POST', 'GET'])
 def update_modifiers():

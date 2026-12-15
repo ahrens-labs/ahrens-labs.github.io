@@ -15030,7 +15030,22 @@ const trifangxChessCloudBridge = { chessData: null, dataLoaded: false };
         .replace(/0-0/g, "O-O");
     }
 
-    function tryApplyEngineMove(moveStr) {
+    function isEngineTurn() {
+      if (!game || gameOver) return false;
+      const t = game.turn();
+      return (
+        (playerColor === 'white' && t === 'b') ||
+        (playerColor === 'black' && t === 'w')
+      );
+    }
+
+    function tryApplyEngineMove(moveStr, uci) {
+      if (!game) return null;
+      if (uci && uci.from && uci.to) {
+        const promo = (uci.promotion || 'q').toLowerCase();
+        const byUci = game.move({ from: uci.from, to: uci.to, promotion: promo });
+        if (byUci) return byUci;
+      }
       if (!moveStr) return null;
 
       // 1) Try strict SAN/UCI parse first.
@@ -15048,6 +15063,15 @@ const trifangxChessCloudBridge = { chessData: null, dataLoaded: false };
       if (sanMatch) {
         applied = game.move({ from: sanMatch.from, to: sanMatch.to, promotion: sanMatch.promotion || 'q' });
         if (applied) return applied;
+      }
+      const destOnly = String(moveStr).trim().match(/^([a-h][1-8])$/);
+      if (destOnly) {
+        const sq = destOnly[1];
+        const pawnHit = legalMoves.find((m) => m.piece === 'p' && m.to === sq);
+        if (pawnHit) {
+          applied = game.move({ from: pawnHit.from, to: pawnHit.to, promotion: pawnHit.promotion || 'q' });
+          if (applied) return applied;
+        }
       }
 
       // 4) Support engine long-style moves like "Rc8f8", "Ra1c1", "a7a8Q", etc.
@@ -15110,6 +15134,13 @@ const trifangxChessCloudBridge = { chessData: null, dataLoaded: false };
       console.log('=== engineMove START ===');
       console.log('Game over status:', gameOver);
       console.log('Current position:', game.fen());
+      if (!isEngineTurn()) {
+        console.log('engineMove skipped — not engine turn', {
+          playerColor,
+          turn: game ? game.turn() : null,
+        });
+        return;
+      }
       const localAbort = new AbortController();
       engineMoveAbortController = localAbort;
       const signal = localAbort.signal;
@@ -15225,10 +15256,14 @@ const trifangxChessCloudBridge = { chessData: null, dataLoaded: false };
         console.log('Engine move:', data.move);
         // Stop timer *before* making the move on the game object
         const moveTimeMs = stopTimerAndUpdateTotal(game.turn()); 
-        const move = tryApplyEngineMove(data.move);
+        const move = tryApplyEngineMove(data.move, {
+          from: data.from,
+          to: data.to,
+          promotion: data.promotion,
+        });
         
         if (!move) {
-          console.error('ERROR: Invalid move returned from engine:', data.move);
+          console.error('ERROR: Invalid move returned from engine:', data.move, data.from, data.to, 'turn', game.turn());
           const moveContainer = document.getElementById("move-timer-container");
           moveContainer.innerHTML = 'ENGINE ERROR: <span style="color:red;">Invalid move returned.</span>';
           gameOver = true;
