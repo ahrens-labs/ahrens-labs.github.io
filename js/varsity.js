@@ -924,6 +924,9 @@
     const vk = venueKey(c.sportId);
     const sp = E.SPORTS[c.sportId];
     const venueLine = sp ? esc(sp.name.replace(/^(Boys|Girls)\s/, '')) : 'field';
+    const period = m
+      ? E.segmentLabel(c.sportId, c.segment, c.segments || E.gameSegments(c.sportId))
+      : 'Final';
     const watchingAi = upNext && !manualNext && !done;
     const rollHint = manualNext
       ? `<p class="hint">Your call: <b>${esc(manualNext.entry.school)}</b> — ${esc(manualNext.entry.athlete)}. One roll simulates every possession this ${esc(period.toLowerCase())}.</p>
@@ -932,9 +935,6 @@
     const liveCls = done ? '' : ' vc-live-play';
     const focusSeat = manualNext ? manualNext.seat : (upNext ? upNext.seat : '');
     const actors = fieldActorsHtml(c, focusSeat, vk);
-    const period = m
-      ? E.segmentLabel(c.sportId, c.segment, c.segments || E.gameSegments(c.sportId))
-      : 'Final';
     const gameN = (c.matchups || []).length > 1
       ? ` · Game ${Math.min((c.matchupIndex || 0) + (m ? 1 : 0), (c.matchups || []).length)}/${c.matchups.length}`
       : '';
