@@ -1,0 +1,322 @@
+{
+  "generatedAt": "2026-12-15",
+  "assetsDir": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets",
+  "summary": {
+    "boysGenerated": 23,
+    "boysSkipped": 1,
+    "girlsGenerated": 24,
+    "venuesGenerated": 11,
+    "generateImageCallsSucceeded": 57,
+    "generateImageCallsFailedThenRetried": 3,
+    "generateImageCallsFailedFinal": 0
+  },
+  "failures": [
+    {
+      "look": "athlete-boys-5",
+      "error": "content policy (wrestling singlet prompt)",
+      "resolution": "retried with athletic compression top; succeeded"
+    },
+    {
+      "look": "athlete-girls-10",
+      "error": "content policy (flag-football prompt)",
+      "resolution": "retried with touch football wording; succeeded"
+    },
+    {
+      "look": "athlete-girls-14",
+      "error": "content policy (leotard/sheer warm-up prompt)",
+      "resolution": "retried with gymnastics training outfit wording; succeeded"
+    }
+  ],
+  "boys": [
+    {
+      "look": 1,
+      "filename": "athlete-boys-1-hq.jpg",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-1-hq.jpg",
+      "skipped": true,
+      "note": "pre-existing; not regenerated"
+    },
+    {
+      "look": 2,
+      "filename": "athlete-boys-2.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-2-2.jpg"
+    },
+    {
+      "look": 3,
+      "filename": "athlete-boys-3.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-3-2.jpg"
+    },
+    {
+      "look": 4,
+      "filename": "athlete-boys-4.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-4.jpg"
+    },
+    {
+      "look": 5,
+      "filename": "athlete-boys-5.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-5.jpg"
+    },
+    {
+      "look": 6,
+      "filename": "athlete-boys-6.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-6.jpg"
+    },
+    {
+      "look": 7,
+      "filename": "athlete-boys-7.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-7.jpg"
+    },
+    {
+      "look": 8,
+      "filename": "athlete-boys-8.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-8.jpg"
+    },
+    {
+      "look": 9,
+      "filename": "athlete-boys-9.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-9.jpg"
+    },
+    {
+      "look": 10,
+      "filename": "athlete-boys-10.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-10.jpg"
+    },
+    {
+      "look": 11,
+      "filename": "athlete-boys-11.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-11.jpg"
+    },
+    {
+      "look": 12,
+      "filename": "athlete-boys-12.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-12.jpg"
+    },
+    {
+      "look": 13,
+      "filename": "athlete-boys-13.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-13.jpg"
+    },
+    {
+      "look": 14,
+      "filename": "athlete-boys-14.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-14.jpg"
+    },
+    {
+      "look": 15,
+      "filename": "athlete-boys-15.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-15.jpg"
+    },
+    {
+      "look": 16,
+      "filename": "athlete-boys-16.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-16.jpg"
+    },
+    {
+      "look": 17,
+      "filename": "athlete-boys-17.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-17.jpg"
+    },
+    {
+      "look": 18,
+      "filename": "athlete-boys-18.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-18.jpg"
+    },
+    {
+      "look": 19,
+      "filename": "athlete-boys-19.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-19.jpg"
+    },
+    {
+      "look": 20,
+      "filename": "athlete-boys-20.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-20.jpg"
+    },
+    {
+      "look": 21,
+      "filename": "athlete-boys-21.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-21.jpg"
+    },
+    {
+      "look": 22,
+      "filename": "athlete-boys-22.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-22.jpg"
+    },
+    {
+      "look": 23,
+      "filename": "athlete-boys-23.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-23.jpg"
+    },
+    {
+      "look": 24,
+      "filename": "athlete-boys-24.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-boys-24.jpg"
+    }
+  ],
+  "girls": [
+    {
+      "look": 1,
+      "filename": "athlete-girls-1.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-1-2.jpg"
+    },
+    {
+      "look": 2,
+      "filename": "athlete-girls-2.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-2-2.jpg"
+    },
+    {
+      "look": 3,
+      "filename": "athlete-girls-3.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-3-2.jpg"
+    },
+    {
+      "look": 4,
+      "filename": "athlete-girls-4.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-4.jpg"
+    },
+    {
+      "look": 5,
+      "filename": "athlete-girls-5.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-5.jpg"
+    },
+    {
+      "look": 6,
+      "filename": "athlete-girls-6.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-6.jpg"
+    },
+    {
+      "look": 7,
+      "filename": "athlete-girls-7.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-7.jpg"
+    },
+    {
+      "look": 8,
+      "filename": "athlete-girls-8.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-8.jpg"
+    },
+    {
+      "look": 9,
+      "filename": "athlete-girls-9.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-9.jpg"
+    },
+    {
+      "look": 10,
+      "filename": "athlete-girls-10.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-10.jpg"
+    },
+    {
+      "look": 11,
+      "filename": "athlete-girls-11.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-11.jpg"
+    },
+    {
+      "look": 12,
+      "filename": "athlete-girls-12.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-12.jpg"
+    },
+    {
+      "look": 13,
+      "filename": "athlete-girls-13.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-13.jpg"
+    },
+    {
+      "look": 14,
+      "filename": "athlete-girls-14.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-14.jpg"
+    },
+    {
+      "look": 15,
+      "filename": "athlete-girls-15.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-15.jpg"
+    },
+    {
+      "look": 16,
+      "filename": "athlete-girls-16.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-16.jpg"
+    },
+    {
+      "look": 17,
+      "filename": "athlete-girls-17.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-17.jpg"
+    },
+    {
+      "look": 18,
+      "filename": "athlete-girls-18.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-18.jpg"
+    },
+    {
+      "look": 19,
+      "filename": "athlete-girls-19.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-19.jpg"
+    },
+    {
+      "look": 20,
+      "filename": "athlete-girls-20.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-20.jpg"
+    },
+    {
+      "look": 21,
+      "filename": "athlete-girls-21.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-21.jpg"
+    },
+    {
+      "look": 22,
+      "filename": "athlete-girls-22.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-22.jpg"
+    },
+    {
+      "look": 23,
+      "filename": "athlete-girls-23.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-23.jpg"
+    },
+    {
+      "look": 24,
+      "filename": "athlete-girls-24.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/athlete-girls-24.jpg"
+    }
+  ],
+  "venues": [
+    {
+      "filename": "venue-football.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/venue-football.jpg"
+    },
+    {
+      "filename": "venue-basketball.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/venue-basketball.jpg"
+    },
+    {
+      "filename": "venue-soccer.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/venue-soccer.jpg"
+    },
+    {
+      "filename": "venue-volleyball.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/venue-volleyball.jpg"
+    },
+    {
+      "filename": "venue-flag.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/venue-flag.jpg"
+    },
+    {
+      "filename": "venue-wrestling.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/venue-wrestling.jpg"
+    },
+    {
+      "filename": "venue-baseball.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/venue-baseball.jpg"
+    },
+    {
+      "filename": "venue-softball.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/venue-softball.jpg"
+    },
+    {
+      "filename": "venue-track.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/venue-track.jpg"
+    },
+    {
+      "filename": "venue-xc.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/venue-xc.jpg"
+    },
+    {
+      "filename": "venue-gymnastics.png",
+      "path": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/venue-gymnastics.jpg"
+    }
+  ]
+}

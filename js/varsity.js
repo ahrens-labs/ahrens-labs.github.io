@@ -27,7 +27,8 @@
     return `<img class="sport-ico" src="/img/varsity/sport-${key}.webp?v=1" alt="" width="36" height="36" loading="lazy">`;
   };
 
-  const ATHLETE_IMG_V = 2;
+  const ATHLETE_IMG_V = 3;
+  const VENUE_IMG_V = 1;
 
   function athleteLook(ath) {
     if (ath.look) return Math.max(1, Math.min(E.PORTRAIT_LOOKS, ath.look));
