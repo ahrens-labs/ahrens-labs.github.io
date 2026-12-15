@@ -7,17 +7,21 @@
     { href: '/dino-board-game.html?home', name: 'Dino Dynasty', icon: '/img/dino-favicon-48.png', page: 'dino-board-game' },
     { href: '/oakhaven.html?home', name: 'Oakhaven', icon: '/img/oakhaven-favicon-48.png', page: 'oakhaven' },
     { href: '/atlantis.html?home', name: 'Atlantis Expedition', icon: '/img/atlantis-favicon-48.png', page: 'atlantis' },
-    { href: '/whiteout.html', name: 'Whiteout Station', icon: '/img/whiteout-favicon-48.png?v=1', page: 'whiteout' },
     { href: '/cauldron.html?home', name: 'Cauldron Lane', icon: '/img/cauldron-favicon-48.png', page: 'cauldron' },
     { href: '/heroes.html?home', name: 'Hero League', icon: '/img/heroes-favicon-48.png', page: 'heroes' },
     { href: '/masquerade.html?home', name: 'The Masquerade Court', icon: '/img/masquerade-favicon-48.png', page: 'masquerade' },
+    { href: '/whiteout.html', name: 'Whiteout Station', icon: '/img/whiteout-favicon-48.png?v=1', page: 'whiteout', adminOnly: true },
+    { href: '/march.html?home', name: 'Journey to Mount Doom', icon: '/img/march-favicon-48.png?v=1', page: 'march', adminOnly: true },
+    { href: '/varsity.html?home', name: 'Varsity Cup', icon: '/img/varsity-favicon-48.png?v=1', page: 'varsity', adminOnly: true },
   ];
-  const isAdmin = () => {
-    try { return (localStorage.getItem('ahrenslabs_email') || '').trim().toLowerCase() === 'calebahrens2011@gmail.com'; }
-    catch { return false; }
-  };
+  const isAdmin = () => (window.AhrensGamesAdmin && window.AhrensGamesAdmin.isAdmin)
+    ? window.AhrensGamesAdmin.isAdmin()
+    : (() => {
+      try { return (localStorage.getItem('ahrenslabs_email') || '').trim().toLowerCase() === 'calebahrens2011@gmail.com'; }
+      catch { return false; }
+    })();
   if (!isAdmin()) {
-    for (let i = GAMES.length - 1; i >= 0; i--) if (GAMES[i].page === 'whiteout') GAMES.splice(i, 1);
+    for (let i = GAMES.length - 1; i >= 0; i--) if (GAMES[i].adminOnly) GAMES.splice(i, 1);
   }
   const here = (location.pathname.split('/').pop() || 'ahrens-games').replace(/\.html$/, '');
   const cur = (page) => (page === here ? ' aria-current="page" class="on"' : '');

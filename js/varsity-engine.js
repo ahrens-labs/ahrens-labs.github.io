@@ -1,0 +1,481 @@
+// Varsity Cup — competitive high-school athletics board game (no DOM).
+// Schools draft athletes, assign them to a 12-week calendar of boys/girls sports,
+// resolve contests with dice + stats, and race for season points.
+(function (root) {
+  'use strict';
+
+  const SAVE_V = 1;
+  const WEEKS = 12;
+  const ROSTER_SIZE = 8;
+  const DRAFT_ROUNDS = 8;
+
+  const SPORTS = {
+    football_b: { name: 'Boys Football', gender: 'boys', team: true, icon: '🏈', primary: 'power', secondary: 'skill' },
+    basketball_b: { name: 'Boys Basketball', gender: 'boys', team: true, icon: '🏀', primary: 'skill', secondary: 'speed' },
+    basketball_g: { name: 'Girls Basketball', gender: 'girls', team: true, icon: '🏀', primary: 'skill', secondary: 'speed' },
+    soccer_b: { name: 'Boys Soccer', gender: 'boys', team: true, icon: '⚽', primary: 'stamina', secondary: 'skill' },
+    soccer_g: { name: 'Girls Soccer', gender: 'girls', team: true, icon: '⚽', primary: 'stamina', secondary: 'skill' },
+    volleyball_g: { name: 'Girls Volleyball', gender: 'girls', team: true, icon: '🏐', primary: 'skill', secondary: 'power' },
+    flag_b: { name: 'Boys Flag Football', gender: 'boys', team: true, icon: '🚩', primary: 'speed', secondary: 'skill' },
+    flag_g: { name: 'Girls Flag Football', gender: 'girls', team: true, icon: '🚩', primary: 'speed', secondary: 'skill' },
+    wrestling_b: { name: 'Boys Wrestling', gender: 'boys', team: false, icon: '🤼', primary: 'power', secondary: 'stamina' },
+    baseball_b: { name: 'Boys Baseball', gender: 'boys', team: true, icon: '⚾', primary: 'skill', secondary: 'power' },
+    softball_g: { name: 'Girls Softball', gender: 'girls', team: true, icon: '🥎', primary: 'skill', secondary: 'power' },
+    track_b: { name: 'Boys Track & Field', gender: 'boys', team: false, icon: '🏃', primary: 'speed', secondary: 'stamina' },
+    track_g: { name: 'Girls Track & Field', gender: 'girls', team: false, icon: '🏃', primary: 'speed', secondary: 'stamina' },
+    xc_b: { name: 'Boys Cross Country', gender: 'boys', team: false, icon: '🌲', primary: 'stamina', secondary: 'speed' },
+    xc_g: { name: 'Girls Cross Country', gender: 'girls', team: false, icon: '🌲', primary: 'stamina', secondary: 'speed' },
+    gymnastics_g: { name: 'Girls Gymnastics', gender: 'girls', team: false, icon: '🤸', primary: 'skill', secondary: 'speed' },
+  };
+
+  const SCHOOL_COLORS = ['#1f4d8c', '#8b1e1e', '#1a6b3c', '#6b3a8c'];
+  const SCHOOL_NAMES = ['Northridge High', 'Cedar Valley', 'Riverbend Prep', 'Summit Academy'];
+
+  const FIRST = {
+    boys: ['Jake', 'Marcus', 'Tyler', 'Diego', 'Owen', 'Caleb', 'Noah', 'Eli', 'Kai', 'Sam', 'Ben', 'Luis', 'Aaron', 'Cole', 'Ryan'],
+    girls: ['Maya', 'Ava', 'Zoe', 'Nina', 'Grace', 'Lila', 'Emma', 'Sofia', 'Jade', 'Chloe', 'Riley', 'Harper', 'Quinn', 'Nora', 'Ivy'],
+  };
+  const LAST = ['Brooks', 'Patel', 'Nguyen', 'Garcia', 'Kim', 'Walsh', 'Reed', 'Torres', 'Chen', 'Bailey', 'Hughes', 'Diaz', 'Foster', 'Price', 'Singh'];
+
+  function rnd(state) {
+    let t = (state.seed = (state.seed + 0x6d2b79f5) | 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  const rint = (state, n) => Math.floor(rnd(state) * n);
+  function shuffle(state, a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = rint(state, i + 1);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function rollDice(state, n) {
+    const dice = [];
+    for (let i = 0; i < Math.max(1, n); i++) dice.push(1 + rint(state, 6));
+    return dice;
+  }
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
+
+  function makeAthlete(state, gender) {
+    const g = gender === 'girls' ? 'girls' : 'boys';
+    const name = `${FIRST[g][rint(state, FIRST[g].length)]} ${LAST[rint(state, LAST.length)]}`;
+    const stat = () => 2 + rint(state, 4); // 2–5
+    return {
+      id: `a${state._aid++}`,
+      name,
+      gender: g,
+      speed: stat(),
+      power: stat(),
+      skill: stat(),
+      stamina: stat(),
+      fatigue: 0,
+      xp: 0,
+    };
+  }
+
+  function buildPool(state, n) {
+    const pool = [];
+    for (let i = 0; i < n; i++) pool.push(makeAthlete(state, i % 2 === 0 ? 'boys' : 'girls'));
+    return shuffle(state, pool);
+  }
+
+  function buildCalendar(state) {
+    const keys = Object.keys(SPORTS);
+    const cal = [];
+    for (let w = 1; w <= WEEKS; w++) {
+      const events = [];
+      const a = keys[rint(state, keys.length)];
+      let b = keys[rint(state, keys.length)];
+      let guard = 0;
+      while (b === a && guard++ < 20) b = keys[rint(state, keys.length)];
+      events.push(a);
+      if (w % 2 === 0 || rint(state, 2) === 0) events.push(b);
+      // Late season: keep track/xc together-ish
+      if (w >= 10 && !events.includes('xc_b') && rint(state, 3) === 0) events[0] = w % 2 ? 'xc_b' : 'xc_g';
+      cal.push({ week: w, events: events.slice(0, 2) });
+    }
+    return cal;
+  }
+
+  function newGame(opts) {
+    const players = (opts.players || []).slice(0, 4).map((p, i) => ({
+      name: String(p.name || SCHOOL_NAMES[i]).slice(0, 22),
+      ai: !!p.ai,
+      color: SCHOOL_COLORS[i],
+      roster: [],
+      points: 0,
+      weekPoints: [],
+      assignments: {}, // week -> { sportId: athleteId }
+    }));
+    while (players.length < 2) {
+      players.push({
+        name: SCHOOL_NAMES[players.length],
+        ai: true,
+        color: SCHOOL_COLORS[players.length],
+        roster: [],
+        points: 0,
+        weekPoints: [],
+        assignments: {},
+      });
+    }
+    const state = {
+      v: SAVE_V,
+      seed: (opts.seed >>> 0) || ((Math.random() * 0xffffffff) >>> 0) || 1,
+      _aid: 1,
+      phase: 'draft', // draft | assign | resolve | train | over
+      week: 1,
+      draftRound: 0,
+      draftPick: 0,
+      players,
+      pool: [],
+      calendar: [],
+      lastResults: null,
+      log: [],
+      result: null,
+    };
+    state.pool = buildPool(state, players.length * DRAFT_ROUNDS + 6);
+    state.calendar = buildCalendar(state);
+    log(state, `Varsity Cup season begins — ${players.length} schools, ${WEEKS} weeks.`);
+    return state;
+  }
+
+  function log(state, text) {
+    state.log.unshift({ week: state.week, text: String(text).slice(0, 160) });
+    if (state.log.length > 50) state.log.length = 50;
+  }
+
+  function draftOrder(state) {
+    // Snake draft
+    const n = state.players.length;
+    const round = state.draftRound;
+    const order = state.players.map((_, i) => i);
+    return round % 2 === 0 ? order : order.slice().reverse();
+  }
+
+  function currentDraftSeat(state) {
+    if (state.phase !== 'draft') return null;
+    const order = draftOrder(state);
+    return order[state.draftPick % order.length];
+  }
+
+  function eligible(athlete, sportId) {
+    const sp = SPORTS[sportId];
+    if (!sp || !athlete) return false;
+    return athlete.gender === sp.gender;
+  }
+
+  function athleteScore(athlete, sportId) {
+    const sp = SPORTS[sportId];
+    if (!sp || !athlete) return 0;
+    const primary = athlete[sp.primary] || 0;
+    const secondary = athlete[sp.secondary] || 0;
+    return primary * 2 + secondary + Math.max(0, 3 - (athlete.fatigue || 0));
+  }
+
+  function legal(state, seat, a) {
+    if (!a || state.phase === 'over') return false;
+    if (state.phase === 'draft') {
+      if (a.t !== 'draft') return false;
+      if (currentDraftSeat(state) !== seat) return false;
+      return state.pool.some((x) => x.id === a.id);
+    }
+    if (state.phase === 'assign') {
+      if (a.t === 'assign') {
+        const p = state.players[seat];
+        const week = state.calendar[state.week - 1];
+        if (!week || !week.events.includes(a.sport)) return false;
+        const ath = p.roster.find((x) => x.id === a.athlete);
+        if (!eligible(ath, a.sport)) return false;
+        // Athlete not already used this week
+        const used = Object.values((p.assignments[state.week] || {})).filter(Boolean);
+        if (used.includes(a.athlete) && (p.assignments[state.week] || {})[a.sport] !== a.athlete) return false;
+        return true;
+      }
+      if (a.t === 'clear') return true;
+      if (a.t === 'lock') {
+        const week = state.calendar[state.week - 1];
+        const asg = state.players[seat].assignments[state.week] || {};
+        return week.events.every((sp) => asg[sp]);
+      }
+      return false;
+    }
+    if (state.phase === 'train') {
+      if (a.t === 'train') {
+        const p = state.players[seat];
+        return p.roster.some((x) => x.id === a.athlete);
+      }
+      if (a.t === 'skipTrain') return true;
+      return false;
+    }
+    return false;
+  }
+
+  function actionsFor(state, seat) {
+    const out = [];
+    if (state.phase === 'draft' && currentDraftSeat(state) === seat) {
+      state.pool.slice(0, 12).forEach((ath) => out.push({ t: 'draft', id: ath.id }));
+    }
+    if (state.phase === 'assign') {
+      const week = state.calendar[state.week - 1];
+      const p = state.players[seat];
+      week.events.forEach((sport) => {
+        p.roster.filter((ath) => eligible(ath, sport)).forEach((ath) => {
+          out.push({ t: 'assign', sport, athlete: ath.id });
+        });
+      });
+      out.push({ t: 'clear' });
+      out.push({ t: 'lock' });
+    }
+    if (state.phase === 'train') {
+      state.players[seat].roster.forEach((ath) => out.push({ t: 'train', athlete: ath.id }));
+      out.push({ t: 'skipTrain' });
+    }
+    return out.filter((a) => legal(state, seat, a));
+  }
+
+  function advanceDraft(state) {
+    state.draftPick += 1;
+    const n = state.players.length;
+    if (state.draftPick >= n) {
+      state.draftPick = 0;
+      state.draftRound += 1;
+    }
+    if (state.draftRound >= DRAFT_ROUNDS) {
+      state.phase = 'assign';
+      state.players.forEach((p) => {
+        p.assignments[state.week] = {};
+      });
+      log(state, 'Draft complete. Week 1 lineups.');
+    }
+  }
+
+  function allLocked(state) {
+    return state.players.every((p) => {
+      const week = state.calendar[state.week - 1];
+      const asg = p.assignments[state.week] || {};
+      return week.events.every((sp) => asg[sp]);
+    });
+  }
+
+  function resolveWeek(state) {
+    const week = state.calendar[state.week - 1];
+    const results = [];
+    const POINTS = [5, 3, 2, 1];
+
+    week.events.forEach((sportId) => {
+      const sp = SPORTS[sportId];
+      const entries = state.players.map((p, seat) => {
+        const athId = (p.assignments[state.week] || {})[sportId];
+        const ath = p.roster.find((x) => x.id === athId);
+        const base = athleteScore(ath, sportId);
+        const dice = rollDice(state, 2);
+        const total = base + sum(dice);
+        return { seat, school: p.name, athlete: ath ? ath.name : '—', total, dice, base, sportId };
+      });
+      entries.sort((a, b) => b.total - a.total);
+      entries.forEach((e, place) => {
+        const pts = POINTS[place] || 0;
+        e.place = place + 1;
+        e.pts = pts;
+        state.players[e.seat].points += pts;
+        const athId = (state.players[e.seat].assignments[state.week] || {})[sportId];
+        const ath = state.players[e.seat].roster.find((x) => x.id === athId);
+        if (ath) {
+          ath.fatigue = Math.min(3, (ath.fatigue || 0) + 1);
+          ath.xp += 1;
+        }
+      });
+      results.push({ sportId, name: sp.name, icon: sp.icon, entries });
+      log(state, `${sp.icon} ${sp.name}: ${entries.map((e) => `${e.school} ${e.pts}pts`).join(', ')}`);
+    });
+
+    state.players.forEach((p) => {
+      const gained = results.reduce((n, r) => {
+        const e = r.entries.find((x) => x.seat === state.players.indexOf(p));
+        return n + (e ? e.pts : 0);
+      }, 0);
+      // Fix seat index properly
+    });
+    state.players.forEach((p, seat) => {
+      let gained = 0;
+      results.forEach((r) => {
+        const e = r.entries.find((x) => x.seat === seat);
+        if (e) gained += e.pts;
+      });
+      p.weekPoints[state.week - 1] = gained;
+      // Rest unused athletes
+      const used = Object.values(p.assignments[state.week] || {});
+      p.roster.forEach((ath) => {
+        if (!used.includes(ath.id)) ath.fatigue = Math.max(0, (ath.fatigue || 0) - 1);
+      });
+    });
+
+    state.lastResults = results;
+    state.phase = 'train';
+    state._trained = state.players.map(() => false);
+  }
+
+  function nextWeekOrEnd(state) {
+    if (state.week >= WEEKS) {
+      const ranked = state.players.map((p, seat) => ({ seat, name: p.name, points: p.points })).sort((a, b) => b.points - a.points);
+      state.phase = 'over';
+      state.result = { ranked, winner: ranked[0] };
+      log(state, `${ranked[0].name} wins the Varsity Cup with ${ranked[0].points} points!`);
+      return;
+    }
+    state.week += 1;
+    state.phase = 'assign';
+    state.players.forEach((p) => {
+      p.assignments[state.week] = {};
+    });
+    state._trained = null;
+    log(state, `Week ${state.week} lineups.`);
+  }
+
+  function apply(state, seat, a) {
+    if (!legal(state, seat, a)) return { ok: false, error: 'That play is not available.' };
+
+    if (a.t === 'draft') {
+      const ix = state.pool.findIndex((x) => x.id === a.id);
+      const ath = state.pool.splice(ix, 1)[0];
+      state.players[seat].roster.push(ath);
+      log(state, `${state.players[seat].name} drafts ${ath.name} (${ath.gender}).`);
+      advanceDraft(state);
+      return { ok: true };
+    }
+
+    if (a.t === 'assign') {
+      const p = state.players[seat];
+      if (!p.assignments[state.week]) p.assignments[state.week] = {};
+      p.assignments[state.week][a.sport] = a.athlete;
+      return { ok: true };
+    }
+
+    if (a.t === 'clear') {
+      state.players[seat].assignments[state.week] = {};
+      return { ok: true };
+    }
+
+    if (a.t === 'lock') {
+      state.players[seat]._locked = state.week;
+      // Mark via assignments completeness; use _lockFlags
+      if (!state._locks) state._locks = {};
+      state._locks[`${state.week}:${seat}`] = true;
+      log(state, `${state.players[seat].name} locks Week ${state.week} lineup.`);
+      if (Object.keys(state._locks).filter((k) => k.startsWith(`${state.week}:`)).length >= state.players.length) {
+        state._locks = {};
+        resolveWeek(state);
+      }
+      return { ok: true };
+    }
+
+    if (a.t === 'train' || a.t === 'skipTrain') {
+      if (!state._trained) state._trained = state.players.map(() => false);
+      if (a.t === 'train') {
+        const ath = state.players[seat].roster.find((x) => x.id === a.athlete);
+        if (ath) {
+          const stats = ['speed', 'power', 'skill', 'stamina'];
+          const st = stats[rint(state, stats.length)];
+          if (ath[st] < 6) ath[st] += 1;
+          ath.fatigue = Math.min(3, ath.fatigue + 1);
+          log(state, `${ath.name} trains ${st}.`);
+        }
+      }
+      state._trained[seat] = true;
+      if (state._trained.every(Boolean)) nextWeekOrEnd(state);
+      return { ok: true };
+    }
+
+    return { ok: false, error: 'Unknown action.' };
+  }
+
+  function waitingOn(state) {
+    if (state.phase === 'over') return [];
+    if (state.phase === 'draft') return [currentDraftSeat(state)].filter((x) => x != null);
+    if (state.phase === 'assign') {
+      return state.players.map((_, i) => i).filter((i) => !(state._locks && state._locks[`${state.week}:${i}`]));
+    }
+    if (state.phase === 'train') {
+      return state.players.map((_, i) => i).filter((i) => !(state._trained && state._trained[i]));
+    }
+    return [];
+  }
+
+  function aiChoose(state, seat) {
+    const acts = actionsFor(state, seat);
+    if (!acts.length) return null;
+    if (state.phase === 'draft') {
+      // Prefer balanced gender + high total stats
+      const scored = acts.map((a) => {
+        const ath = state.pool.find((x) => x.id === a.id);
+        const tot = ath ? ath.speed + ath.power + ath.skill + ath.stamina : 0;
+        const boys = state.players[seat].roster.filter((x) => x.gender === 'boys').length;
+        const girls = state.players[seat].roster.filter((x) => x.gender === 'girls').length;
+        const bal = ath && ((ath.gender === 'boys' && boys <= girls) || (ath.gender === 'girls' && girls <= boys)) ? 2 : 0;
+        return { a, tot: tot + bal };
+      });
+      scored.sort((x, y) => y.tot - x.tot);
+      return scored[0].a;
+    }
+    if (state.phase === 'assign') {
+      const week = state.calendar[state.week - 1];
+      const p = state.players[seat];
+      const asg = p.assignments[state.week] || {};
+      for (const sport of week.events) {
+        if (asg[sport]) continue;
+        const opts = acts.filter((a) => a.t === 'assign' && a.sport === sport);
+        opts.sort((a, b) => {
+          const aa = p.roster.find((x) => x.id === a.athlete);
+          const bb = p.roster.find((x) => x.id === b.athlete);
+          return athleteScore(bb, sport) - athleteScore(aa, sport);
+        });
+        if (opts[0]) return opts[0];
+      }
+      return acts.find((a) => a.t === 'lock') || acts[0];
+    }
+    if (state.phase === 'train') {
+      const p = state.players[seat];
+      const fresh = p.roster.filter((x) => (x.fatigue || 0) < 2).sort((a, b) => (a.speed + a.power + a.skill + a.stamina) - (b.speed + b.power + b.skill + b.stamina));
+      if (fresh[0] && acts.some((a) => a.t === 'train' && a.athlete === fresh[0].id)) {
+        return { t: 'train', athlete: fresh[0].id };
+      }
+      return acts.find((a) => a.t === 'skipTrain') || acts[0];
+    }
+    return acts[0];
+  }
+
+  function runComputers(state, maxSteps = 300) {
+    for (let k = 0; k < maxSteps && state.phase !== 'over'; k++) {
+      const seat = waitingOn(state).find((s) => state.players[s] && state.players[s].ai);
+      if (seat == null) return;
+      const a = aiChoose(state, seat);
+      if (!a) return;
+      apply(state, seat, a);
+    }
+  }
+
+  const api = {
+    SAVE_V,
+    WEEKS,
+    ROSTER_SIZE,
+    DRAFT_ROUNDS,
+    SPORTS,
+    SCHOOL_NAMES,
+    SCHOOL_COLORS,
+    newGame,
+    legal,
+    actionsFor,
+    apply,
+    waitingOn,
+    aiChoose,
+    runComputers,
+    eligible,
+    athleteScore,
+    currentDraftSeat,
+    draftOrder,
+  };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.VarsityEngine = api;
+})(typeof window !== 'undefined' ? window : globalThis);

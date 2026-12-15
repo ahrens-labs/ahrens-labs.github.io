@@ -9,8 +9,16 @@
     cauldron: { name: 'Cauldron Lane', icon: '⚗️', page: '/cauldron.html', img: '/img/cauldron/cover.webp?v=3', logo: '/img/cauldron-favicon-128.png?v=3' },
     heroes: { name: 'Hero League', icon: '🦸', page: '/heroes.html', img: '/img/heroes/cover.webp?v=2', logo: '/img/heroes-favicon-128.png?v=3' },
     masquerade: { name: 'The Masquerade Court', icon: '🎭', page: '/masquerade.html', img: '/img/masquerade/cover.webp?v=2', logo: '/img/masquerade-favicon-128.png?v=3' },
-    whiteout: { name: 'Whiteout Station', icon: '❄️', page: '/whiteout.html', img: '/img/whiteout/cover.webp', logo: '/img/whiteout-favicon-96.png?v=1' },
+    whiteout: { name: 'Whiteout Station', icon: '❄️', page: '/whiteout.html', img: '/img/whiteout/cover.webp', logo: '/img/whiteout-favicon-96.png?v=1', adminOnly: true },
+    march: { name: 'Journey to Mount Doom', icon: '🌋', page: '/march.html', img: '/img/march/cover.webp', logo: '/img/march-favicon-96.png?v=1', adminOnly: true },
+    varsity: { name: 'Varsity Cup', icon: '🏆', page: '/varsity.html', img: '/img/varsity/cover.webp', logo: '/img/varsity-favicon-96.png?v=1', adminOnly: true },
   };
+  const isAdmin = () => (window.AhrensGamesAdmin && window.AhrensGamesAdmin.isAdmin)
+    ? window.AhrensGamesAdmin.isAdmin()
+    : (() => {
+      try { return (localStorage.getItem('ahrenslabs_email') || '').trim().toLowerCase() === 'calebahrens2011@gmail.com'; }
+      catch { return false; }
+    })();
   // "Surprise me": a random game against a random number of computer rivals (up to as many as the game seats).
   const MAX_RIVALS = { dino: 1, hearthhold: 1, atlantis: 1, cauldron: 3, heroes: 4, masquerade: 4 };
   const surprise = document.getElementById('surprise');
@@ -58,7 +66,12 @@
       return '';
     }
   };
-  const shown = (game) => !!GAMES[game];
+  const shown = (game) => {
+    const g = GAMES[game];
+    if (!g) return false;
+    if (g.adminOnly && !isAdmin()) return false;
+    return true;
+  };
 
   // Local games only count once a person has made a move; online games always count.
   const hhMoved = (s) => (s.round || 1) > 1 || (s.log || []).some((e) => e && e.who != null && s.players[e.who] && !s.players[e.who].ai);
