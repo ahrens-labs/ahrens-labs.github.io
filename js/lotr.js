@@ -83,12 +83,47 @@
     return Array.from({ length: 12 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 36)]).join('');
   }
 
-  // Local-only while admin-testing — do not touch BoardSaves / UserAccount DO.
+  const validSave = (g) => g && g.state && g.state.v === E.SAVE_V && g.mode === 'local' && g.state.phase !== 'over';
+  const lastStatus = (gid) => (gid && window.BoardSaves ? window.BoardSaves.status('lotr', gid) : 'here');
+  function loadSave() {
+    try {
+      const g = JSON.parse(read(SAVE_KEY) || 'null');
+      return validSave(g) && lastStatus(g.gid) === 'here' ? g : null;
+    } catch {
+      return null;
+    }
+  }
+  function keepInSaves(data) {
+    const BS = window.BoardSaves;
+    if (!BS || !data || data.mode !== 'local') return;
+    const s = data.state;
+    if (s.phase === 'over') {
+      if (BS.list('lotr').some((m) => m.id === data.gid)) BS.remove('lotr', data.gid);
+      return;
+    }
+    if (data.moved === false) return;
+    const humans = (s.players || []).filter((p) => p && !p.ai).length;
+    BS.put('lotr', data.gid, data, {
+      mode: humans > 1 ? 'local' : 'ai',
+      level: s.diff,
+      names: (s.players || []).map((p) => p.name),
+      round: (s.stage || 0) + 1,
+      rounds: E.STAGES.length,
+      moved: true,
+    });
+  }
   function save() {
     if (!G || G.mode !== 'local') return;
-    const data = { mode: 'local', state: G.state, gid: G.gid, moved: true };
+    G.gid = G.gid || newId();
+    const data = { mode: 'local', state: G.state, gid: G.gid, moved: G.moved !== false };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* ignore */ }
+    keepInSaves(data);
   }
+  addEventListener('boardsaves:removed', (e) => {
+    if (G && G.gid && e.detail.some((m) => m.game === 'lotr' && m.id === G.gid)) {
+      toast('This game was removed from Your games on another device, so it won’t be saved any more.');
+    }
+  });
 
   function toast(html, ms = 3200) {
     let box = $('.toasts');
@@ -133,6 +168,7 @@
       toast(esc(r.error || 'Not allowed.'));
       return;
     }
+    G.moved = true;
     runAiTurns();
     save();
     render();
@@ -347,6 +383,18 @@
     if (again) again.onclick = () => showSetup();
   }
 
+  function startFrom(data) {
+    G = {
+      mode: 'local',
+      gid: data.gid || newId(),
+      state: data.state,
+      moved: data.moved !== false,
+    };
+    save();
+    runAiTurns();
+    render();
+  }
+
   function startGame() {
     const players = setup.seats.map((s, i) => ({
       name: s.name || E.ROLE_ORDER[i],
@@ -354,7 +402,7 @@
     }));
     // At least one human
     if (!players.some((p) => !p.ai)) players[0].ai = false;
-    G = { mode: 'local', gid: newId(), state: E.newGame({ diff: setup.diff, players }) };
+    G = { mode: 'local', gid: newId(), state: E.newGame({ diff: setup.diff, players }), moved: false };
     runAiTurns();
     save();
     render();
@@ -362,10 +410,8 @@
 
   function showSetup() {
     G = null;
-    const saved = (() => {
-      try { return JSON.parse(read(SAVE_KEY) || 'null'); } catch { return null; }
-    })();
-    const canResume = saved && saved.state && saved.state.v === E.SAVE_V && saved.state.phase !== 'over';
+    const saved = loadSave();
+    const canResume = !!saved;
     const diffs = (E.DIFF_ORDER || Object.keys(E.DIFF)).map((k) => {
       const d = E.DIFF[k];
       const label = d.tierLabel || d.name;
@@ -409,19 +455,26 @@
     });
     $('#start').onclick = startGame;
     const resume = $('#resume');
-    if (resume) {
-      resume.onclick = () => {
-        G = { mode: 'local', gid: saved.gid || newId(), state: saved.state };
-        runAiTurns();
-        save();
-        render();
-      };
-    }
+    if (resume) resume.onclick = () => startFrom(saved);
   }
 
   const params = new URLSearchParams(location.search);
   if (params.has('home')) {
     try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ }
   }
-  showSetup();
+  const localId = params.get('local');
+  if (localId && /^[a-z0-9]{4,40}$/i.test(localId)) {
+    const here = loadSave();
+    if (here && here.gid === localId) startFrom(here);
+    else if (window.BoardSaves) {
+      app.innerHTML = '<p class="muted" style="text-align:center;margin:3rem">Loading your journey…</p>';
+      window.BoardSaves.load('lotr', localId).then((g) => {
+        if (validSave(g)) startFrom(g);
+        else {
+          showSetup();
+          toast('That game couldn’t be found — it may have finished or been removed.');
+        }
+      });
+    } else showSetup();
+  } else showSetup();
 })();

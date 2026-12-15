@@ -173,12 +173,46 @@
     return Array.from({ length: 12 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 36)]).join('');
   }
 
-  // Local-only while admin-testing — do not touch BoardSaves / UserAccount DO.
+  const validSave = (g) => g && g.state && g.state.v === E.SAVE_V && g.mode === 'local' && g.state.phase !== 'over';
+  const lastStatus = (gid) => (gid && window.BoardSaves ? window.BoardSaves.status('varsity', gid) : 'here');
+  function loadSave() {
+    try {
+      const g = JSON.parse(read(SAVE_KEY) || 'null');
+      return validSave(g) && lastStatus(g.gid) === 'here' ? g : null;
+    } catch {
+      return null;
+    }
+  }
+  function keepInSaves(data) {
+    const BS = window.BoardSaves;
+    if (!BS || !data || data.mode !== 'local') return;
+    const s = data.state;
+    if (s.phase === 'over') {
+      if (BS.list('varsity').some((m) => m.id === data.gid)) BS.remove('varsity', data.gid);
+      return;
+    }
+    if (data.moved === false) return;
+    const humans = (s.players || []).filter((p) => p && !p.ai).length;
+    BS.put('varsity', data.gid, data, {
+      mode: humans > 1 ? 'local' : 'ai',
+      names: (s.players || []).map((p) => p.name),
+      round: s.week || 1,
+      rounds: E.WEEKS,
+      moved: true,
+    });
+  }
   function save() {
     if (!G || G.mode !== 'local') return;
-    const data = { mode: 'local', state: G.state, gid: G.gid, moved: true };
+    G.gid = G.gid || newId();
+    const data = { mode: 'local', state: G.state, gid: G.gid, moved: G.moved !== false };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* ignore */ }
+    keepInSaves(data);
   }
+  addEventListener('boardsaves:removed', (e) => {
+    if (G && G.gid && e.detail.some((m) => m.game === 'varsity' && m.id === G.gid)) {
+      toast('This game was removed from Your games on another device, so it won’t be saved any more.');
+    }
+  });
 
   function toast(html, ms = 2800) {
     let box = $('.toasts');
@@ -211,6 +245,7 @@
       toast(esc(r.error || 'Not allowed.'));
       return;
     }
+    G.moved = true;
     tick();
   }
 
@@ -425,6 +460,17 @@
     if (again) again.onclick = () => showSetup();
   }
 
+  function startFrom(data) {
+    G = {
+      mode: 'local',
+      gid: data.gid || newId(),
+      state: data.state,
+      moved: data.moved !== false,
+    };
+    save();
+    tick();
+  }
+
   function startGame() {
     const players = setup.seats.filter((s) => s.name || s.human).map((s, i) => ({
       name: s.name || E.SCHOOL_NAMES[i],
@@ -432,16 +478,14 @@
     }));
     while (players.length < 2) players.push({ name: E.SCHOOL_NAMES[players.length], ai: true });
     if (!players.some((p) => !p.ai)) players[0].ai = false;
-    G = { mode: 'local', gid: newId(), state: E.newGame({ players }) };
+    G = { mode: 'local', gid: newId(), state: E.newGame({ players }), moved: false };
     tick();
   }
 
   function showSetup() {
     G = null;
-    const saved = (() => {
-      try { return JSON.parse(read(SAVE_KEY) || 'null'); } catch { return null; }
-    })();
-    const canResume = saved && saved.state && saved.state.v === E.SAVE_V && saved.state.phase !== 'over';
+    const saved = loadSave();
+    const canResume = !!saved;
     const seats = setup.seats.map((s, i) =>
       `<div class="seat-row" style="--rc:${E.SCHOOL_COLORS[i]}">
         ${schoolImg(i, 'school-crest seat-crest')}
@@ -472,17 +516,26 @@
     });
     $('#start').onclick = startGame;
     const resume = $('#resume');
-    if (resume) {
-      resume.onclick = () => {
-        G = { mode: 'local', gid: saved.gid || newId(), state: saved.state };
-        render();
-      };
-    }
+    if (resume) resume.onclick = () => startFrom(saved);
   }
 
   const params = new URLSearchParams(location.search);
   if (params.has('home')) {
     try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ }
   }
-  showSetup();
+  const localId = params.get('local');
+  if (localId && /^[a-z0-9]{4,40}$/i.test(localId)) {
+    const here = loadSave();
+    if (here && here.gid === localId) startFrom(here);
+    else if (window.BoardSaves) {
+      app.innerHTML = '<p class="muted" style="text-align:center;margin:3rem">Loading your season…</p>';
+      window.BoardSaves.load('varsity', localId).then((g) => {
+        if (validSave(g)) startFrom(g);
+        else {
+          showSetup();
+          toast('That game couldn’t be found — it may have finished or been removed.');
+        }
+      });
+    } else showSetup();
+  } else showSetup();
 })();

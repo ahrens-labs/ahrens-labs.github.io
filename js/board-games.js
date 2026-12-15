@@ -144,6 +144,41 @@
       && !BS.getLocal('atlantis', atl.gid) && !BS.list('atlantis').some((m) => m.id === atl.gid)) {
       BS.put('atlantis', atl.gid, atl, { mode: atl.mode, level: atl.level, names: atlS.players.map((p) => p.name), round: atlS.tide, rounds: 10, moved: true });
     }
+    const lotr = read('lotr.save');
+    const lotrS = lotr && lotr.state;
+    if (lotrS && lotrS.phase !== 'over' && lotr.moved !== false) {
+      const gid = lotr.gid || randomId('lr');
+      lotr.gid = gid;
+      try { localStorage.setItem('lotr.save', JSON.stringify(lotr)); } catch { /* ignore */ }
+      if (!BS.getLocal('lotr', gid) && !BS.list('lotr').some((m) => m.id === gid)) {
+        const humans = (lotrS.players || []).filter((p) => p && !p.ai).length;
+        BS.put('lotr', gid, lotr, {
+          mode: humans > 1 ? 'local' : 'ai',
+          level: lotrS.diff,
+          names: (lotrS.players || []).map((p) => p.name),
+          round: (lotrS.stage || 0) + 1,
+          rounds: 12,
+          moved: true,
+        });
+      }
+    }
+    const varsity = read('varsity.save');
+    const varS = varsity && varsity.state;
+    if (varS && varS.phase !== 'over' && varsity.moved !== false) {
+      const gid = varsity.gid || randomId('vc');
+      varsity.gid = gid;
+      try { localStorage.setItem('varsity.save', JSON.stringify(varsity)); } catch { /* ignore */ }
+      if (!BS.getLocal('varsity', gid) && !BS.list('varsity').some((m) => m.id === gid)) {
+        const humans = (varS.players || []).filter((p) => p && !p.ai).length;
+        BS.put('varsity', gid, varsity, {
+          mode: humans > 1 ? 'local' : 'ai',
+          names: (varS.players || []).map((p) => p.name),
+          round: varS.week || 1,
+          rounds: 12,
+          moved: true,
+        });
+      }
+    }
   }
 
   function savedItem(m) {
@@ -165,7 +200,11 @@
               ? `Plaza ${s.round || 0} of ${s.rounds || 12}`
               : m.game === 'masquerade'
                 ? `Top Favor ⭐${s.favor || 0} of 7`
-                : m.game === 'trifangx'
+                : m.game === 'lotr'
+                  ? `Stage ${r} of ${s.rounds || 8}${s.level ? ` · ${s.level}` : ''}`
+                  : m.game === 'varsity'
+                    ? `Week ${r} of ${s.rounds || 12}`
+                    : m.game === 'trifangx'
                   ? `${s.names && s.names[0] ? s.names[0] : 'vs TrifangX'} · move ${(s.round || 1) * 2 - 1}${s.side ? ` · ${s.side}` : ''}`
                   : `Round ${r}${s.rounds ? ` of ${s.rounds}` : ''}`,
       where: m.local === false ? 'cloud' : 'local',
