@@ -66,14 +66,14 @@
   "venues": [
     {"file": "venue-football.webp", "desc": "Wide cinematic cartoon illustration of a bright high school football stadium and green turf field from sideline view, Friday night lights glowing, colorful bleachers, crisp clean lines, saturated colors, no text, no logos"},
     {"file": "venue-basketball.webp", "desc": "Wide cartoon illustration of a vibrant indoor high school basketball court, polished hardwood, hoop and backboard centered, gymnasium lights, colorful crowd blur, clean cel-shaded style, no text"},
-    {"file": "venue-soccer.webp", "desc": "Wide cartoon illustration of a sunny soccer pitch with white lines and goals, green grass, blue sky, suburban stadium feel, bright and clean, no text"},
-    {"file": "venue-volleyball.webp", "desc": "Wide cartoon illustration of an indoor volleyball court in a gym, net centered, polished wood floor, teal sidewalls, bright lights, no text"},
-    {"file": "venue-flag.webp", "desc": "Wide cartoon illustration of a turf flag football field with yellow goal markers, bright day, suburban bleachers, colorful and clean, no text"},
-    {"file": "venue-wrestling.webp", "desc": "Wide cartoon illustration of a wrestling gym with large circular red mat, spotlight, packed bleachers mood, dramatic but bright colors, no text"},
-    {"file": "venue-baseball.webp", "desc": "Wide cartoon illustration of a baseball diamond from home plate view, green outfield, dirt infield, chain-link fence, sunny day, no text no team logos"},
-    {"file": "venue-softball.webp", "desc": "Wide cartoon illustration of a softball diamond similar to baseball but slightly smaller field, bright afternoon, colorful dugout, no text"},
-    {"file": "venue-track.webp", "desc": "Wide cartoon illustration of an outdoor red running track with lanes and green infield, stadium seats, blue sky, crisp cartoon style, no text"},
-    {"file": "venue-xc.webp", "desc": "Wide cartoon illustration of a cross-country trail through grassy park hills with ribbon markers, autumn trees, bright atmosphere, no text"},
-    {"file": "venue-gymnastics.webp", "desc": "Wide cartoon illustration of a gymnastics arena with balance beam, mats, and colorful banners, bright indoor lighting, no text no logos"}
+    {"file": "venue-soccer.webp", "desc": "Wide cartoon illustration of a high school soccer match in progress, teenage players running on a sunny full pitch with both goals visible, suburban bleachers, bright cel-shaded style, no text"},
+    {"file": "venue-volleyball.webp", "desc": "Wide cartoon illustration of a live volleyball rally in a gym, teenage athletes jumping at the net, full court visible, bright lights, no text"},
+    {"file": "venue-flag.webp", "desc": "Wide cartoon illustration of girls flag football in action on turf, players running with flags, full field and yellow markers, bright day, no text"},
+    {"file": "venue-wrestling.webp", "desc": "Wide cartoon illustration of a wrestling dual with two teenage wrestlers on a full red circular mat, gym bleachers, bright spotlight, no text"},
+    {"file": "venue-baseball.webp", "desc": "Wide cartoon illustration of a baseball game in play, pitcher and batter, full diamond from home plate, sunny day, no text no logos"},
+    {"file": "venue-softball.webp", "desc": "Wide cartoon illustration of a softball game in play, full diamond visible, pitcher windmill motion, bright afternoon, no text"},
+    {"file": "venue-track.webp", "desc": "Wide cartoon illustration of a track meet with teenage runners racing on a full red oval, stadium curve visible, sunny sky, no text"},
+    {"file": "venue-xc.webp", "desc": "Wide cartoon illustration of a cross-country race pack on a trail, teenage runners with bibs, hills and trees, full course vista, no text"},
+    {"file": "venue-gymnastics.webp", "desc": "Wide cartoon illustration of a gymnastics meet with athlete mid routine, beam mats and arena visible, bright indoor lighting, no text no logos"}
   ]
 }

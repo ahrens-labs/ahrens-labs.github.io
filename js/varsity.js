@@ -68,6 +68,31 @@
     return s;
   }
 
+  function fieldActorsHtml(c, upNext) {
+    if (!c || !c.entries) return '';
+    const slots = [
+      { x: 14, y: 58, z: 1 },
+      { x: 36, y: 44, z: 2 },
+      { x: 58, y: 52, z: 3 },
+      { x: 78, y: 40, z: 4 },
+    ];
+    return c.entries.map((e, i) => {
+      const ath = athleteByName(e.athlete);
+      if (!ath) return '';
+      const slot = slots[i] || slots[0];
+      const active = upNext && upNext.seat === e.seat;
+      const cheer = G.flashCheer && G.flashCheer.seat === e.seat;
+      let cls = 'vc-field-ath';
+      if (active) cls += ' active';
+      if (cheer) cls += cheer.good ? ' cheer' : ' miss';
+      const school = esc((e.school || '').split(/\s+/)[0]);
+      return `<div class="${cls}" style="--fx:${slot.x}%;--fy:${slot.y}%;--fz:${slot.z};--sc:${athleteSc(ath)}">
+        <img src="${athleteArtSrc(ath)}" alt="" loading="lazy" draggable="false">
+        <span class="vc-field-label">${school}</span>
+      </div>`;
+    }).join('');
+  }
+
   function sportPlayLayer(sportId) {
     const k = venueKey(sportId);
     const layers = {
@@ -89,31 +114,36 @@
   function playD6Roll(value, heading, sub, onDone) {
     rollBusy = true;
     const good = value >= 4;
+    const host = document.body;
     const overlay = document.createElement('div');
     overlay.className = 'vc-roll-overlay';
-    overlay.innerHTML = `<div class="vc-roll-card" role="dialog" aria-modal="true" aria-labelledby="vc-roll-title">
+    overlay.innerHTML = `<div class="vc-roll-card" role="status" aria-live="polite" aria-labelledby="vc-roll-title">
       <h2 id="vc-roll-title">${heading}</h2>
       <p class="vc-roll-sub">${sub}</p>
       <div class="d6 neutral" id="vc-d6">${D6_SVG('#78858c')}<span>?</span></div>
       <div id="vc-d6-track">${d6Track()}</div>
       <p class="vc-roll-msg" id="vc-roll-msg">Strong roll is <b>4–6</b> — tap Roll!</p>
       <div class="actions"><button type="button" class="btn" id="vc-roll-go">🎲 Roll</button></div>
-      <button type="button" class="btn ghost sm vc-roll-ok" id="vc-roll-ok" hidden>Continue</button>
     </div>`;
-    document.body.appendChild(overlay);
+    host.appendChild(overlay);
+    const card = overlay.querySelector('.vc-roll-card');
     const die = overlay.querySelector('#vc-d6');
     const num = die.querySelector('span');
     const go = overlay.querySelector('#vc-roll-go');
-    const ok = overlay.querySelector('#vc-roll-ok');
     let spin;
+    let landTimer;
     let finished = false;
     const close = () => {
       if (finished) return;
       finished = true;
       clearInterval(spin);
-      overlay.remove();
-      rollBusy = false;
-      onDone();
+      clearTimeout(landTimer);
+      card.classList.add('out');
+      window.setTimeout(() => {
+        overlay.remove();
+        rollBusy = false;
+        onDone();
+      }, 240);
     };
     const runRoll = () => {
       go.hidden = true;
@@ -121,7 +151,7 @@
       spin = setInterval(() => {
         num.textContent = String(1 + Math.floor(Math.random() * 6));
       }, 70);
-      setTimeout(() => {
+      landTimer = window.setTimeout(() => {
         clearInterval(spin);
         die.classList.remove('spin');
         die.classList.add('land');
@@ -132,16 +162,11 @@
         overlay.querySelector('#vc-roll-msg').innerHTML = good
           ? `Big play! <b>${value}</b> adds to the school’s total.`
           : `Tough break — <b>${value}</b>, but every point still counts.`;
-        ok.hidden = false;
-        ok.focus();
-        ok.onclick = close;
+        landTimer = window.setTimeout(close, 720);
       }, 1100);
     };
     go.onclick = runRoll;
     go.focus();
-    overlay.addEventListener('click', (ev) => {
-      if (ev.target === overlay) ev.preventDefault();
-    });
   }
 
   function beginRevealDie(seat, i) {
@@ -151,16 +176,12 @@
     if (!e || G.state.resolveRevealed[`${seat}:${i}`]) return;
     const value = e.dice[i];
     const ath = athleteByName(e.athlete);
-    const k = c ? venueKey(c.sportId) : 'football';
-    const venue = document.querySelector('.vc-contest-venue');
-    if (venue) venue.classList.add('vc-live-play');
     playD6Roll(
       value,
       `${esc(e.school)} — ${esc(e.athlete)}`,
       `${ath && ath.specialty === c.sportId ? 'Specialist ★ · ' : ''}Performance die ${i + 1} of 2`,
       () => {
         G.flashCheer = { seat, i, good: value >= 4 };
-        if (venue) venue.classList.remove('vc-live-play');
         act({ t: 'revealDie', seat, i });
         window.setTimeout(() => {
           if (G.flashCheer && G.flashCheer.seat === seat && G.flashCheer.i === i) {
@@ -191,7 +212,7 @@
   }
 
   const ATHLETE_IMG_V = 4;
-  const VENUE_IMG_V = 1;
+  const VENUE_IMG_V = 2;
 
   function athleteLook(ath) {
     if (ath.look) return Math.max(1, Math.min(E.PORTRAIT_LOOKS, ath.look));
@@ -344,12 +365,16 @@
 
   let G = null;
   let trainPick = null;
+  const defaultName = () => (read('ahrenslabs_username') || 'Northridge High').slice(0, 22);
   let setup = {
+    mode: 'ai',
+    schoolCount: 4,
+    playerCount: 2,
     seats: [
-      { human: true, name: (read('ahrenslabs_username') || 'Northridge High').slice(0, 22) },
-      { human: false, name: 'Cedar Valley' },
-      { human: false, name: 'Riverbend Prep' },
-      { human: false, name: '' },
+      { name: defaultName() },
+      { name: 'Cedar Valley' },
+      { name: 'Riverbend Prep' },
+      { name: 'Summit Academy' },
     ],
   };
 
@@ -549,14 +574,19 @@
       ? `<p class="hint">Up now: <b>${esc(upNext.entry.school)}</b> — ${esc(upNext.entry.athlete)}. Roll both dice to finish the contest.</p>
          <div class="actions" style="margin:.35rem 0 .65rem"><button type="button" class="btn" id="vc-roll-next" ${rollBusy ? 'disabled' : ''}>🎲 Roll next die</button></div>`
       : (done ? '' : '<p class="hint">Reveal every die to continue.</p>');
+    const liveCls = done ? '' : ' vc-live-play';
+    const actors = fieldActorsHtml(c, upNext);
     return `<div class="board-panel contest-panel">
       <h2 class="display">Week ${G.state.week} — contest ${ix + 1}/${results.length}</h2>
-      <p>Live ${venueLine} — watch the action, then roll for each athlete.</p>
-      <div class="vc-contest-venue venue-${vk}" style="--venue:url('${venueUrl}')">
-        <div class="vc-play-layer" aria-hidden="true">${sportPlayLayer(c.sportId)}</div>
-        <div class="vc-venue-shade" aria-hidden="true"></div>
-        <div class="vc-venue-inner">
-          <div class="contest-head venue-head">${sportImg(c.sportId)} <b>${esc(c.name)}</b></div>
+      <p>Live ${venueLine} — watch the field, then roll for each athlete.</p>
+      <div class="vc-contest-venue-wrap">
+        <div class="vc-venue-stage venue-${vk}${liveCls}" style="--venue:url('${venueUrl}')">
+          <div class="vc-play-layer vc-play-has-roster" aria-hidden="true">${sportPlayLayer(c.sportId)}</div>
+          <div class="vc-venue-shade vc-venue-shade--lite" aria-hidden="true"></div>
+          <div class="vc-field-roster" aria-hidden="true">${actors}</div>
+          <div class="contest-head venue-head vc-stage-title">${sportImg(c.sportId)} <b>${esc(c.name)}</b></div>
+        </div>
+        <div class="vc-venue-scoreboard">
           <div class="contest-on-field">${rows}</div>
         </div>
       </div>
@@ -688,13 +718,39 @@
     tick();
   }
 
+  function setupModeClass() {
+    const m = ['ai', 'local', 'online'].includes(setup.mode) ? setup.mode : 'ai';
+    return m === 'local' ? ' is-local' : m === 'online' ? ' is-online' : '';
+  }
+
+  function countSeg(id, val, min, max) {
+    let btns = '';
+    for (let n = min; n <= max; n++) {
+      btns += `<button type="button" class="${val === n ? 'on' : ''}" data-${id}="${n}">${n}</button>`;
+    }
+    return `<div class="seg" role="radiogroup" aria-label="${id}">${btns}</div>`;
+  }
+
+  function buildPlayersFromSetup() {
+    const count = setup.mode === 'local' ? setup.playerCount : setup.schoolCount;
+    const n = Math.min(4, Math.max(2, count | 0));
+    const players = [];
+    for (let i = 0; i < n; i++) {
+      const human = setup.mode === 'local' || (setup.mode === 'ai' && i === 0);
+      players.push({
+        name: (setup.seats[i] && setup.seats[i].name) || E.SCHOOL_NAMES[i],
+        ai: !human,
+      });
+    }
+    return players;
+  }
+
   function startGame() {
-    const players = setup.seats.filter((s) => s.name || s.human).map((s, i) => ({
-      name: s.name || E.SCHOOL_NAMES[i],
-      ai: !s.human,
-    }));
-    while (players.length < 2) players.push({ name: E.SCHOOL_NAMES[players.length], ai: true });
-    if (!players.some((p) => !p.ai)) players[0].ai = false;
+    if (setup.mode === 'online') {
+      toast('Online leagues are coming soon — pick Computer or Same device.');
+      return;
+    }
+    const players = buildPlayersFromSetup();
     G = { mode: 'local', gid: newId(), state: E.newGame({ players }), moved: false };
     tick();
   }
@@ -703,33 +759,59 @@
     G = null;
     const saved = loadSave();
     const canResume = !!saved;
-    const seats = setup.seats.map((s, i) =>
+    const mode = ['ai', 'local', 'online'].includes(setup.mode) ? setup.mode : 'ai';
+  const localRows = setup.playerCount;
+    const seatRows = (max) => setup.seats.slice(0, max).map((s, i) =>
       `<div class="seat-row" style="--rc:${E.SCHOOL_COLORS[i]}">
         ${schoolImg(i, 'school-crest seat-crest')}
-        <div class="seat-meta">
-          <b>${esc(E.SCHOOL_NAMES[i] || `School ${i + 1}`)}</b>
-          <label><input type="checkbox" data-human="${i}" ${s.human ? 'checked' : ''}> Human</label>
-        </div>
+        <div class="seat-meta"><b>${esc(E.SCHOOL_NAMES[i] || `School ${i + 1}`)}</b><small>${setup.mode === 'local' ? 'Player school' : 'Rival school'}</small></div>
         <input type="text" maxlength="22" data-name="${i}" value="${esc(s.name)}" placeholder="${esc(E.SCHOOL_NAMES[i] || 'School')}">
       </div>`
     ).join('');
 
-    app.innerHTML = `<div class="setup gh">${heroHtml(true)}
+    app.innerHTML = `<div class="setup gh${setupModeClass()}">${heroHtml(true)}
       <div class="setup-card gh-card panel">
         <h2>New season</h2>
         ${canResume ? `<div class="gh-resume"><div><b>Season in progress</b><span>Week ${saved.state.week}</span></div><button class="btn" id="resume">Continue</button></div>` : ''}
-        <p>Competitive board game for 2–4 schools. Draft a mixed boys/girls roster, then score points across a 12-week calendar.</p>
-        <div class="seats">${seats}</div>
-        <button type="button" class="btn big" id="start">Tip off <span class="gh-arrow" aria-hidden="true">»</span></button>
+        <div class="gh-modes" id="mode">
+          <button type="button" data-v="ai" class="gh-mode${mode === 'ai' ? ' on' : ''}"><span>🤖</span><b>Computer</b><small>You vs rival schools</small></button>
+          <button type="button" data-v="local" class="gh-mode${mode === 'local' ? ' on' : ''}"><span>📱</span><b>Same device</b><small>2–4 schools, pass &amp; play</small></button>
+          <button type="button" data-v="online" class="gh-mode${mode === 'online' ? ' on' : ''}"><span>🌐</span><b>Online</b><small>League invitations</small></button>
+        </div>
+        <div class="field ai-only">
+          <span class="label">Your school</span>
+          <input type="text" maxlength="22" data-name="0" value="${esc(setup.seats[0].name)}" placeholder="${esc(E.SCHOOL_NAMES[0])}" aria-label="Your school name">
+        </div>
+        <div class="field ai-only">
+          <span class="label">Schools in the league</span>
+          ${countSeg('school-count', setup.schoolCount, 2, 4)}
+          <p class="muted">Other schools are run by the computer.</p>
+        </div>
+        <div class="field local-only">
+          <span class="label">Schools on this device</span>
+          ${countSeg('player-count', setup.playerCount, 2, 4)}
+          <p class="muted">Pass the device when each school drafts and sets lineups.</p>
+        </div>
+        <div class="seats local-only">${seatRows(localRows)}</div>
+        <div class="online-only field"><p class="gh-online-note">Online Varsity Cup leagues are not wired up yet. Play against the computer or share one device with friends.</p></div>
+        <button type="button" class="btn big offline-only" id="start">Tip off <span class="gh-arrow" aria-hidden="true">»</span></button>
         <div class="gh-links"><a class="btn ghost sm" href="/"><span class="gh-arrow" aria-hidden="true">«</span> Game lobby</a></div>
       </div>
     </div>`;
 
-    app.querySelectorAll('[data-human]').forEach((c) => {
-      c.onchange = () => { setup.seats[Number(c.dataset.human)].human = c.checked; };
+    app.querySelectorAll('#mode [data-v]').forEach((b) => {
+      b.onclick = () => { setup.mode = b.dataset.v; showSetup(); };
+    });
+    app.querySelectorAll('[data-school-count]').forEach((b) => {
+      b.onclick = () => { setup.schoolCount = Number(b.dataset.schoolCount); showSetup(); };
+    });
+    app.querySelectorAll('[data-player-count]').forEach((b) => {
+      b.onclick = () => { setup.playerCount = Number(b.dataset.playerCount); showSetup(); };
     });
     app.querySelectorAll('[data-name]').forEach((inp) => {
-      inp.onchange = () => { setup.seats[Number(inp.dataset.name)].name = inp.value.slice(0, 22); };
+      const on = () => { setup.seats[Number(inp.dataset.name)].name = inp.value.slice(0, 22); };
+      inp.oninput = on;
+      inp.onchange = on;
     });
     $('#start').onclick = startGame;
     const resume = $('#resume');

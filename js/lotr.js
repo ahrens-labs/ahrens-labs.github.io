@@ -70,12 +70,14 @@
 
   let G = null;
   let setup = {
+    mode: 'ai',
     diff: 'quest',
+    playerCount: 2,
     seats: [
-      { human: true, name: (read('ahrenslabs_username') || 'You').slice(0, 18) },
-      { human: false, name: 'Guide (AI)' },
-      { human: false, name: 'Warrior (AI)' },
-      { human: false, name: 'Scout (AI)' },
+      { name: (read('ahrenslabs_username') || 'You').slice(0, 18) },
+      { name: 'Player 2' },
+      { name: 'Player 3' },
+      { name: 'Player 4' },
     ],
   };
 
@@ -395,13 +397,47 @@
     render();
   }
 
+  function setupModeClass() {
+    const m = ['ai', 'local', 'online'].includes(setup.mode) ? setup.mode : 'ai';
+    return m === 'local' ? ' is-local' : m === 'online' ? ' is-online' : '';
+  }
+
+  function countSeg(id, val, min, max) {
+    let btns = '';
+    for (let n = min; n <= max; n++) {
+      btns += `<button type="button" class="${val === n ? 'on' : ''}" data-${id}="${n}">${n}</button>`;
+    }
+    return `<div class="seg" role="radiogroup" aria-label="${id}">${btns}</div>`;
+  }
+
+  function buildPlayersFromSetup() {
+    if (setup.mode === 'ai') {
+      const me = setup.seats[0].name || 'You';
+      return [
+        { name: me, ai: false },
+        { name: 'Computer', ai: true },
+        { name: 'Computer', ai: true },
+        { name: 'Computer', ai: true },
+      ];
+    }
+    const n = Math.min(4, Math.max(1, setup.playerCount | 0));
+    const players = [];
+    for (let i = 0; i < 4; i++) {
+      if (i < n) {
+        players.push({ name: setup.seats[i].name || `Player ${i + 1}`, ai: false });
+      } else {
+        players.push({ name: 'Computer', ai: true });
+      }
+    }
+    return players;
+  }
+
   function startGame() {
-    const players = setup.seats.map((s, i) => ({
-      name: s.name || E.ROLE_ORDER[i],
-      ai: !s.human,
-    }));
-    // At least one human
-    if (!players.some((p) => !p.ai)) players[0].ai = false;
+    if (setup.mode === 'online') {
+      toast('Online journeys are coming soon — pick Computer or Same device.');
+      return;
+    }
+    const players = buildPlayersFromSetup();
     G = { mode: 'local', gid: newId(), state: E.newGame({ diff: setup.diff, players }), moved: false };
     runAiTurns();
     save();
@@ -412,46 +448,64 @@
     G = null;
     const saved = loadSave();
     const canResume = !!saved;
+    const mode = ['ai', 'local', 'online'].includes(setup.mode) ? setup.mode : 'ai';
     const diffs = (E.DIFF_ORDER || Object.keys(E.DIFF)).map((k) => {
       const d = E.DIFF[k];
       const label = d.tierLabel || d.name;
-      return `<button type="button" class="btn ghost sm${setup.diff === k ? ' on' : ''}" data-diff="${k}">${esc(label)}</button>`;
+      return `<button type="button" class="${setup.diff === k ? 'on' : ''}" data-diff="${k}">${esc(label)}</button>`;
     }).join('');
-    const seats = setup.seats.map((s, i) => {
-      const roleId = E.ROLE_ORDER[i];
+    const localNames = setup.seats.slice(0, setup.playerCount).map((s, i) => {
+      const roleId = E.ROLE_ORDER[i % E.ROLE_ORDER.length];
       const meta = E.ROLES[roleId];
       return `<div class="seat-row" style="--rc:${meta.color}">
         ${roleImg(roleId, 'role-pic seat-pic')}
-        <div class="seat-meta">
-          <b>${esc(meta.name)}</b>
-          <label><input type="checkbox" data-human="${i}" ${s.human ? 'checked' : ''}> Human</label>
-        </div>
-        <input type="text" maxlength="18" data-name="${i}" value="${esc(s.name)}" placeholder="Name">
+        <div class="seat-meta"><b>Player ${i + 1}</b><small>${esc(meta.name)} seat</small></div>
+        <input type="text" maxlength="18" data-name="${i}" value="${esc(s.name)}" placeholder="Player name">
       </div>`;
     }).join('');
 
-    app.innerHTML = `<div class="setup gh">${heroHtml(true)}
+    app.innerHTML = `<div class="setup gh${setupModeClass()}">${heroHtml(true)}
       <div class="setup-card gh-card panel">
         <h2>New journey</h2>
         ${canResume ? `<div class="gh-resume"><div><b>Journey in progress</b><span>${esc(E.STAGES[Math.min(saved.state.stage, E.STAGES.length - 1)].name)} · hope ${saved.state.hope}</span></div><button class="btn" id="resume">Continue</button></div>` : ''}
-        <p>Cooperative board game for 1–4 players (share the fellowship). Computer seats play unused roles.</p>
-        <p><b>Difficulty</b></p>
-        <div class="diff-row" role="group" aria-label="Difficulty">${diffs}</div>
-        <p><b>Seats</b></p>
-        <div class="seats">${seats}</div>
-        <button type="button" class="btn big" id="start">Begin the quest <span class="gh-arrow" aria-hidden="true">»</span></button>
+        <div class="gh-modes" id="mode">
+          <button type="button" data-v="ai" class="gh-mode${mode === 'ai' ? ' on' : ''}"><span>🤖</span><b>Computer</b><small>You and computer allies</small></button>
+          <button type="button" data-v="local" class="gh-mode${mode === 'local' ? ' on' : ''}"><span>📱</span><b>Same device</b><small>1–4 players pass &amp; play</small></button>
+          <button type="button" data-v="online" class="gh-mode${mode === 'online' ? ' on' : ''}"><span>🌐</span><b>Online</b><small>Invite the fellowship</small></button>
+        </div>
+        <div class="field ai-only">
+          <span class="label">Your name</span>
+          <input type="text" maxlength="18" data-name="0" value="${esc(setup.seats[0].name)}" placeholder="Your name" aria-label="Your name">
+        </div>
+        <div class="field local-only">
+          <span class="label">Players on this device</span>
+          ${countSeg('player-count', setup.playerCount, 1, 4)}
+          <p class="muted">Roles are shared among players; pass the device when it is someone else’s turn.</p>
+        </div>
+        <div class="seats local-only">${localNames}</div>
+        <div class="field offline-only">
+          <span class="label">Difficulty</span>
+          <div class="seg diff-row" role="group" aria-label="Difficulty">${diffs}</div>
+        </div>
+        <div class="online-only field"><p class="gh-online-note">Online co-op is not wired up yet. Play with the computer or share one device.</p></div>
+        <button type="button" class="btn big offline-only" id="start">Begin the quest <span class="gh-arrow" aria-hidden="true">»</span></button>
         <div class="gh-links"><a class="btn ghost sm" href="/"><span class="gh-arrow" aria-hidden="true">«</span> Game lobby</a></div>
       </div>
     </div>`;
 
+    app.querySelectorAll('#mode [data-v]').forEach((b) => {
+      b.onclick = () => { setup.mode = b.dataset.v; showSetup(); };
+    });
+    app.querySelectorAll('[data-player-count]').forEach((b) => {
+      b.onclick = () => { setup.playerCount = Number(b.dataset.playerCount); showSetup(); };
+    });
     app.querySelectorAll('[data-diff]').forEach((b) => {
       b.onclick = () => { setup.diff = b.dataset.diff; showSetup(); };
     });
-    app.querySelectorAll('[data-human]').forEach((c) => {
-      c.onchange = () => { setup.seats[Number(c.dataset.human)].human = c.checked; };
-    });
     app.querySelectorAll('[data-name]').forEach((inp) => {
-      inp.onchange = () => { setup.seats[Number(inp.dataset.name)].name = inp.value.slice(0, 18); };
+      const on = () => { setup.seats[Number(inp.dataset.name)].name = inp.value.slice(0, 18); };
+      inp.oninput = on;
+      inp.onchange = on;
     });
     $('#start').onclick = startGame;
     const resume = $('#resume');
