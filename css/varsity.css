@@ -365,11 +365,11 @@ body {
 }
 .vc-venue-stage {
   position: relative;
-  min-height: clamp(210px, 46vw, 340px);
+  min-height: clamp(220px, 50vw, 380px);
   background-color: #1a3a66;
   background-image: var(--venue);
   background-size: cover;
-  background-position: center 42%;
+  background-position: center center;
 }
 .vc-venue-shade {
   position: absolute;
@@ -547,15 +547,121 @@ body {
 }
 .vc-field-ath.active {
   z-index: 6;
-  animation: vc-ath-active 0.9s ease-in-out infinite;
+  animation: vc-ath-active 0.9s ease-in-out infinite, vc-ath-patrol 3.2s ease-in-out infinite;
 }
 .vc-field-ath.active img {
   outline: 3px solid rgba(232, 185, 35, 0.9);
   outline-offset: 2px;
 }
+.vc-field-ath.big-play {
+  animation: vc-ath-big-play 1.1s var(--vc-pop);
+  z-index: 8;
+}
 .vc-field-ath.cheer { animation: vc-ath-cheer 0.8s var(--vc-pop); }
 .vc-field-ath.miss { animation: vc-ath-miss 0.55s ease; }
-.vc-play-has-roster .vc-prop { opacity: 0.22; transform: scale(0.85); }
+@keyframes vc-ath-patrol {
+  0%, 100% { transform: translate(-50%, -50%) translate(0, 0); }
+  25% { transform: translate(-50%, -50%) translate(6px, -5px); }
+  50% { transform: translate(-50%, -50%) translate(-4px, 4px); }
+  75% { transform: translate(-50%, -50%) translate(5px, 3px); }
+}
+@keyframes vc-ath-big-play {
+  0% { transform: translate(-50%, -50%) scale(1); }
+  35% { transform: translate(-50%, -58%) scale(1.18) rotate(-8deg); }
+  70% { transform: translate(-50%, -48%) scale(1.1) rotate(6deg); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+.vc-play-callout {
+  position: absolute;
+  z-index: 9;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%) scale(0.85);
+  opacity: 0;
+  pointer-events: none;
+  text-align: center;
+  padding: 0.55rem 1rem 0.65rem;
+  border-radius: 14px;
+  background: linear-gradient(165deg, rgba(255, 248, 225, 0.96), rgba(240, 211, 106, 0.92));
+  box-shadow: 0 0 0 3px #1f4d8c, 0 12px 28px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.22s ease, transform 0.28s var(--vc-pop);
+}
+.vc-play-callout.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+.vc-play-callout.mega {
+  top: 34%;
+  padding: 0.7rem 1.2rem 0.8rem;
+  box-shadow: 0 0 0 4px #e8b923, 0 16px 36px rgba(0, 0, 0, 0.5);
+}
+.vc-play-callout .vc-play-who {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.85;
+  margin-bottom: 0.15rem;
+}
+.vc-play-callout b {
+  display: block;
+  font-family: "Lilita One", sans-serif, var(--ahrens-ui-font);
+  font-size: clamp(1.35rem, 4.5vw, 1.85rem);
+  color: #0c2240;
+  letter-spacing: 0.02em;
+}
+.vc-play-callout.mega b { font-size: clamp(1.55rem, 5vw, 2.1rem); color: #1f4d8c; }
+.vc-play-callout small {
+  display: block;
+  margin-top: 0.2rem;
+  font-weight: 700;
+  font-size: 0.82rem;
+  opacity: 0.8;
+}
+.vc-field-die {
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  top: 48%;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  font: 800 1.35rem/1 "Lilita One", sans-serif;
+  color: #10233f;
+  background: linear-gradient(160deg, #fff, #dce6f5);
+  box-shadow: 0 4px 0 #1f4d8c, 0 8px 20px rgba(0, 0, 0, 0.35);
+  transform: translate(-50%, -50%);
+  animation: vc-field-die-spin 0.7s ease;
+}
+.vc-field-die.good.land { background: linear-gradient(160deg, #e8ffe8, #1f9d55); color: #fff; }
+.vc-field-die.bad.land { background: linear-gradient(160deg, #ffe8e6, #c7473a); color: #fff; }
+.vc-field-die.land { animation: vc-field-die-land 0.45s var(--vc-pop); }
+@keyframes vc-field-die-spin {
+  0%, 100% { transform: translate(-50%, -50%) rotate(0deg); }
+  50% { transform: translate(-50%, -52%) rotate(18deg) scale(1.05); }
+}
+@keyframes vc-field-die-land {
+  from { transform: translate(-50%, -50%) scale(1.35); }
+  to { transform: translate(-50%, -50%) scale(1); }
+}
+.die-face.ai-auto,
+.die-face.ai-done {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  display: inline-grid;
+  place-items: center;
+  font: 800 1.1rem/1 "Lilita One", sans-serif;
+  box-shadow: 0 3px 0 #1f4d8c;
+}
+.die-face.ai-auto {
+  color: #8fa8c8;
+  background: linear-gradient(160deg, #eef4ff, #c5d4e8);
+}
+.die-face.ai-done { background: linear-gradient(160deg, #fff8e1, #f0d36a); color: #10233f; }
+.vc-play-has-roster .vc-prop { opacity: 0.35; transform: scale(0.9); }
+.vc-venue-stage.vc-live-play .vc-play-has-roster .vc-prop { opacity: 0.5; animation-duration: 1.8s !important; }
 .vc-venue-stage.vc-live-play .vc-field-ath.active { animation-duration: 0.65s; }
 
 @keyframes vc-ath-idle {
