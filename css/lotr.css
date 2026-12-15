@@ -107,6 +107,19 @@ body {
 }
 .log-box li { margin: 0.2rem 0; font-size: 0.9rem; }
 
+/* Setup card is parchment — ghost buttons default to cream-on-dark and go invisible. */
+.setup .btn.ghost {
+  color: var(--ink);
+  background: #fffdf6;
+  box-shadow: inset 0 0 0 2px var(--gh-line);
+}
+.setup .btn.ghost.on,
+.diff-row button.on {
+  color: var(--ink);
+  background: #fff8e1;
+  outline: 3px solid rgba(201, 162, 39, 0.55);
+  box-shadow: inset 0 0 0 2px var(--gh-accent);
+}
 .setup .seats { display: grid; gap: 8px; margin: 0.8rem 0; }
 .seat-row {
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0.55rem 0.7rem;
@@ -117,7 +130,6 @@ body {
   font: inherit;
 }
 .diff-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0.6rem 0 1rem; }
-.diff-row button.on { outline: 3px solid rgba(201,162,39,.55); }
 
 @media (max-width: 560px) {
   .lotr-meters { grid-template-columns: 1fr; }
