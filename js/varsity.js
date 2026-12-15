@@ -247,36 +247,69 @@
     return s;
   }
 
-  const COURT_FORM = {
+  /** Top-down % positions tuned to venue art (goals L/R, hoops L/R, net center, diamond middle). */
+  const COURT_LAYOUT = {
     basketball: {
-      home: [[20, 72], [28, 58], [14, 48], [32, 40], [22, 28]],
-      away: [[80, 72], [72, 58], [86, 48], [68, 40], [78, 28]],
+      ball: [50, 50],
+      goalHome: [11, 50],
+      goalAway: [89, 50],
+      hoopAway: [89, 50],
+      hoopHome: [11, 50],
+      wobble: 2.4,
+      home: [[24, 50], [28, 38], [28, 62], [36, 44], [36, 56]],
+      away: [[76, 50], [72, 38], [72, 62], [64, 44], [64, 56]],
     },
     soccer: {
-      home: [[16, 68], [24, 52], [12, 42], [26, 36], [18, 28]],
-      away: [[84, 68], [76, 52], [88, 42], [74, 36], [82, 28]],
+      ball: [50, 50],
+      goalHome: [7, 50],
+      goalAway: [93, 50],
+      wobble: 2.8,
+      home: [[10, 50], [20, 34], [20, 66], [30, 50], [38, 48]],
+      away: [[90, 50], [80, 34], [80, 66], [70, 50], [62, 52]],
     },
     football: {
-      home: [[22, 64], [30, 52], [16, 44], [34, 38], [24, 32]],
-      away: [[78, 64], [70, 52], [84, 44], [66, 38], [76, 32]],
+      ball: [28, 50],
+      goalHome: [93, 50],
+      goalAway: [7, 50],
+      wobble: 2.2,
+      home: [[22, 50], [26, 42], [26, 58], [30, 36], [30, 64]],
+      away: [[74, 50], [70, 42], [70, 58], [78, 38], [78, 62]],
     },
     flag: {
-      home: [[22, 64], [30, 52], [16, 44], [34, 38], [24, 32]],
-      away: [[78, 64], [70, 52], [84, 44], [66, 38], [76, 32]],
+      ball: [24, 50],
+      goalHome: [92, 50],
+      goalAway: [8, 50],
+      wobble: 3.2,
+      home: [[20, 50], [24, 40], [24, 60], [32, 45], [32, 55]],
+      away: [[76, 50], [72, 40], [72, 60], [68, 46], [68, 54]],
     },
     volleyball: {
-      home: [[26, 78], [34, 62], [20, 50], [38, 42], [28, 32]],
-      away: [[74, 78], [66, 62], [80, 50], [62, 42], [72, 32]],
+      ball: [48, 46],
+      wobble: 2,
+      home: [[38, 34], [38, 50], [38, 66], [26, 42], [26, 58]],
+      away: [[62, 34], [62, 50], [62, 66], [74, 42], [74, 58]],
     },
     baseball: {
-      home: [[24, 70], [32, 58], [18, 48], [36, 42], [26, 34]],
-      away: [[76, 70], [68, 58], [82, 48], [64, 42], [74, 34]],
+      ball: [50, 48],
+      goalHome: [72, 40],
+      goalAway: [72, 40],
+      wobble: 1.4,
+      home: [[50, 48], [50, 58], [58, 50], [54, 40], [42, 50]],
+      away: [[48, 56], [55, 52], [44, 52], [50, 64], [40, 54]],
     },
     softball: {
-      home: [[24, 70], [32, 58], [18, 48], [36, 42], [26, 34]],
-      away: [[76, 70], [68, 58], [82, 48], [64, 42], [74, 34]],
+      ball: [50, 48],
+      goalHome: [70, 38],
+      goalAway: [70, 38],
+      wobble: 1.4,
+      home: [[50, 48], [50, 58], [58, 50], [54, 40], [42, 50]],
+      away: [[48, 56], [54, 52], [45, 52], [50, 64], [41, 54]],
     },
   };
+
+  function courtLayout(vk) {
+    return COURT_LAYOUT[vk] || COURT_LAYOUT.basketball;
+  }
 
   let courtSimRaf = 0;
   let courtSimT0 = 0;
@@ -293,22 +326,22 @@
     courtSimT0 = performance.now();
     const tick = (t) => {
       const dt = (t - courtSimT0) / 1000;
+      const amp = Number(layer.dataset.wobble || 2.5);
       layer.querySelectorAll('.vc-dot').forEach((el) => {
         const bx = Number(el.dataset.bx);
         const by = Number(el.dataset.by);
         const phase = Number(el.dataset.phase || 0);
-        const amp = el.dataset.side === 'home' ? 3.2 : 3.2;
         const ox = Math.sin(dt * 1.15 + phase) * amp;
-        const oy = Math.cos(dt * 1.35 + phase * 1.2) * (amp * 0.65);
+        const oy = Math.cos(dt * 1.35 + phase * 1.2) * (amp * 0.62);
         el.style.left = `${bx + ox}%`;
         el.style.top = `${by + oy}%`;
       });
       const ball = layer.querySelector('.vc-sim-ball');
       if (ball && !ball.classList.contains('vc-sim-ball--strike')) {
         const bx = Number(ball.dataset.bx || 50);
-        const by = Number(ball.dataset.by || 54);
-        ball.style.left = `${bx + Math.sin(dt * 2.1) * 2.5}%`;
-        ball.style.top = `${by + Math.cos(dt * 1.9) * 1.8}%`;
+        const by = Number(ball.dataset.by || 50);
+        ball.style.left = `${bx + Math.sin(dt * 2.1) * (amp * 0.75)}%`;
+        ball.style.top = `${by + Math.cos(dt * 1.9) * (amp * 0.55)}%`;
       }
       courtSimRaf = requestAnimationFrame(tick);
     };
@@ -320,15 +353,22 @@
     if (!layer || !play) return;
     const ball = layer.querySelector('.vc-sim-ball');
     const atk = play.side || 'home';
-    const goals = {
-      home: { x: 86, y: 42 },
-      away: { x: 14, y: 42 },
-    };
-    const hoop = { x: 50, y: 22 };
-    let target = { x: 50, y: 54 };
-    if (play.kind === 'goal' || play.kind === 'td' || play.kind === 'fg') target = goals[atk];
-    else if (play.kind === '3pt' || play.kind === '2pt' || play.kind === 'fastbreak') target = hoop;
-    else if (play.kind === 'homer' || play.kind === 'run') target = atk === 'home' ? goals.home : goals.away;
+    const L = courtLayout(vk);
+    const pt = (xy) => ({ x: xy[0], y: xy[1] });
+    const goalHome = pt(L.goalHome || [93, 50]);
+    const goalAway = pt(L.goalAway || [7, 50]);
+    const hoopHome = pt(L.hoopHome || L.goalHome || [11, 50]);
+    const hoopAway = pt(L.hoopAway || L.goalAway || [89, 50]);
+    let target = { x: L.ball[0], y: L.ball[1] };
+    if (play.kind === 'goal' || play.kind === 'td' || play.kind === 'fg') {
+      target = atk === 'home' ? goalAway : goalHome;
+    } else if (play.kind === '3pt' || play.kind === '2pt' || play.kind === 'fastbreak') {
+      target = atk === 'home' ? hoopAway : hoopHome;
+    } else if (play.kind === 'homer' || play.kind === 'run') {
+      target = pt(L.goalHome || [72, 40]);
+    } else if (play.kind === 'rally' || play.kind === 'set') {
+      target = atk === 'home' ? { x: 56, y: 38 } : { x: 44, y: 38 };
+    }
     if (ball) {
       ball.classList.add('vc-sim-ball--strike');
       ball.style.left = `${target.x}%`;
@@ -356,18 +396,19 @@
 
   function teamCourtSimHtml(m, vk) {
     if (!m) return '';
-    const form = COURT_FORM[vk] || COURT_FORM.basketball;
+    const L = courtLayout(vk);
     const hC = G.state.players[m.homeSeat].color;
     const aC = G.state.players[m.awaySeat].color;
     const dot = (side, xy, i) => {
       const [bx, by] = xy;
       return `<span class="vc-dot vc-dot-${side}" data-side="${side}" data-bx="${bx}" data-by="${by}" data-phase="${i * 1.1}" style="left:${bx}%;top:${by}%;--dc:${side === 'home' ? hC : aC}"></span>`;
     };
-    const homeDots = form.home.map((xy, i) => dot('home', xy, i)).join('');
-    const awayDots = form.away.map((xy, i) => dot('away', xy, i)).join('');
+    const homeDots = L.home.map((xy, i) => dot('home', xy, i)).join('');
+    const awayDots = L.away.map((xy, i) => dot('away', xy, i)).join('');
     const ball = GAME_BALL[vk] || '⚽';
-    return `<div class="vc-court-sim vc-court-${vk}" aria-hidden="true">
-      <span class="vc-sim-ball" data-bx="50" data-by="54">${ball}</span>
+    const [bx, by] = L.ball;
+    return `<div class="vc-court-sim vc-court-${vk}" data-wobble="${L.wobble || 2.5}" aria-hidden="true">
+      <span class="vc-sim-ball" data-bx="${bx}" data-by="${by}">${ball}</span>
       ${homeDots}${awayDots}
     </div>`;
   }
@@ -405,7 +446,7 @@
     const k = venueKey(sportId);
     const ball = GAME_BALL[k] || '⚽';
     const markers = {
-      basketball: '<span class="vc-court-mark vc-hoop" aria-hidden="true"></span>',
+      basketball: '<span class="vc-court-mark vc-hoop vc-hoop-l" aria-hidden="true"></span><span class="vc-court-mark vc-hoop vc-hoop-r" aria-hidden="true"></span>',
       volleyball: '<span class="vc-court-mark vc-net" aria-hidden="true"></span>',
       football: '<span class="vc-court-mark vc-endzone" aria-hidden="true"></span>',
       flag: '<span class="vc-court-mark vc-endzone" aria-hidden="true"></span>',
