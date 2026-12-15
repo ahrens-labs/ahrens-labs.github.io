@@ -454,9 +454,10 @@
         } else if (onGames && slug === 'index') {
             games = false;
             path = '/';
-        } else if (slug && !SHARED_PAGES.has(slug)) {
-            games = false;
         }
+        // Do not send unknown paths from the games host to labs. A stale cached GAME_PAGES
+        // allowlist used to bounce new game URLs (lotr/varsity) labs↔games forever (white holdPage loop).
+        // Labs-only destinations should use absolute ahrenslabs.com links.
         const target = new URL(url.href);
         if (games !== onGames) {
             target.protocol = 'https:';
