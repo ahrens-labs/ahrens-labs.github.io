@@ -27,6 +27,14 @@
     return `<img class="sport-ico" src="/img/varsity/sport-${key}.webp?v=1" alt="" width="36" height="36" loading="lazy">`;
   };
 
+  function venueKey(sportId) {
+    return SPORT_ART[sportId] || 'football';
+  }
+
+  function venueBgUrl(sportId) {
+    return `/img/varsity/venue-${venueKey(sportId)}.webp?v=${VENUE_IMG_V}`;
+  }
+
   const ATHLETE_IMG_V = 4;
   const VENUE_IMG_V = 1;
 
@@ -319,6 +327,7 @@
       const sp = E.SPORTS[sportId];
       const picks = p.roster.filter((a) => E.eligible(a, sportId));
       return `<div class="event-row">
+        <div class="event-venue" style="--venue:url('${venueBgUrl(sportId)}')" role="img" aria-label="${esc(sp.name)} venue"></div>
         <div class="ttl">${sportImg(sportId)} ${esc(sp.name)}</div>
         <div class="pick-grid">${picks.map((a) =>
           `<button type="button" class="dcard-wrap mini-wrap${asg[sportId] === a.id ? ' on' : ''}" data-assign="${sportId}" data-ath="${a.id}" ${locked ? 'disabled' : ''}>
@@ -365,12 +374,18 @@
         <div class="mini-rank">${r.entries.map((e) => `${esc(e.school)} #${e.place} (${e.pts})`).join(' · ')}</div>
       </div>`
     ).join('');
-    return `<div class="board-panel">
+    const venueUrl = venueBgUrl(c.sportId);
+    const sp = E.SPORTS[c.sportId];
+    const venueLine = sp ? esc(sp.name.replace(/^(Boys|Girls)\s/, '')) : 'field';
+    return `<div class="board-panel contest-panel">
       <h2 class="display">Week ${G.state.week} — contest ${ix + 1}/${results.length}</h2>
-      <p>Tap each school's dice to reveal them. When every die is up, advance.</p>
-      <div class="contest-now">
-        <div class="contest-head">${sportImg(c.sportId)} <b>${esc(c.name)}</b></div>
-        ${rows}
+      <p>Live at the ${venueLine} — tap each die to reveal it.</p>
+      <div class="vc-contest-venue" style="--venue:url('${venueUrl}')">
+        <div class="vc-venue-shade" aria-hidden="true"></div>
+        <div class="vc-venue-inner">
+          <div class="contest-head venue-head">${sportImg(c.sportId)} <b>${esc(c.name)}</b></div>
+          <div class="contest-on-field">${rows}</div>
+        </div>
       </div>
       ${done ? `<button type="button" class="btn big" data-act="nextContest">${ix + 1 >= results.length ? 'Finish week → training' : 'Next contest'}</button>` : '<p class="hint">Reveal every die to continue.</p>'}
       ${past ? `<h3 style="margin:1.1rem 0 .4rem">Earlier this week</h3><div class="results">${past}</div>` : ''}

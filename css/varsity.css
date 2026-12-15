@@ -349,10 +349,55 @@ body {
 .mini-rank { font-size: 0.85rem; opacity: 0.9; margin-top: 0.35rem; }
 .contest-now { display: grid; gap: 10px; margin: 0.75rem 0 1rem; }
 .contest-head { display: flex; align-items: center; gap: 0.5rem; font-size: 1.15rem; }
+.contest-head.venue-head {
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  margin-bottom: 0.65rem;
+  font-size: 1.2rem;
+}
+
+.vc-contest-venue {
+  position: relative;
+  margin: 0.65rem 0 1rem;
+  border-radius: 16px;
+  overflow: hidden;
+  min-height: 240px;
+  background-color: #1a3a66;
+  background-image: var(--venue);
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 6px 20px rgba(12, 34, 64, 0.35), inset 0 0 0 2px rgba(255, 255, 255, 0.2);
+}
+.vc-venue-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 22, 42, 0.15) 0%, rgba(8, 22, 42, 0.72) 88%);
+  pointer-events: none;
+}
+.vc-venue-inner {
+  position: relative;
+  z-index: 1;
+  padding: 0.75rem 0.85rem 1rem;
+}
+.contest-on-field { display: grid; gap: 10px; }
+
+.event-venue {
+  width: 100%;
+  height: 120px;
+  border-radius: 12px;
+  margin-bottom: 0.55rem;
+  background-color: #1a3a66;
+  background-image: var(--venue);
+  background-size: cover;
+  background-position: center;
+  box-shadow: inset 0 0 0 2px #c5d4e8;
+}
+
 .contest-entry {
   display: grid; grid-template-columns: 52px 1fr; gap: 0.65rem; align-items: start;
-  padding: 0.7rem 0.8rem; border-radius: 14px; background: #fff;
-  box-shadow: inset 0 0 0 2px #c5d4e8, inset 5px 0 0 var(--sc, #1f4d8c);
+  padding: 0.7rem 0.8rem; border-radius: 14px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.28), inset 0 0 0 2px rgba(255, 255, 255, 0.65), inset 5px 0 0 var(--sc, #1f4d8c);
 }
 .contest-entry .score-line { font-size: 0.88rem; opacity: 0.85; margin: 0.2rem 0 0.45rem; }
 .contest-entry .contest-ath.ma {
