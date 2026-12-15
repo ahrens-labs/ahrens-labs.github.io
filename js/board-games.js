@@ -201,7 +201,7 @@
               : m.game === 'masquerade'
                 ? `Top Favor ⭐${s.favor || 0} of 7`
                 : m.game === 'lotr'
-                  ? `Stage ${r} of ${s.rounds || 8}${s.level ? ` · ${s.level}` : ''}`
+                  ? `Stage ${r} of ${s.rounds || 12}${s.level ? ` · ${s.level}` : ''}`
                   : m.game === 'varsity'
                     ? `Week ${r} of ${s.rounds || 12}`
                     : m.game === 'trifangx'
