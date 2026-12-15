@@ -134,7 +134,7 @@
     const phase = s.phase === 'resolve' ? 'Contest night' : s.phase === 'train' ? 'Training' : s.phase;
     return `<header class="topbar">
       <div class="brand">
-        <img src="/img/varsity-favicon-96.png?v=2" alt="" class="brand-logo" width="46" height="46">
+        <img src="/img/varsity-favicon-96.png?v=3" alt="" class="brand-logo" width="46" height="46">
         <div><h1 class="display">Varsity Cup</h1><small>Week ${s.week} · ${esc(String(phase))}</small></div>
       </div>
       <div class="top-mid"><div class="top-chips"><span class="chip">${esc(G.state.players[mySeat()].name)}</span></div></div>

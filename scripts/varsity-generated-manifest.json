@@ -1,4 +1,13 @@
 {
+  "logo": {
+    "master": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets/varsity-cup-logo-master.jpg",
+    "webp": "/home/matt/git/ahrens-labs.github.io/img/varsity/logo.webp",
+    "favicons": [
+      "/home/matt/git/ahrens-labs.github.io/img/varsity-favicon-48.png",
+      "/home/matt/git/ahrens-labs.github.io/img/varsity-favicon-96.png",
+      "/home/matt/git/ahrens-labs.github.io/img/varsity-icon-180.png"
+    ]
+  },
   "generatedAt": "2026-12-15",
   "assetsDir": "/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets",
   "summary": {

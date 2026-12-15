@@ -12,7 +12,7 @@
     { href: '/masquerade.html?home', name: 'The Masquerade Court', icon: '/img/masquerade-favicon-48.png', page: 'masquerade' },
     { href: '/whiteout.html', name: 'Whiteout Station', icon: '/img/whiteout-favicon-48.png?v=1', page: 'whiteout', adminOnly: true },
     { href: '/lotr?home', name: 'Journey to Mount Doom', icon: '/img/lotr-favicon-48.png?v=2', page: 'lotr', adminOnly: true },
-    { href: '/varsity?home', name: 'Varsity Cup', icon: '/img/varsity-favicon-48.png?v=2', page: 'varsity', adminOnly: true },
+    { href: '/varsity?home', name: 'Varsity Cup', icon: '/img/varsity-favicon-48.png?v=3', page: 'varsity', adminOnly: true },
   ];
   const isAdmin = () => (window.AhrensGamesAdmin && window.AhrensGamesAdmin.isAdmin)
     ? window.AhrensGamesAdmin.isAdmin()
