@@ -15969,8 +15969,9 @@ const trifangxChessCloudBridge = { chessData: null, dataLoaded: false };
           return originalLocalStorage.getItem(key);
         }
         
+        // Early UI reads cosmetics before /api/chess/load finishes; callers already
+        // fall back to defaults (e.g. || 'classic'). Do not warn — it is expected.
         if (!dataLoaded || !cloudChessData) {
-          console.warn('Cloud data not loaded yet, returning null for:', key);
           return null;
         }
         
