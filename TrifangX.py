@@ -38,7 +38,7 @@ except (AttributeError, OSError, ValueError):
 ENABLE_MULTIPROCESSING = False
 
 # Bump when HTTP contract changes (pause/resume `/sync`, etc.) so deploys are easy to verify.
-TRIFANGX_API_VERSION = '20261215-uci-replay-v5'
+TRIFANGX_API_VERSION = '20261215-board-coords-v6'
 
 # Noisy debug prints can dominate runtime on web servers due to log I/O.
 DEBUG_LOGS = True
@@ -220,12 +220,13 @@ def _format_promotion_move_from_source(source_piece, placed_piece, from_row, fro
 
 
 def pos_to_indices(pos):
+    """Algebraic square → board[row][col] (rank 1 = row 0, matches chess.js / FEN)."""
     col = ord(pos[0].lower()) - ord('a')
-    row = 8 - int(pos[1])
+    row = int(pos[1]) - 1
     return row, col
 
 def indices_to_pos(row, col):
-    return chr(ord('a') + col) + str(8 - row)
+    return chr(ord('a') + col) + str(row + 1)
 
 def indices_to_pos_col(col):
     return chr(ord('a') + col)
@@ -1227,12 +1228,8 @@ def _engine_history_matches_client(history):
 
 
 def _client_square_to_indices(square):
-    """Map chess.js / FEN squares to engine board rows (rank 1 → row 0)."""
-    sq = str(square or '').strip().lower()
-    if len(sq) < 2:
-        raise ValueError(f'bad square {square!r}')
-    col = ord(sq[0]) - ord('a')
-    row = int(sq[1]) - 1
+    """Map chess.js / FEN squares to engine board[row][col]."""
+    row, col = pos_to_indices(str(square or '').strip().lower())
     if not (0 <= row < 8 and 0 <= col < 8):
         raise ValueError(f'bad square {square!r}')
     return row, col
@@ -2807,27 +2804,16 @@ def score(board, turn):
 def is_light_square(row, col):
     return (row + col) % 2 == 0
 
-def pos_to_indices(pos):
-    col = ord(pos[0]) - ord('a')
-    row = 8 - int(pos[1])
-    return row, col
-
 def pos_to_indices_col(pos):
     col = ord(pos[0]) - ord('a')
     return col
-
-def indices_to_pos(row, col):
-    col_pos = chr(col + ord('a'))
-    row_pos = str(8 - row)
-    return col_pos + row_pos
 
 def indices_to_pos_col(col):
     col_pos = chr(col + ord('a'))
     return col_pos
 
 def indices_to_pos_row(row):
-    row_pos = str(8 - row)
-    return row_pos
+    return str(row + 1)
 
 def find_king(board, king_color):
     king_symbol = 'K' if king_color == 'w' else 'k'
@@ -3159,7 +3145,7 @@ def convert_to_long_algebraic(move, board, color):
     else:
         for col in range(8):
             print('number')
-            row = 7 - (int(disambig_file) - 1)
+            row = int(disambig_file) - 1
             if board[row][col] == candidate_piece:
                 from_square = indices_to_pos(row, col)
                 return piece_letter + from_square + target_square
@@ -5173,7 +5159,7 @@ def _find_san_from_square(board, piece_letter, to_row, to_col, color, disambig=N
             if disambig:
                 if disambig in 'abcdefgh' and indices_to_pos_col(c) != disambig:
                     continue
-                if disambig in '12345678' and str(8 - r) != disambig:
+                if disambig in '12345678' and str(r + 1) != disambig:
                     continue
             dr = to_row - r
             dc = to_col - c
@@ -5847,7 +5833,7 @@ def best_move_function(board, bots, en_passant):
                                     continue
                                 if disambig in "abcdefgh" and indices_to_pos_col(c) != disambig:
                                     continue
-                                if disambig in "12345678" and str(8 - r) != disambig:
+                                if disambig in "12345678" and str(r + 1) != disambig:
                                     continue
 
                                 dr = row - r
@@ -7420,7 +7406,7 @@ def best_move_black(board, bots, en_passant):
                                     continue
                                 if disambig in "abcdefgh" and indices_to_pos_col(c) != disambig:
                                     continue
-                                if disambig in "12345678" and str(8 - r) != disambig:
+                                if disambig in "12345678" and str(r + 1) != disambig:
                                     continue
 
                                 dr = row - r
