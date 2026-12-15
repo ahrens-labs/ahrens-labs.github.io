@@ -38,7 +38,7 @@ except (AttributeError, OSError, ValueError):
 ENABLE_MULTIPROCESSING = False
 
 # Bump when HTTP contract changes (pause/resume `/sync`, etc.) so deploys are easy to verify.
-TRIFANGX_API_VERSION = '20261215-san-replay-v3'
+TRIFANGX_API_VERSION = '20261215-san-replay-v4'
 
 # Noisy debug prints can dominate runtime on web servers due to log I/O.
 DEBUG_LOGS = True
@@ -1182,7 +1182,7 @@ def start_engine():
 
 
 def _normalize_san_for_engine_replay(san):
-    """Map chess.js SAN (O-O) to engine literals where needed."""
+    """Map chess.js SAN to engine literals for replay / dedup."""
     s = str(san or '').strip()
     if not s:
         return ''
@@ -1190,15 +1190,21 @@ def _normalize_san_for_engine_replay(san):
         return '0-0'
     if s in ('O-O-O', '0-0-0'):
         return '0-0-0'
+    s = re.sub(r'\s+e\.p\.', '', s, flags=re.I)
+    s = re.sub(r'[+#]', '', s)
     return s
 
 
-def _engine_move_already_on_board(move_notation, notation_move):
-    """After /sync replay, game_moves already includes the client’s last ply — do not apply it again on /move."""
-    if not game_moves:
-        return False
+def _engine_move_already_on_board(move_notation, notation_move, client_history=None):
+    """After history replay, the client’s last ply is already on the board — do not apply again on /move."""
     needle = str(notation_move or move_notation or '').strip()
     if not needle:
+        return False
+    if isinstance(client_history, list) and client_history:
+        if len(client_history) == len(game_moves):
+            if _normalize_san_for_engine_replay(client_history[-1]) == _normalize_san_for_engine_replay(needle):
+                return True
+    if not game_moves:
         return False
     last = str(game_moves[-1]).strip()
     if last == needle:
@@ -1235,17 +1241,38 @@ def _replay_san_history(moves):
             if not san:
                 continue
             notation_move = str(raw or san).strip()
-            # chess.js: even ply = white (uppercase), odd = black (lowercase).
-            if i % 2 == 0:
-                if san in ('0-0', '0-0-0'):
-                    players_turn(board, san, san)
+            ply = i + 1
+            try:
+                # chess.js: even ply = white (uppercase), odd = black (lowercase).
+                if i % 2 == 0:
+                    if san in ('0-0', '0-0-0'):
+                        players_turn(board, san, san)
+                    else:
+                        players_turn(board, san, notation_move)
                 else:
-                    players_turn(board, san, notation_move)
-            else:
-                if san in ('0-0', '0-0-0'):
-                    players_turn_white(board, san, san)
-                else:
-                    players_turn_white(board, san, notation_move)
+                    if san in ('0-0', '0-0-0'):
+                        players_turn_white(board, san, san)
+                    else:
+                        players_turn_white(board, san, notation_move)
+            except ValueError as e:
+                raise ValueError(f"Replay ply {ply} ({notation_move}): {e}") from e
+
+
+def _apply_san_for_side(side, next_move, notation_move):
+    if next_move in {'0-0', 'O-O'}:
+        if side == 'w':
+            players_turn(board, '0-0', '0-0')
+        else:
+            players_turn_white(board, '0-0', '0-0')
+    elif next_move in {'0-0-0', 'O-O-O'}:
+        if side == 'w':
+            players_turn(board, '0-0-0', '0-0-0')
+        else:
+            players_turn_white(board, '0-0-0', '0-0-0')
+    elif side == 'w':
+        players_turn(board, next_move, notation_move)
+    else:
+        players_turn_white(board, next_move, notation_move)
 
 
 @app.route('/sync', methods=['POST'])
@@ -1433,44 +1460,28 @@ def _compute_engine_move_reply(move_notation, color, client_history=None):
     """Run one engine reply using current module globals (board, etc.)."""
     with _engine_stdout_context():
         _resync_engine_from_client_history(client_history)
-        notation_move = None
-        if move_notation:
-            notation_move = move_notation.strip()
-            cleaned_move = clean_move(move_notation)
-            if len(cleaned_move) == 4 and move_notation != '0-0-0':
-                move_notation = convert_to_long_algebraic(cleaned_move, board, color[0])
+        notation_move = move_notation.strip() if move_notation else None
         skip_player_apply = bool(
-            move_notation and _engine_move_already_on_board(move_notation, notation_move)
+            move_notation and _engine_move_already_on_board(move_notation, notation_move, client_history)
         )
-        return_move = None
-        if color == 'white':
-            if move_notation and not skip_player_apply:
-                if move_notation in {'0-0', 'O-O'}:
-                    players_turn(board, '0-0', '0-0')
-                elif move_notation in {'0-0-0', 'O-O-O'}:
-                    players_turn(board, '0-0-0', '0-0-0')
-                else:
-                    next_move = move_notation.strip()
-                    players_turn(board, next_move, notation_move)
-            return_move = best_move_black(board, 'false', 'false')
-            if return_move:
-                cleaned_return = clean_move(return_move)
-                if len(cleaned_return) == 5 and return_move not in {'0-0-0', '0-0'}:
-                    return_move = convert_long_move(return_move)
-        else:
-            if move_notation and not skip_player_apply:
-                if move_notation in {'0-0', 'O-O'}:
-                    players_turn_white(board, '0-0', '0-0')
-                elif move_notation in {'0-0-0', 'O-O-O'}:
-                    players_turn_white(board, '0-0-0', '0-0-0')
-                else:
-                    next_move = move_notation.strip()
-                    players_turn_white(board, next_move, notation_move)
+        if move_notation and not skip_player_apply:
+            mover = 'w' if (len(game_moves) % 2 == 0) else 'b'
+            next_move = move_notation.strip()
+            cleaned_move = clean_move(next_move)
+            if len(cleaned_move) == 4 and next_move not in ('0-0-0', 'O-O-O'):
+                long_mv = convert_to_long_algebraic(cleaned_move, board, mover)
+                if long_mv:
+                    next_move = long_mv
+            _apply_san_for_side(mover, next_move, notation_move)
+        side_to_move = 'w' if (len(game_moves) % 2 == 0) else 'b'
+        if side_to_move == 'w':
             return_move = best_move_function(board, 'false', 'false')
-            if return_move:
-                cleaned_return = clean_move(return_move)
-                if len(cleaned_return) == 5 and return_move not in {'0-0-0', '0-0'}:
-                    return_move = convert_long_move(return_move)
+        else:
+            return_move = best_move_black(board, 'false', 'false')
+        if return_move:
+            cleaned_return = clean_move(return_move)
+            if len(cleaned_return) == 5 and return_move not in {'0-0-0', '0-0'}:
+                return_move = convert_long_move(return_move)
     return return_move
 
 
