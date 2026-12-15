@@ -38,7 +38,7 @@ except (AttributeError, OSError, ValueError):
 ENABLE_MULTIPROCESSING = False
 
 # Bump when HTTP contract changes (pause/resume `/sync`, etc.) so deploys are easy to verify.
-TRIFANGX_API_VERSION = '20261215-recapture-v2'
+TRIFANGX_API_VERSION = '20261215-san-replay-v3'
 
 # Noisy debug prints can dominate runtime on web servers due to log I/O.
 DEBUG_LOGS = True
@@ -1219,10 +1219,8 @@ def _engine_history_matches_client(history):
 
 
 def _resync_engine_from_client_history(history):
-    """Replay client history when takebacks or desync left game_moves ahead of the board."""
+    """Replay client SAN on each /move so the board always matches chess.js."""
     if not isinstance(history, list) or not history or len(history) > 500:
-        return
-    if _engine_history_matches_client(history):
         return
     reset_engine_state()
     _replay_san_history(history)
@@ -1237,17 +1235,17 @@ def _replay_san_history(moves):
             if not san:
                 continue
             notation_move = str(raw or san).strip()
-            # chess.js white/black SAN map to these handlers (names are inverted vs side).
+            # chess.js: even ply = white (uppercase), odd = black (lowercase).
             if i % 2 == 0:
-                if san in ('0-0', '0-0-0'):
-                    players_turn_white(board, san, san)
-                else:
-                    players_turn_white(board, san, notation_move)
-            else:
                 if san in ('0-0', '0-0-0'):
                     players_turn(board, san, san)
                 else:
                     players_turn(board, san, notation_move)
+            else:
+                if san in ('0-0', '0-0-0'):
+                    players_turn_white(board, san, san)
+                else:
+                    players_turn_white(board, san, notation_move)
 
 
 @app.route('/sync', methods=['POST'])
@@ -1448,12 +1446,12 @@ def _compute_engine_move_reply(move_notation, color, client_history=None):
         if color == 'white':
             if move_notation and not skip_player_apply:
                 if move_notation in {'0-0', 'O-O'}:
-                    players_turn_white(board, '0-0', '0-0')
+                    players_turn(board, '0-0', '0-0')
                 elif move_notation in {'0-0-0', 'O-O-O'}:
-                    players_turn_white(board, '0-0-0', '0-0-0')
+                    players_turn(board, '0-0-0', '0-0-0')
                 else:
                     next_move = move_notation.strip()
-                    players_turn_white(board, next_move, notation_move)
+                    players_turn(board, next_move, notation_move)
             return_move = best_move_black(board, 'false', 'false')
             if return_move:
                 cleaned_return = clean_move(return_move)
@@ -1462,12 +1460,12 @@ def _compute_engine_move_reply(move_notation, color, client_history=None):
         else:
             if move_notation and not skip_player_apply:
                 if move_notation in {'0-0', 'O-O'}:
-                    players_turn(board, '0-0', '0-0')
+                    players_turn_white(board, '0-0', '0-0')
                 elif move_notation in {'0-0-0', 'O-O-O'}:
-                    players_turn(board, '0-0-0', '0-0-0')
+                    players_turn_white(board, '0-0-0', '0-0-0')
                 else:
                     next_move = move_notation.strip()
-                    players_turn(board, next_move, notation_move)
+                    players_turn_white(board, next_move, notation_move)
             return_move = best_move_function(board, 'false', 'false')
             if return_move:
                 cleaned_return = clean_move(return_move)
@@ -5011,6 +5009,71 @@ def convert_move(board, to_row, to_col, piece, color):
     # Default return if piece not found
     return None, None
 
+
+def _path_clear(board, from_row, from_col, to_row, to_col):
+    dr = to_row - from_row
+    dc = to_col - from_col
+    step_r = 0 if dr == 0 else (1 if dr > 0 else -1)
+    step_c = 0 if dc == 0 else (1 if dc > 0 else -1)
+    rr, cc = from_row + step_r, from_col + step_c
+    while (rr, cc) != (to_row, to_col):
+        if board[rr][cc] != '0':
+            return False
+        rr += step_r
+        cc += step_c
+    return True
+
+
+def _find_san_from_square(board, piece_letter, to_row, to_col, color, disambig=None):
+    """Resolve from-square for SAN when convert_move() is ambiguous or fails."""
+    if not piece_letter:
+        return convert_move(board, to_row, to_col, 'p', color)
+    pl = piece_letter.lower()
+    target = piece_letter.upper() if color == 'w' else piece_letter.lower()
+    dest = board[to_row][to_col]
+    enemies = set('pnbrqk') if color == 'w' else set('PNBRQK')
+    candidates = []
+    for r in range(8):
+        for c in range(8):
+            if board[r][c] != target:
+                continue
+            if disambig:
+                if disambig in 'abcdefgh' and indices_to_pos_col(c) != disambig:
+                    continue
+                if disambig in '12345678' and str(8 - r) != disambig:
+                    continue
+            dr = to_row - r
+            dc = to_col - c
+            ok = False
+            if pl == 'n':
+                ok = (abs(dr), abs(dc)) in {(2, 1), (1, 2)}
+            elif pl == 'k':
+                ok = max(abs(dr), abs(dc)) == 1
+            elif pl == 'r':
+                ok = (dr == 0 or dc == 0) and (dr != 0 or dc != 0)
+                if ok:
+                    ok = _path_clear(board, r, c, to_row, to_col)
+            elif pl == 'b':
+                ok = abs(dr) == abs(dc) and dr != 0
+                if ok:
+                    ok = _path_clear(board, r, c, to_row, to_col)
+            elif pl == 'q':
+                ok = (dr == 0 or dc == 0 or abs(dr) == abs(dc)) and (dr != 0 or dc != 0)
+                if ok:
+                    ok = _path_clear(board, r, c, to_row, to_col)
+            if ok:
+                candidates.append((r, c))
+    if not candidates:
+        return None, None
+    if len(candidates) == 1:
+        return candidates[0]
+    if dest in enemies:
+        for r, c in candidates:
+            if _path_clear(board, r, c, to_row, to_col):
+                return r, c
+    return candidates[0]
+
+
 def extract_moves(pgn_str):
     pattern = r'\b(?:O-O-O|O-O|0-0-0|0-0|[a-hRNBQK][a-h1-8x=+#]*)\b'
     moves = re.findall(pattern, pgn_str)
@@ -5349,6 +5412,8 @@ def players_turn(board, next_move, notation_move):
             row, col = pos_to_indices(pos)
             from_row, from_col = convert_move(board, row, col, piece.lower(), 'w')
             if from_row is None or from_col is None:
+                from_row, from_col = _find_san_from_square(board, piece, row, col, 'w', disambig)
+            if from_row is None or from_col is None:
                 raise ValueError(f"Could not find piece for move: {next_move}")
             best_move = [from_row, from_col, row, col]
         if len(best_move) < 4:
@@ -5464,6 +5529,8 @@ def players_turn_white(board, next_move, notation_move):
             pos = str(to_col) + str(to_row)
             row, col = pos_to_indices(pos)
             from_row, from_col = convert_move(board, row, col, piece.lower(), 'b')
+            if from_row is None or from_col is None:
+                from_row, from_col = _find_san_from_square(board, piece, row, col, 'b', disambig)
             if from_row is None or from_col is None:
                 raise ValueError(f"Could not find piece for move: {next_move}")
             best_move = [from_row, from_col, row, col]
