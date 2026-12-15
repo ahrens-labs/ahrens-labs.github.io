@@ -10,6 +10,15 @@
   const session = () => read('ahrenslabs_sessionId') || '';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const $ = (sel, r = document) => r.querySelector(sel);
+  const em = (emoji) => {
+    const cps = [...String(emoji || '')]
+      .map((c) => c.codePointAt(0))
+      .filter((cp) => cp && cp !== 0xfe0f)
+      .map((cp) => cp.toString(16))
+      .join('-');
+    if (!cps) return '';
+    return `<img class="em-img" alt="" width="20" height="20" src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/${cps}.png">`;
+  };
 
   const topRow = (extra = '') =>
     `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby"><span class="gh-arrow" aria-hidden="true">«</span> <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${extra}</div>`;
@@ -140,7 +149,7 @@
       const sp = E.SPORTS[sportId];
       const picks = p.roster.filter((a) => E.eligible(a, sportId));
       return `<div class="event-row">
-        <div class="ttl"><span class="em" aria-hidden="true">${sp.icon}</span> ${esc(sp.name)}</div>
+        <div class="ttl">${em(sp.icon)} ${esc(sp.name)}</div>
         <div class="pick-grid">${picks.map((a) =>
           `<button type="button" class="${asg[sportId] === a.id ? 'on' : ''}" data-assign="${sportId}" data-ath="${a.id}" ${locked ? 'disabled' : ''}>
             ${esc(a.name)} <small>(${E.athleteScore(a, sportId)})</small>
@@ -161,7 +170,7 @@
 
   function renderResultsTrain() {
     const res = (G.state.lastResults || []).map((r) =>
-      `<div class="res-card"><b><span class="em" aria-hidden="true">${r.icon}</span> ${esc(r.name)}</b>
+      `<div class="res-card"><b>${em(r.icon)} ${esc(r.name)}</b>
         <table><thead><tr><th>#</th><th>School</th><th>Athlete</th><th>Score</th><th>Pts</th></tr></thead>
         <tbody>${r.entries.map((e) =>
           `<tr><td>${e.place}</td><td>${esc(e.school)}</td><td>${esc(e.athlete)}</td><td>${e.total}</td><td>${e.pts}</td></tr>`

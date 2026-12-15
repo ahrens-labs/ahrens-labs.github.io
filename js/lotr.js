@@ -10,6 +10,16 @@
   const session = () => read('ahrenslabs_sessionId') || '';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const $ = (sel, r = document) => r.querySelector(sel);
+  /** Color-emoji fonts often tofu on Linux; Twemoji PNGs always paint. */
+  const em = (emoji) => {
+    const cps = [...String(emoji || '')]
+      .map((c) => c.codePointAt(0))
+      .filter((cp) => cp && cp !== 0xfe0f)
+      .map((cp) => cp.toString(16))
+      .join('-');
+    if (!cps) return '';
+    return `<img class="em-img" alt="" width="20" height="20" src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/${cps}.png">`;
+  };
 
   const topRow = (extra = '') =>
     `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby"><span class="gh-arrow" aria-hidden="true">«</span> <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${extra}</div>`;
@@ -134,7 +144,7 @@
       const meta = E.ROLES[r.role];
       const dead = r.wounds >= 3;
       return `<div class="role-card" style="border-top:4px solid ${meta.color};opacity:${dead ? 0.45 : 1}">
-        <div class="nm"><span class="em" aria-hidden="true">${meta.icon}</span> ${esc(meta.name)}</div>
+        <div class="nm">${em(meta.icon)} ${esc(meta.name)}</div>
         <div class="meta">${esc(s.players[r.seat].name)}${s.players[r.seat].ai ? ' · AI' : ''} · wounds ${r.wounds}/3</div>
         <div class="gear">${(r.gear || []).map((g) => `<span class="chip" title="${esc(g.text)}">${esc(g.name)}</span>`).join('') || '<span class="chip">no gear</span>'}</div>
       </div>`;
@@ -211,7 +221,7 @@
     ).join('');
     const seats = setup.seats.map((s, i) =>
       `<div class="seat-row">
-        <b><span class="em" aria-hidden="true">${E.ROLES[E.ROLE_ORDER[i]].icon}</span> ${esc(E.ROLES[E.ROLE_ORDER[i]].name)}</b>
+        <b>${em(E.ROLES[E.ROLE_ORDER[i]].icon)} ${esc(E.ROLES[E.ROLE_ORDER[i]].name)}</b>
         <label><input type="checkbox" data-human="${i}" ${s.human ? 'checked' : ''}> Human</label>
         <input type="text" maxlength="18" data-name="${i}" value="${esc(s.name)}" placeholder="Name">
       </div>`
