@@ -75,21 +75,41 @@ body {
 .seat-crest { width: 52px; height: 52px; }
 .school-card b { display: block; font-size: 1.05rem; }
 .school-card .pts { font: 800 1.5rem/1 "Lilita One", var(--ahrens-ui-font), sans-serif; color: #f0d36a; }
+.school-card .pts.muted-sm { font-size: 0.78rem; font-weight: 700; font-family: inherit; color: rgba(255,255,255,.92); }
 .sport-ico {
-  width: 36px; height: 36px; border-radius: 50%; object-fit: cover; vertical-align: -0.45em;
+  width: 28px; height: 28px; border-radius: 50%; object-fit: cover; vertical-align: middle; flex: none;
   box-shadow: 0 0 0 2px rgba(31,77,140,.2); background: #fff;
 }
+.sport-ico.sm { width: 22px; height: 22px; }
+.sport-ico.lg { width: 36px; height: 36px; }
+.vc-sport-line { display: inline-flex; align-items: center; gap: 0.45rem; }
+.vc-sport-name { font-weight: 800; }
+.vc-all-sports { font-weight: 800; font-size: 0.8rem; }
 .res-card .sport-ico { box-shadow: 0 0 0 2px rgba(255,255,255,.25); background: #fff; }
 .event-row .ttl { display: flex; align-items: center; gap: 0.45rem; }
 
+.vc-dash {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+@media (min-width: 720px) {
+  .vc-dash { grid-template-columns: 1fr 1fr; align-items: start; }
+  .vc-dash .standings { margin-bottom: 0; }
+  .vc-dash .calendar { margin-bottom: 0; }
+}
 .calendar {
-  display: flex; gap: 6px; overflow-x: auto; padding: 0.4rem 0 0.8rem; margin-bottom: 8px;
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end;
+  padding: 0.5rem 0.65rem; border-radius: 14px;
+  background: rgba(255,255,255,.88); box-shadow: inset 0 0 0 2px rgba(31,77,140,.18);
 }
 .week-pip {
-  flex: 0 0 auto; width: 64px; text-align: center; padding: 0.45rem 0.3rem; border-radius: 12px;
-  background: rgba(255,255,255,.9); font-weight: 800; font-size: 0.85rem; color: var(--ink);
-  box-shadow: inset 0 0 0 2px rgba(31,77,140,.25);
+  flex: 0 0 auto; width: 52px; text-align: center; padding: 0.35rem 0.25rem 0.4rem; border-radius: 10px;
+  background: rgba(255,255,255,.95); font-weight: 800; font-size: 0.72rem; color: var(--ink);
+  box-shadow: inset 0 0 0 2px rgba(31,77,140,.22);
 }
+.week-pip .wp-num { display: block; line-height: 1.2; }
+.week-pip .wp-ico { display: flex; justify-content: center; margin-top: 2px; }
 .week-pip.on { background: #f0d36a; box-shadow: inset 0 0 0 3px #1f4d8c; }
 .week-pip.done { opacity: 0.55; }
 
@@ -140,6 +160,20 @@ body {
 .vc-app button.dcard-wrap.on .mini.held {
   box-shadow: 0 0 0 3px var(--gh-accent), 0 6px 14px rgba(0, 0, 0, 0.18);
   background: linear-gradient(180deg, #fff, color-mix(in srgb, var(--gh-accent) 12%, #fff));
+}
+.vc-app button.dcard-wrap.on .dcard.held-stash {
+  box-shadow: 0 0 0 3px #2e7d32, 0 6px 14px rgba(0, 0, 0, 0.18);
+  background: linear-gradient(180deg, #fff, #e8f5e9);
+}
+.vc-app button.dcard-wrap.on .dcard.held-discard {
+  box-shadow: 0 0 0 3px #c62828, 0 6px 14px rgba(0, 0, 0, 0.18);
+  background: linear-gradient(180deg, #fff, #ffebee);
+}
+.vc-app button.dcard-wrap.on .dcard.held-main {
+  box-shadow: 0 0 0 3px var(--gh-accent), 0 6px 14px rgba(0, 0, 0, 0.18);
+}
+.vc-app button.dcard-wrap.on .dcard.held-gear {
+  box-shadow: 0 0 0 3px #2e7d32, 0 0 0 6px rgba(46, 125, 50, 0.25), 0 6px 14px rgba(0, 0, 0, 0.18);
 }
 
 .vc-app .dcard {
@@ -195,10 +229,16 @@ body {
 }
 .vc-m-row {
   display: grid;
-  grid-template-columns: 72px repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(64px, 80px) repeat(3, minmax(0, 1fr));
   gap: 8px;
   align-items: stretch;
   perspective: 800px;
+}
+@media (max-width: 520px) {
+  .vc-m-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vc-m-row .deck-back { grid-column: 1 / -1; min-height: 52px; flex-direction: row; gap: 8px; }
 }
 .vc-market-dino .deck-back {
   position: relative;
@@ -217,7 +257,8 @@ body {
   box-shadow: 0 2px 0 #061428, calc(var(--stack, 0) * 1px) calc(var(--stack, 0) * 1.5px) 0 -1px #1f4d8c;
   font-weight: 800;
 }
-.vc-market-dino .deck-back small { font-size: 0.75rem; opacity: 0.9; }
+.vc-market-dino .deck-back .deck-lbl { font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: 0.95rem; }
+.vc-market-dino .deck-back small { font-size: 0.72rem; opacity: 0.9; font-weight: 700; }
 .vc-market-slot { min-width: 0; text-align: center; }
 .vc-market-slot .dcard-wrap { width: 100%; }
 .vc-market-slot.empty {
@@ -239,34 +280,53 @@ body {
 }
 .vc-app button.dcard-wrap:hover:not(:disabled) .dcard.pick .dc-art img { transform: scale(1.08); }
 
-.vc-app .dc-head { display: flex; flex-direction: column; }
+.vc-app .dc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 2.1rem;
+  padding-top: 2px;
+}
 .vc-app .dc-name {
   font-family: "Lilita One", sans-serif, var(--ahrens-ui-font);
-  font-size: 0.98rem;
+  font-size: 0.92rem;
   line-height: 1.15;
   min-width: 0;
-  padding-right: 18px;
+  flex: 1;
+  padding-right: 4px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .vc-app .dc-name.long { font-size: 0.82rem; line-height: 1.4; }
 .vc-app .dc-pts {
-  position: absolute;
-  top: -10px;
-  right: -9px;
-  z-index: 2;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
+  flex: none;
+  min-width: 34px;
+  padding: 2px 5px 3px;
+  border-radius: 10px;
   display: grid;
-  place-items: center;
+  justify-items: center;
+  line-height: 1;
   background: radial-gradient(circle at 35% 30%, #fff59d, #fbc02d 65%, #f57f17);
   font-family: "Lilita One", sans-serif, var(--ahrens-ui-font);
-  font-size: 1.05rem;
   color: #4a2c00;
   box-shadow: 0 2px 0 #c77c00;
 }
+.vc-app .dc-pts small {
+  font-size: 0.48rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+}
+.vc-app .dc-pts b { font-size: 1rem; font-weight: 400; }
+.vc-app .dc-pts-coach {
+  background: linear-gradient(180deg, #e1bee7, #8e24aa);
+  color: #fff;
+  box-shadow: 0 2px 0 #4a148c;
+  min-width: 42px;
+}
+.vc-app .dc-pts-coach small { font-size: 0.52rem; text-transform: uppercase; }
 .vc-app .dc-art {
   position: relative;
   width: 100%;
@@ -294,21 +354,19 @@ body {
   pointer-events: none;
 }
 .vc-app button.dcard-wrap:hover .dcard.pick .dc-art::after { animation: vcShine 0.8s ease; }
-.vc-app .dc-price {
+.vc-app .dc-sports {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
-  background: #eef4ff;
+  gap: 6px;
+  background: #fff8e1;
   border-radius: 8px;
-  padding: 2px 7px;
-  font-size: 0.86rem;
-  line-height: 1.5;
+  padding: 3px 7px;
+  font-size: 0.78rem;
+  line-height: 1.4;
 }
-.vc-app .dc-price small { font-size: 0.7rem; font-weight: 700; color: var(--vc-muted); }
-.vc-app .dc-price.specialty { background: #fff8e1; margin-bottom: -2px; }
-.vc-app .dc-price .spec-line { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; font-weight: 800; }
-.vc-app .dc-price .spec-line .sport-ico { width: 22px; height: 22px; }
+.vc-app .dc-sports-lbl { font-size: 0.65rem; font-weight: 800; text-transform: uppercase; color: var(--vc-muted); flex: none; }
+.vc-app .dc-sports .spec-line { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 3px; justify-content: flex-end; }
 .vc-app .dcard.specialist,
 .vc-app .mini.specialist { box-shadow: 0 0 0 3px var(--gh-accent), 0 4px 0 rgba(15, 35, 63, 0.16), 0 8px 16px rgba(12, 34, 64, 0.12); }
 .vc-app .dc-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -334,12 +392,15 @@ body {
   top: -9px;
   left: 10px;
   z-index: 1;
-  font-size: 0.66rem;
-  font-weight: 700;
-  background: #0c2240;
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--tc);
   color: #fff;
-  padding: 0.05rem 0.45rem;
+  padding: 0.08rem 0.5rem;
   border-radius: 6px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
 }
 
 .vc-app .mini {
@@ -512,8 +573,16 @@ body {
 .train-grid { margin: 0.5rem 0; }
 .stat-train { margin-top: 0.65rem; }
 .log-box {
-  border-radius: 14px; padding: 0.75rem 0.9rem; background: rgba(255,255,255,.88); max-height: 150px; overflow: auto; color: var(--ink);
+  border-radius: 14px; padding: 0.75rem 0.9rem; background: rgba(255,255,255,.88); color: var(--ink);
 }
+.log-box.vc-log { padding: 0.5rem 0.9rem; }
+.log-box.vc-log summary {
+  cursor: pointer;
+  font-weight: 700;
+  list-style: none;
+}
+.log-box.vc-log summary::-webkit-details-marker { display: none; }
+.log-box.vc-log[open] ul { max-height: 140px; overflow: auto; margin: 0.5rem 0 0; padding-left: 1.1rem; }
 .log-box li { margin: 0.2rem 0; font-size: 0.88rem; }
 
 /* Light panels — default ghost pale text is invisible there. */
@@ -1244,8 +1313,37 @@ body {
   margin-top: 0.12rem;
 }
 
-.vc-now-sport { margin-top: 0.5rem; font-weight: 700; }
-.vc-cal .week-pip span { display: block; font-size: 0.85rem; }
+.vc-now-sport {
+  flex: 1 1 100%;
+  margin-top: 4px;
+  padding-top: 0.45rem;
+  border-top: 2px dashed rgba(31, 77, 140, 0.2);
+  font-weight: 700;
+}
+.vc-hand-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 0.75rem;
+}
+.vc-hand-head h3 { margin: 0; }
+.vc-pick-mode { display: flex; flex-wrap: wrap; gap: 6px; }
+.vc-pick-mode .btn.on {
+  background: #1f4d8c;
+  color: #fff;
+  box-shadow: inset 0 0 0 2px #0c2240;
+}
+.vc-hand-hint { margin: 0.35rem 0 0.5rem; font-size: 0.82rem; }
+.vc-build-actions,
+.board-panel .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 0.85rem;
+}
+.vc-compete-lead { margin: 0.35rem 0; }
 .vc-mini-log { font-size: 0.82rem; margin: 0.5rem 0; padding-left: 1.1rem; }
 .vc-coach-chip { display: inline-block; padding: 0.15rem 0.45rem; margin: 0 0.2rem; border-radius: 999px; background: #6b3a8c22; font-size: 0.75rem; font-weight: 700; }
 .muted-sm { font-size: 0.78rem; opacity: 0.85; }

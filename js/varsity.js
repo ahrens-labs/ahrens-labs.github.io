@@ -22,10 +22,22 @@
     const key = SCHOOL_ART[i] || SCHOOL_ART[i % SCHOOL_ART.length];
     return `<img class="${cls}" src="/img/varsity/school-${key}.webp?v=1" alt="" width="48" height="48" loading="lazy">`;
   };
-  const sportImg = (sportId) => {
-    const sp = E.SPORTS[sportId];
+  const sportArtKey = (sportId) => {
     const key = SPORT_ART[sportId] || 'football';
-    return sp ? `${sp.icon} <img class="sport-ico" src="/img/varsity/sport-${key === 'cheer' ? 'volleyball' : key}.webp?v=1" alt="" width="28" height="28" loading="lazy">` : '';
+    return key === 'cheer' ? 'volleyball' : key;
+  };
+
+  const sportIconHtml = (sportId, size = 'md') => {
+    const sp = E.SPORTS[sportId];
+    if (!sp) return '';
+    const cls = size === 'sm' ? 'sport-ico sm' : size === 'lg' ? 'sport-ico lg' : 'sport-ico';
+    return `<img class="${cls}" src="/img/varsity/sport-${sportArtKey(sportId)}.webp?v=1" alt="" width="28" height="28" loading="lazy" title="${esc(sp.name)}">`;
+  };
+
+  const sportLabelHtml = (sportId) => {
+    const sp = E.SPORTS[sportId];
+    if (!sp) return '';
+    return `<span class="vc-sport-line">${sportIconHtml(sportId, 'md')}<span class="vc-sport-name">${esc(sp.name)}</span></span>`;
   };
 
   const TYPE_STYLE = {
@@ -35,7 +47,7 @@
     coach: { label: 'Coach', cls: 't-coach' },
   };
 
-  let buildUi = { stash: new Set(), discard: new Set() };
+  let buildUi = { stash: new Set(), discard: new Set(), pickMode: 'stash' };
   let playUi = { main: null, gear: null };
 
   function cardAccent(d) {
@@ -44,13 +56,12 @@
   }
 
   function sportScopeHtml(d) {
-    if (!d.sports || !d.sports.length) return '<b>All sports</b>';
+    if (!d.sports || !d.sports.length) return '<span class="vc-all-sports">Any sport</span>';
     const week = G && G.state ? E.weekSport(G.state) : null;
     return d.sports.slice(0, 4).map((sid) => {
       const sp = E.SPORTS[sid];
-      const key = SPORT_ART[sid] || 'football';
       const hit = week && sid === week;
-      return `<span class="vc-sport-chip${hit ? ' spec' : ''}" title="${esc(sp?.name || sid)}">${sp?.icon || ''}<img class="sport-ico xs" src="/img/varsity/sport-${key === 'cheer' ? 'volleyball' : key}.webp?v=1" alt=""></span>`;
+      return `<span class="vc-sport-chip${hit ? ' spec' : ''}" title="${esc(sp?.name || sid)}">${sportIconHtml(sid, 'sm')}</span>`;
     }).join('');
   }
 
@@ -67,16 +78,17 @@
     const weekSport = G && G.state ? E.weekSport(G.state) : null;
     const specialist = d.sports && weekSport && d.sports.includes(weekSport);
     const pts = d.strength != null
-      ? `<div class="dc-pts" title="Strength">${d.strength}</div>`
-      : (d.type === 'coach' ? '<div class="dc-pts" title="Coach">★</div>' : '');
-    const badge = `<span class="dc-tag">${ts.label}</span>`;
+      ? `<div class="dc-pts" title="Contest strength"><small>STR</small><b>${d.strength}</b></div>`
+      : (d.type === 'coach' ? '<div class="dc-pts dc-pts-coach" title="Coach — stays on your sideline"><small>Coach</small></div>' : '');
+    const heldExtra = opts.heldRole === 'stash' ? ' held-stash' : opts.heldRole === 'discard' ? ' held-discard' : '';
+    const heldExtraMain = opts.heldRole === 'main' ? ' held-main' : opts.heldRole === 'gear' ? ' held-gear' : '';
     const ab = d.ability ? esc(d.ability.text || '') : '';
-    const inner = `<div class="dcard ${ts.cls} pick${sel ? ' held' : ''}${specialist ? ' specialist' : ''}" title="${esc(d.name)}">
-      ${badge}
+    const inner = `<div class="dcard ${ts.cls} pick${sel ? ' held' : ''}${heldExtra}${heldExtraMain}${specialist ? ' specialist' : ''}" title="${esc(d.name)}">
+      <span class="dc-tag">${ts.label}</span>
       <div class="dc-head"><div class="dc-name ${nameCls}">${esc(d.name)}</div>${pts}</div>
       <div class="dc-art" style="--sc:${sc}"><img src="${art}" alt="" loading="lazy" draggable="false"></div>
-      <div class="dc-price specialty"><small>Sports</small><span class="spec-line">${sportScopeHtml(d)}</span></div>
-      <div class="dc-ab"><span class="dc-type">${ts.label}</span>${ab}</div>
+      <div class="dc-sports"><span class="dc-sports-lbl">Sport</span><span class="spec-line">${sportScopeHtml(d)}</span></div>
+      <div class="dc-ab">${ab || '<span class="muted-sm">No special text</span>'}</div>
     </div>`;
     if (opts.noBtn) return inner;
     return `<button type="button" class="dcard-wrap${sel}" data-card="${card.uid}" ${dis ? 'disabled' : ''}>${inner}</button>`;
@@ -233,7 +245,7 @@
     const r = E.apply(G.state, who, a);
     if (!r.ok) { toast(esc(r.error || 'Not allowed.')); return; }
     G.moved = true;
-    buildUi = { stash: new Set(), discard: new Set() };
+    buildUi = { stash: new Set(), discard: new Set(), pickMode: 'stash' };
     playUi = { main: null, gear: null };
     tick();
   }
@@ -251,8 +263,9 @@
     return `<div class="calendar vc-cal">${G.state.calendar.map((w) => {
       const cls = w.week === G.state.week ? 'on' : w.week < G.state.week ? 'done' : '';
       const sp = E.SPORTS[w.sportId];
-      return `<div class="week-pip ${cls}" title="${esc(sp?.name || '')}">W${w.week}<span>${sp?.icon || ''}</span></div>`;
-    }).join('')}<div class="vc-now-sport">${sportImg(sportId)} <b>${esc(E.SPORTS[sportId]?.name || '')}</b></div></div>`;
+      const ico = sp ? sportIconHtml(w.sportId, 'sm') : '';
+      return `<div class="week-pip ${cls}" title="${esc(sp?.name || '')}"><span class="wp-num">Wk ${w.week}</span><span class="wp-ico">${ico}</span></div>`;
+    }).join('')}<div class="vc-now-sport">${sportLabelHtml(sportId)}</div></div>`;
   }
 
   function marketHtml() {
@@ -263,7 +276,7 @@
     return `<div class="market vc-market-dino"><div class="m-title">Build market</div>
       <div class="m-row vc-m-row">
         <div class="deck-back" style="--stack:${Math.min(6, G.state.deck.length)}" title="${G.state.deck.length} cards in deck">
-          <span>🏆</span><small>${G.state.deck.length}</small>
+          <span class="deck-lbl">Deck</span><small>${G.state.deck.length} left</small>
         </div>
         ${slots}
       </div>
@@ -275,9 +288,12 @@
     const p = G.state.players[seat];
     const locked = G.state._buildLocks[seat];
     const stashMax = E.STASH_MAX;
-    const hand = (p.hand || []).map((c) =>
-      cardHtml(c, { selected: buildUi.stash.has(c.uid) || buildUi.discard.has(c.uid) })
-    ).join('');
+    const hand = (p.hand || []).map((c) => {
+      let heldRole = null;
+      if (buildUi.stash.has(c.uid)) heldRole = 'stash';
+      else if (buildUi.discard.has(c.uid)) heldRole = 'discard';
+      return cardHtml(c, { selected: !!heldRole, heldRole });
+    }).join('');
     const stashNote = p.stash && p.stash.length ? `<p class="hint">Waiting next week: ${p.stash.length} stashed.</p>` : '';
     if (locked) {
       return `<div class="board-panel"><h2 class="display">Hand locked</h2><p>Waiting for other schools…</p>${stashNote}</div>`;
@@ -287,7 +303,14 @@
       <p>Stash up to <b>${stashMax}</b> cards for next week, then discard up to <b>2</b> and draw from the deck or market. Finish with exactly <b>5</b> cards.</p>
       ${stashNote}
       ${marketHtml()}
-      <h3>Your hand (${p.hand.length}/5)</h3>
+      <div class="vc-hand-head">
+        <h3>Your hand (${p.hand.length}/5)</h3>
+        <div class="vc-pick-mode" role="group" aria-label="What selected cards mean">
+          <button type="button" class="btn sm ghost${buildUi.pickMode === 'stash' ? ' on' : ''}" data-build-mode="stash">Mark to stash</button>
+          <button type="button" class="btn sm ghost${buildUi.pickMode === 'discard' ? ' on' : ''}" data-build-mode="discard">Mark to discard</button>
+        </div>
+      </div>
+      <p class="hint vc-hand-hint">Tap cards in your hand using the mode above (stash saves cards for next week; discard replaces them from the deck or market).</p>
       <div class="card-grid vc-hand">${hand}</div>
       <div class="actions vc-build-actions">
         <button type="button" class="btn sm" data-build="stash">Stash selected (${buildUi.stash.size})</button>
@@ -318,11 +341,15 @@
       const d = E.cardDef(c);
       const mainSel = playUi.main === c.uid;
       const gearSel = playUi.gear === c.uid;
-      return cardHtml(c, { selected: mainSel || gearSel });
+      let heldRole = null;
+      if (gearSel) heldRole = 'gear';
+      else if (mainSel) heldRole = 'main';
+      return cardHtml(c, { selected: mainSel || gearSel, heldRole });
     }).join('');
     return `<div class="board-panel">
       <h2 class="display">Round ${round + 1} of ${E.ROUNDS_PER_WEEK}</h2>
-      <p>${sportImg(sportId)} Play one card: <b>Player</b> (optional Gear), <b>Event</b>, or <b>Coach</b>. Players + d6 vs rival — winner scores using ${esc(E.SPORTS[sportId]?.name || 'sport')} rules.</p>
+      <p class="vc-compete-lead">${sportLabelHtml(sportId)} Contest strength plus a d6 vs your rival; the winner scores using this week’s sport table.</p>
+      <p class="hint">Select a <b>Player</b>, <b>Event</b>, or <b>Coach</b> as your play. You may also select one <b>Gear</b> to attach to a Player.</p>
       ${coaches ? `<p>Coaches in play: ${coaches}</p>` : ''}
       <ul class="vc-mini-log">${results}</ul>
       <div class="card-grid vc-hand">${hand}</div>
@@ -351,10 +378,9 @@
     else if (G.state.phase === 'over') body = renderOver();
 
     app.innerHTML = `${playTopbar()}<div class="vc-app">
-      ${standingsHtml()}
-      ${calendarHtml()}
+      <div class="vc-dash">${standingsHtml()}${calendarHtml()}</div>
       ${body}
-      <div class="log-box"><b>Season log</b><ul>${G.state.log.slice(0, 12).map((l) => `<li>${esc(l.text)}</li>`).join('')}</ul></div>
+      <details class="log-box vc-log"><summary><b>Season log</b></summary><ul>${G.state.log.slice(0, 12).map((l) => `<li>${esc(l.text)}</li>`).join('')}</ul></details>
     </div>`;
 
     app.querySelectorAll('[data-card]').forEach((b) => {
@@ -366,10 +392,19 @@
         const card = p.hand.find((c) => c.uid === uid);
         const d = E.cardDef(card);
         if (G.state.phase === 'build') {
-          if (buildUi.discard.has(uid)) buildUi.discard.delete(uid);
-          else if (buildUi.stash.has(uid)) buildUi.stash.delete(uid);
-          else if (buildUi.stash.size < E.STASH_MAX) buildUi.stash.add(uid);
-          else buildUi.discard.add(uid);
+          if (buildUi.discard.has(uid)) {
+            buildUi.discard.delete(uid);
+          } else if (buildUi.stash.has(uid)) {
+            buildUi.stash.delete(uid);
+          } else if (buildUi.pickMode === 'stash' && buildUi.stash.size < E.STASH_MAX) {
+            buildUi.stash.add(uid);
+          } else if (buildUi.pickMode === 'discard' && buildUi.discard.size < 2) {
+            buildUi.discard.add(uid);
+          } else if (buildUi.pickMode === 'stash' && buildUi.discard.size < 2) {
+            buildUi.discard.add(uid);
+          } else {
+            toast(buildUi.pickMode === 'stash' ? 'Stash is full — switch to discard or clear a card.' : 'You can only mark 2 cards to discard.');
+          }
           render();
           return;
         }
@@ -383,6 +418,13 @@
           }
           render();
         }
+      };
+    });
+
+    app.querySelectorAll('[data-build-mode]').forEach((b) => {
+      b.onclick = () => {
+        buildUi.pickMode = b.dataset.buildMode === 'discard' ? 'discard' : 'stash';
+        render();
       };
     });
 
