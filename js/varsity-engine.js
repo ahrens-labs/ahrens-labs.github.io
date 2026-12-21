@@ -63,9 +63,7 @@
         p._buildDiscardUsed = true;
         return;
       }
-      if (p._buildStashDone == null) {
-        p._buildStashDone = !!(p._buildStash && p._buildStash.length);
-      }
+      if (p._buildStashDone == null) p._buildStashDone = false;
       if (p._buildDiscardUsed == null) p._buildDiscardUsed = false;
     });
   }
@@ -681,11 +679,15 @@
       if (a.t === 'stash') {
         if (p._buildStashDone) return false;
         const uids = a.uids || [];
+        const draws = a.draws || [];
         if (p.hand.length !== HAND_SIZE) return false;
-        if (!uids.length) return true;
+        if (!uids.length) return !draws.length;
         const room = buildStashRoom(state, seat);
         if (uids.length > room || uids.length > STASH_MAX) return false;
+        if (draws.length !== uids.length) return false;
+        if (p.hand.length - uids.length + draws.length > HAND_SIZE) return false;
         if (drawableCount(state) < uids.length) return false;
+        if (!legalDraws(state, draws)) return false;
         return uids.every((u) => findInHand(p, u)) && uids.length === new Set(uids).size;
       }
       if (a.t === 'discardDraw') {
@@ -697,17 +699,7 @@
         if (p.hand.length - disc.length + draws.length > HAND_SIZE) return false;
         if (!disc.every((u) => findInHand(p, u))) return false;
         if (drawableCount(state) < disc.length) return false;
-        const usedMarket = new Set();
-        for (const dr of draws) {
-          if (!dr || dr.source === 'deck') continue;
-          if (dr.source !== 'market') return false;
-          const slot = dr.slot;
-          if (slot == null || slot < 0 || slot >= MARKET_SIZE) return false;
-          if (usedMarket.has(slot)) return false;
-          if (!state.market[slot]) return false;
-          usedMarket.add(slot);
-        }
-        return true;
+        return legalDraws(state, draws);
       }
       if (a.t === 'reopenDiscard') {
         return p._buildStashDone && !state._buildLocks[seat] && p._buildDiscardUsed;
@@ -766,17 +758,42 @@
     return state.deck.length + state.market.filter(Boolean).length + state.discard.length;
   }
 
-  function drawReplacement(state, p) {
-    let card = drawFromDeck(state);
-    if (!card) {
-      const slot = state.market.findIndex(Boolean);
+  function legalDraws(state, draws) {
+    const usedMarket = new Set();
+    for (const dr of draws) {
+      if (!dr || dr.source === 'deck') continue;
+      if (dr.source !== 'market') return false;
+      const slot = dr.slot;
+      if (slot == null || slot < 0 || slot >= MARKET_SIZE) return false;
+      if (usedMarket.has(slot)) return false;
+      if (!state.market[slot]) return false;
+      usedMarket.add(slot);
+    }
+    return true;
+  }
+
+  function drawFromPick(state, dr) {
+    if (dr && dr.source === 'market' && dr.slot != null && state.market[dr.slot]) {
+      const card = state.market.splice(dr.slot, 1)[0];
+      refillMarket(state);
+      return card;
+    }
+    return drawFromDeck(state);
+  }
+
+  function aiDrawPicks(state, count) {
+    const draws = [];
+    const used = new Set();
+    for (let i = 0; i < count; i++) {
+      const slot = state.market.findIndex((c, si) => c && !used.has(si));
       if (slot >= 0) {
-        card = state.market.splice(slot, 1)[0];
-        refillMarket(state);
+        used.add(slot);
+        draws.push({ source: 'market', slot });
+      } else {
+        draws.push({ source: 'deck' });
       }
     }
-    if (card) p.hand.push(card);
-    return card;
+    return draws;
   }
 
   function applyBuildAction(state, seat, a) {
@@ -797,10 +814,10 @@
         removed.push(c);
       }
       p._buildStash = (p._buildStash || []).concat(removed);
-      for (let i = 0; i < removed.length; i++) {
-        if (!drawReplacement(state, p)) {
-          return { ok: false, error: 'Could not draw a replacement card.' };
-        }
+      for (const dr of a.draws || []) {
+        const card = drawFromPick(state, dr);
+        if (!card) return { ok: false, error: 'Could not draw a replacement card.' };
+        p.hand.push(card);
       }
       if (p.hand.length !== HAND_SIZE) return { ok: false, error: 'Hand size error after stash.' };
       p._buildStashDone = true;
@@ -814,13 +831,7 @@
       }
       disc.forEach((c) => state.discard.push(c));
       (a.draws || []).forEach((dr) => {
-        let card = null;
-        if (dr && dr.source === 'market' && dr.slot != null && state.market[dr.slot]) {
-          card = state.market.splice(dr.slot, 1)[0];
-          refillMarket(state);
-        } else {
-          card = drawFromDeck(state);
-        }
+        const card = drawFromPick(state, dr);
         if (card) p.hand.push(card);
       });
       p._buildDiscardUsed = true;
@@ -971,20 +982,20 @@
         }).slice(0, Math.min(room, STASH_MAX));
         if (room > 0 && sportCards.length && drawableCount(state) >= sportCards.length
           && acts.some((a) => a.t === 'stash')) {
-          return { t: 'stash', uids: sportCards.map((c) => c.uid) };
+          const uids = sportCards.map((c) => c.uid);
+          return { t: 'stash', uids, draws: aiDrawPicks(state, uids.length) };
         }
         return { t: 'stash', uids: [] };
       }
       if (!p._buildDiscardUsed) {
         const weak = p.hand.slice().sort((a, b) => cardValueForSport(a, sportId) - cardValueForSport(b, sportId));
         const toDrop = weak.slice(0, Math.min(2, weak.length));
-        if (toDrop.length && state.deck.length + state.market.filter(Boolean).length > 0) {
-          const draws = toDrop.map((_, i) => {
-            const slot = state.market.findIndex(Boolean);
-            if (slot >= 0) return { source: 'market', slot };
-            return { source: 'deck' };
-          });
-          return { t: 'discardDraw', discardUids: toDrop.map((c) => c.uid), draws };
+        if (toDrop.length && drawableCount(state) > 0) {
+          return {
+            t: 'discardDraw',
+            discardUids: toDrop.map((c) => c.uid),
+            draws: aiDrawPicks(state, toDrop.length),
+          };
         }
         return { t: 'discardDraw', discardUids: [], draws: [] };
       }

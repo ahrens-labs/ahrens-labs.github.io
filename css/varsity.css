@@ -262,6 +262,7 @@ body {
 .vc-market-dino .deck-back .deck-lbl { font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: 0.95rem; }
 .vc-market-dino .deck-back small { font-size: 0.72rem; opacity: 0.9; font-weight: 700; }
 .vc-market-slot { min-width: 0; text-align: center; }
+.vc-market-pick-btn { margin: 0.35rem auto 0; display: block; max-width: 100%; }
 .vc-market-slot .dcard-wrap { width: 100%; }
 .vc-market-slot.empty {
   border: 2px dashed #aab;
@@ -1473,6 +1474,16 @@ body {
   flex: 1;
 }
 .vc-draw-pick-opts .btn.sm { font-size: 0.75rem; padding: 0.35rem 0.55rem; }
+.vc-market-dino button.deck-back.deck-pick-btn {
+  cursor: pointer;
+  border: none;
+  font: inherit;
+  color: inherit;
+}
+.vc-market-dino button.deck-back.deck-pick-btn:focus-visible {
+  outline: 2px solid var(--vc-accent, #3d7dd6);
+  outline-offset: 3px;
+}
 .vc-market-dino .deck-back.picked,
 .vc-market-slot.picked {
   outline: 3px solid rgba(232, 185, 35, 0.65);
