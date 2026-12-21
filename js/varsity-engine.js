@@ -68,6 +68,28 @@
     });
   }
 
+  function competeSub(state) {
+    if (!state || state.phase !== 'compete') return null;
+    return state.competeSub || 'play';
+  }
+
+  function healCompeteState(state) {
+    if (!state || state.phase !== 'compete') return;
+    if (!state.competeSub) state.competeSub = 'play';
+    const sub = competeSub(state);
+    if (sub === 'play' && state.players.every((p) => p._ready)) {
+      state.competeSub = 'roll';
+      state.players.forEach((_, i) => ensureCoachContestD6(state, i));
+      tryFinishRollPhase(state);
+      return;
+    }
+    if (state.competeSub === 'roll') {
+      state.players.forEach((_, i) => ensureCoachContestD6(state, i));
+      tryFinishRollPhase(state);
+    }
+    if (state.competeSub === 'score' && allScoreRollsDone(state)) tryFinishScorePhase(state);
+  }
+
   function migrateState(state) {
     if (!state || state.v >= SAVE_V) return;
     normalizeBuildFlags(state);
@@ -745,7 +767,7 @@
       return needsScoreRoll(state, seat);
     }
     if (state.phase === 'compete') {
-      if (state.competeSub !== 'play') return false;
+      if (competeSub(state) !== 'play') return false;
       if (p._ready) return false;
       if (a.t === 'play') {
         if (!a.mainUid || !findInHand(p, a.mainUid)) return false;
@@ -804,18 +826,80 @@
   }
 
   function aiDrawPicks(state, count) {
+    const sportId = weekSport(state);
     const draws = [];
     const used = new Set();
     for (let i = 0; i < count; i++) {
-      const slot = state.market.findIndex((c, si) => c && !used.has(si));
-      if (slot >= 0) {
-        used.add(slot);
-        draws.push({ source: 'market', slot });
+      let pickSlot = -1;
+      let pickV = -99;
+      state.market.forEach((c, si) => {
+        if (!c || used.has(si)) return;
+        const v = cardValueForSport(c, sportId);
+        if (v > pickV) { pickV = v; pickSlot = si; }
+      });
+      if (pickSlot >= 0 && pickV >= 5) {
+        used.add(pickSlot);
+        draws.push({ source: 'market', slot: pickSlot });
       } else {
         draws.push({ source: 'deck' });
       }
     }
     return draws;
+  }
+
+  function aiScorePlay(state, seat, action, sportId, round) {
+    const p = state.players[seat];
+    const main = findInHand(p, action.mainUid);
+    const md = def(main);
+    if (!md) return -999;
+    let v = cardValueForSport(main, sportId);
+    if (action.gearUid) {
+      const gd = def(findInHand(p, action.gearUid));
+      if (gd) v += (sportBonus(gd, sportId) ? 3.5 : 2) + 1;
+    }
+    if (md.type === 'player') {
+      v += 3.2;
+      const ab = md.ability;
+      if (ab?.k === 'clutch' && round >= 3) v += 2.2;
+      if (ab?.k === 'late' && round >= 2) v += 1.5;
+      if (ab?.k === 'round_even' && round % 2 === 1) v += 1;
+      if (md.strength >= 8 && round < 2) v -= 0.75;
+    } else if (md.type === 'event') {
+      v += 2.6;
+      const ab = md.ability;
+      if (ab?.k === 'round5' && round >= 4) v += 5;
+      if (ab?.k === 'boost_self' && sportBonus(md, sportId)) v += 1.5;
+      if (ab?.k === 'weaken') v += 1.2;
+    } else if (md.type === 'coach') {
+      const coachCount = (p.coaches || []).length;
+      v = 4 + (round <= 1 ? 2.5 : round <= 3 ? 1 : -0.5);
+      if (coachCount >= 2) v -= 5;
+      if (coachCount === 0) v += 1;
+      v += 2.5;
+    }
+    return v;
+  }
+
+  function aiPickPlay(state, seat) {
+    const sportId = weekSport(state);
+    const round = state.round || 0;
+    const acts = actionsFor(state, seat).filter((a) => legal(state, seat, a) && a.t === 'play');
+    if (!acts.length) {
+      const fallback = state.players[seat].hand.find((c) => {
+        const d = def(c);
+        if (!d) return false;
+        if (d.type === 'player') return playerEligibleForSport(d, sportId);
+        return true;
+      }) || state.players[seat].hand[0];
+      return fallback ? { t: 'play', mainUid: fallback.uid } : null;
+    }
+    let best = acts[0];
+    let bestV = -Infinity;
+    acts.forEach((a) => {
+      const sc = aiScorePlay(state, seat, a, sportId, round);
+      if (sc > bestV) { bestV = sc; best = a; }
+    });
+    return best;
   }
 
   function applyBuildAction(state, seat, a) {
@@ -925,6 +1009,7 @@
       p._ready = true;
       if (state.players.every((x) => x._ready)) {
         state.competeSub = 'roll';
+        state.players.forEach((_, i) => ensureCoachContestD6(state, i));
         tryFinishRollPhase(state);
       }
       return { ok: true };
@@ -968,7 +1053,7 @@
     if (state.phase === 'compete' && state.competeSub === 'score' && needsScoreRoll(state, seat)) {
       out.push({ t: 'rollScore' });
     }
-    if (state.phase === 'compete' && state.competeSub === 'play' && !state.players[seat]._ready) {
+    if (state.phase === 'compete' && competeSub(state) === 'play' && !state.players[seat]._ready) {
       const p = state.players[seat];
       const sportId = weekSport(state);
       p.hand.forEach((c) => {
@@ -1012,7 +1097,8 @@
       const pick = (a) => (legal(state, seat, a) ? a : null);
       if (!p._buildDiscardUsed) {
         const weak = p.hand.slice().sort((a, b) => cardValueForSport(a, sportId) - cardValueForSport(b, sportId));
-        const toDrop = weak.slice(0, Math.min(2, weak.length));
+        const dropCandidates = weak.filter((c) => cardValueForSport(c, sportId) < 6);
+        const toDrop = dropCandidates.slice(0, Math.min(2, dropCandidates.length));
         if (toDrop.length && drawableCount(state) >= toDrop.length) {
           const a = pick({
             t: 'discardDraw',
@@ -1051,20 +1137,33 @@
     if (state.phase === 'compete' && state.competeSub === 'score') {
       return { t: 'rollScore' };
     }
-    if (state.phase === 'compete') {
-      const plays = acts.filter((a) => a.t === 'play');
-      let best = plays[0];
-      let bestV = -1;
-      plays.forEach((a) => {
-        const main = findInHand(state.players[seat], a.mainUid);
-        let v = cardValueForSport(main, sportId);
-        if (a.gearUid) v += 2;
-        if (def(main)?.type === 'event') v += 1;
-        if (v > bestV) { bestV = v; best = a; }
-      });
-      return best;
+    if (state.phase === 'compete' && competeSub(state) === 'play') {
+      return aiPickPlay(state, seat);
     }
     return acts[0];
+  }
+
+  function advanceAiCompete(state, seat) {
+    if (state.phase !== 'compete') return false;
+    const sub = competeSub(state);
+    if (sub === 'roll') {
+      const a = { t: 'rollD6' };
+      return legal(state, seat, a) ? apply(state, seat, a).ok : false;
+    }
+    if (sub === 'score') {
+      const a = { t: 'rollScore' };
+      return legal(state, seat, a) ? apply(state, seat, a).ok : false;
+    }
+    if (sub === 'reveal') {
+      const a = { t: 'ackReveal' };
+      return legal(state, seat, a) ? apply(state, seat, a).ok : false;
+    }
+    if (sub === 'play' && !state.players[seat]._ready) {
+      const a = aiPickPlay(state, seat);
+      if (!a) return false;
+      return legal(state, seat, a) ? apply(state, seat, a).ok : false;
+    }
+    return false;
   }
 
   function topUpPlayerHand(state, seat) {
@@ -1101,6 +1200,7 @@
   }
 
   function runComputers(state, maxSteps = 400) {
+    healCompeteState(state);
     for (let k = 0; k < maxSteps && state.phase !== 'over'; k++) {
       const seat = waitingOn(state).find((s) => state.players[s] && state.players[s].ai);
       if (seat == null) break;
@@ -1110,11 +1210,16 @@
         const r = apply(state, seat, a);
         progressed = r.ok;
         if (!r.ok && state.phase === 'build') progressed = advanceAiBuild(state, seat);
+        if (!r.ok && state.phase === 'compete') progressed = advanceAiCompete(state, seat);
       } else if (state.phase === 'build') {
         progressed = advanceAiBuild(state, seat);
+      } else if (state.phase === 'compete') {
+        progressed = advanceAiCompete(state, seat);
       }
       if (!progressed) break;
+      if (state.phase === 'compete') healCompeteState(state);
     }
+    healCompeteState(state);
     if (state.phase === 'build') {
       state.players.forEach((p, i) => {
         if (p.ai && !state._buildLocks[i]) advanceAiBuild(state, i);
@@ -1137,6 +1242,7 @@
     newGame,
     migrateState,
     normalizeBuildFlags,
+    healCompeteState,
     needsD6Roll,
     needsScoreRoll,
     scoreRollsNeeded,

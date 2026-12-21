@@ -5,6 +5,7 @@
   const Cards = window.VarsityCards;
   const app = document.querySelector('#app');
   const SAVE_KEY = 'varsity.save';
+  const SCHOOL_NAME_KEY = 'varsity.schoolName';
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
   const session = () => read('ahrenslabs_sessionId') || '';
@@ -482,7 +483,7 @@
         <img src="/img/varsity-favicon-96.png?v=3" alt="" class="brand-logo" width="46" height="46">
         <div><h1 class="display">Varsity Cup</h1><small>Week ${s.week} · ${esc(phaseLabel)}</small></div>
       </div>
-      <div class="top-mid"><div class="top-chips"><span class="chip">${esc(G.state.players[uiSeat()].name)}</span></div></div>
+      <div class="top-mid"><div class="top-chips"><span class="chip">${esc(G.state.players[humanSeat()].name)}</span></div></div>
       <div class="top-actions">
         <button type="button" class="btn ghost sm" data-act="home" title="Return to setup">🏆<span class="bt"> New season</span></button>
         <a class="btn ghost sm" href="/" title="Lobby"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""><span class="bt"> Lobby</span></a>
@@ -526,7 +527,23 @@
   }
 
   let G = null;
-  const defaultName = () => (read('ahrenslabs_username') || 'Northridge High').slice(0, 22);
+  const storedSchoolName = () => {
+    const s = read(SCHOOL_NAME_KEY);
+    return s && String(s).trim() ? String(s).trim().slice(0, 22) : '';
+  };
+  const defaultName = () => storedSchoolName() || E.SCHOOL_NAMES[0] || 'Northridge High';
+  const persistSchoolName = (name) => {
+    const n = String(name || '').trim().slice(0, 22);
+    if (!n) return;
+    try { localStorage.setItem(SCHOOL_NAME_KEY, n); } catch { /* ignore */ }
+  };
+  const applyStoredSchoolName = (state) => {
+    if (!state?.players?.length) return;
+    const stored = storedSchoolName();
+    if (!stored) return;
+    const hs = state.players.findIndex((p) => p && !p.ai);
+    if (hs >= 0) state.players[hs].name = stored;
+  };
   let setup = {
     mode: 'ai',
     schoolCount: 4,
@@ -547,6 +564,8 @@
     if (!g || g.mode !== 'local' || !g.state || g.state.phase === 'over') return false;
     if (g.state.v < E.SAVE_V && E.migrateState) E.migrateState(g.state);
     if (E.normalizeBuildFlags) E.normalizeBuildFlags(g.state);
+    if (E.healCompeteState) E.healCompeteState(g.state);
+    applyStoredSchoolName(g.state);
     return g.state.v === E.SAVE_V && Array.isArray(g.state.deck);
   };
   const lastStatus = (gid) => (gid && window.BoardSaves ? window.BoardSaves.status('varsity', gid) : 'here');
@@ -1171,6 +1190,8 @@
 
   function render() {
     if (!G) return showSetup();
+    if (E.healCompeteState) E.healCompeteState(G.state);
+    applyStoredSchoolName(G.state);
     let body = '';
     if (G.state.phase === 'build') body = renderBuild();
     else if (G.state.phase === 'compete') body = renderCompete();
@@ -1395,7 +1416,7 @@
       const human = setup.mode === 'local' || (setup.mode === 'ai' && i === 0);
       players.push({ name: schoolNameForSeat(i), ai: !human });
     }
-    if (setup.mode === 'ai') write('ahrenslabs_username', players[0].name);
+    persistSchoolName(schoolNameForSeat(0));
     return players;
   }
 
@@ -1443,7 +1464,10 @@
     app.querySelectorAll('[data-school-count]').forEach((b) => { b.onclick = () => { setup.schoolCount = Number(b.dataset.schoolCount); showSetup(); }; });
     app.querySelectorAll('[data-player-count]').forEach((b) => { b.onclick = () => { setup.playerCount = Number(b.dataset.playerCount); showSetup(); }; });
     app.querySelectorAll('[data-name]').forEach((inp) => {
-      const on = () => { setup.seats[Number(inp.dataset.name)].name = inp.value.slice(0, 22); };
+      const on = () => {
+        setup.seats[Number(inp.dataset.name)].name = inp.value.slice(0, 22);
+        if (Number(inp.dataset.name) === 0) persistSchoolName(inp.value);
+      };
       inp.oninput = on; inp.onchange = on;
     });
     $('#start').onclick = startGame;
