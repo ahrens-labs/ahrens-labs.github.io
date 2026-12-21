@@ -88,6 +88,47 @@
     return phrase ? `when this week's sport is ${phrase}` : '';
   }
 
+  function eventAbilityShort(d, a) {
+    const v = a.v;
+    const wk = sportNamesPhrase(d);
+    const tag = wk ? ` · ${wk}` : '';
+    switch (a.k) {
+      case 'boost_self':
+        return `+${v || 2} STR this round${tag}`;
+      case 'round5':
+        return `Round 5: +${v || 4} STR`;
+      case 'behind':
+        return `+${v || 3} STR if behind${tag}`;
+      case 'weaken':
+        return `Foe −${v || 1} STR${tag}`;
+      case 'cap':
+        return `Foe player max 7 STR${tag}`;
+      case 'win_tie':
+        return `+${v || 1} STR, win ties${tag}`;
+      default:
+        break;
+    }
+    if (a.text && a.text.length <= 52 && !wk) return a.text;
+    if (a.text && a.text.length <= 44) return a.text;
+    return null;
+  }
+
+  function abilityShort(d) {
+    const a = d.ability;
+    if (!a) return d.type === 'player' ? 'No special ability' : '';
+    if (d.type === 'event') {
+      const line = eventAbilityShort(d, a);
+      if (line) return line;
+    }
+    if (a.text && a.text.length <= 52) return a.text;
+    const long = explainAbility(d);
+    let line = long.split(/\s*\(/)[0].trim();
+    const dot = line.indexOf('. ');
+    if (dot > 0 && dot < 48) line = line.slice(0, dot + 1);
+    if (line.length > 52) line = `${line.slice(0, 49)}…`;
+    return line;
+  }
+
   function explainAbility(d) {
     const a = d.ability;
     if (!a) {
@@ -201,8 +242,7 @@
   }
 
   function abilityCardLine(d) {
-    const line = explainAbility(d);
-    return line.length > 92 ? `${line.slice(0, 89)}…` : line;
+    return abilityShort(d);
   }
 
   function cardDetailBullets(d) {
