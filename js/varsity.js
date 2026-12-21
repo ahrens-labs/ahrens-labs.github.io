@@ -80,7 +80,7 @@
 
   function cardTypeHelp(type) {
     const m = {
-      player: 'Contest card — played in a round. Your strength plus a d6 is compared to your rival. Winning scores points using this week\'s sport table.',
+      player: 'Contest card — played in a round. Boys players only in boys sports; girls only in girls sports. Your strength plus a d6 is compared to your rival.',
       event: 'One-round trick — played instead of a player. No printed strength; only the effect below plus your d6. Themed sport tags change bonus size on matching weeks.',
       gear: 'Equipment — not played alone. Select a player to play, then attach one gear from your hand for its bonus.',
       coach: 'Sideline hire — played to your bench. Coaches stay active and boost your team while they remain in play.',
@@ -273,9 +273,13 @@
     if (d.type === 'coach') {
       out.push('Playing this hires the coach to your sideline (no printed strength; your d6 still counts for the round).');
     }
+    if (d.type === 'player') {
+      const g = d.gender === 'g' ? 'Girls' : 'Boys';
+      out.push(`${g} athlete — can only be played in ${g.toLowerCase()} sports this week.`);
+    }
     if (d.sports && d.sports.length && d.type === 'player') {
-      out.push(`Sport tag — specialist bonus applies when this week's sport is: ${sportNamesPhrase(d)}.`);
-    } else if (d.type === 'player') out.push('No sport tags — always eligible; some bonuses still depend on the weekly sport.');
+      out.push(`Specialist bonus when this week's sport is: ${sportNamesPhrase(d)}.`);
+    } else if (d.type === 'player') out.push('No sport tags — eligible in any boys or girls week (by athlete gender).');
     if (d.type === 'gear' && d.sports && d.sports.length) {
       out.push(`Gear bonus is full ${whenWeekIs(d)} (otherwise reduced or zero depending on gear).`);
     }
@@ -336,6 +340,11 @@
     }).join('');
   }
 
+  function playerWeekEligible(d) {
+    if (!d || d.type !== 'player' || !G) return true;
+    return E.playerEligibleForSport(d, E.weekSport(G.state));
+  }
+
   function cardHtml(card, opts = {}) {
     const d = E.cardDef(card);
     if (!d) return '';
@@ -348,6 +357,16 @@
     const sc = cardAccent(d);
     const weekSport = G && G.state ? E.weekSport(G.state) : null;
     const specialist = d.sports && weekSport && d.sports.includes(weekSport);
+    const weekOk = d.type !== 'player' || playerWeekEligible(d);
+    const ineligible = d.type === 'player' && weekSport && !weekOk;
+    const genderCls = d.type === 'player' && d.gender ? ` g-${d.gender}` : '';
+    const look = d.type === 'player' && d.look ? d.look : null;
+    const lookStyle = look
+      ? `--pl-hue:${look.hue}deg;--pl-sat:${look.sat};--pl-pos:${look.posY}%;`
+      : '';
+    const genderBadge = d.type === 'player' && d.gender
+      ? `<span class="dc-gender" title="${d.gender === 'g' ? 'Girls athlete' : 'Boys athlete'}">${d.gender === 'g' ? 'G' : 'B'}</span>`
+      : '';
     const pts = d.type === 'player' && d.strength != null
       ? `<div class="dc-pts" title="Contest strength"><small>STR</small><b>${d.strength}</b></div>`
       : '';
@@ -359,16 +378,17 @@
     const sportsRow = showSportsRow
       ? `<div class="dc-sports"><span class="dc-sports-lbl">Sport</span><span class="spec-line">${sportScopeHtml(d)}</span></div>`
       : '';
-    const inner = `<div class="dcard ${ts.cls} pick${sel ? ' held' : ''}${heldExtra}${heldExtraMain}${specialist ? ' specialist' : ''}" title="${esc(d.name)}">
-      <span class="dc-tag">${ts.label}</span>
+    const inner = `<div class="dcard ${ts.cls}${genderCls} pick${sel ? ' held' : ''}${heldExtra}${heldExtraMain}${specialist ? ' specialist' : ''}${ineligible ? ' ineligible-week' : ''}" title="${esc(d.name)}">
+      <span class="dc-tag">${ts.label}</span>${genderBadge}
       <div class="dc-head"><div class="dc-name-block"><div class="dc-name ${nameCls}">${esc(d.name)}</div>${roleLine}</div>${pts}</div>
-      <div class="dc-art" style="--sc:${sc}"><img src="${art}" alt="" loading="lazy" draggable="false"></div>
+      <div class="dc-art" style="--sc:${sc};${lookStyle}"><img class="pl-portrait" src="${art}" alt="" loading="lazy" draggable="false"></div>
       ${sportsRow}
       <div class="dc-ab">${ab}</div>
     </div>`;
     if (opts.noBtn) return inner;
     const infoBtn = opts.noInfo ? '' : `<button type="button" class="dcard-info" data-card-info="${card.uid}" aria-label="Details for ${esc(d.name)}">?</button>`;
-    return `<div class="dcard-slot${sel ? ' on' : ''}">${infoBtn}<button type="button" class="dcard-wrap${sel}" data-card="${card.uid}" ${dis ? 'disabled' : ''}>${inner}</button></div>`;
+    const wrapDis = dis || ineligible;
+    return `<div class="dcard-slot${sel ? ' on' : ''}${ineligible ? ' ineligible' : ''}">${infoBtn}<button type="button" class="dcard-wrap${sel}" data-card="${card.uid}" ${wrapDis ? 'disabled' : ''}>${inner}</button></div>`;
   }
 
   const topRow = (extra = '') =>
@@ -783,6 +803,10 @@
     const p = G.state.players[seat];
     const sportId = E.weekSport(G.state);
     const round = G.state.round || 0;
+    if (playUi.main) {
+      const md = E.cardDef(p.hand.find((c) => c.uid === playUi.main));
+      if (md && md.type === 'player' && !E.playerEligibleForSport(md, sportId)) playUi = { main: null, gear: null };
+    }
     const results = (G.state.weekResults || []).slice(-3).map((r) => {
       const a = G.state.players[r.a].name.split(/\s+/)[0];
       const b = G.state.players[r.b].name.split(/\s+/)[0];
@@ -807,7 +831,7 @@
     return `<div class="board-panel">
       <h2 class="display">Round ${round + 1} of ${E.ROUNDS_PER_WEEK}</h2>
       <p class="vc-compete-lead">${sportLabelHtml(sportId)} Contest strength plus a d6 vs your rival; the winner scores using this week’s sport table.</p>
-      <p class="hint">Tap a card to select your play, then you will roll your own d6. Use <b>?</b> for details. Attach one <b>Gear</b> to a <b>Player</b> if you want.</p>
+      <p class="hint">This week: only <b>boys</b> or <b>girls</b> players (badge B/G) can contest — grayed cards are the wrong gender. Events and gear still work. Tap a card, then roll your d6.</p>
       ${coaches ? `<p>Coaches in play: ${coaches}</p>` : ''}
       <ul class="vc-mini-log">${results}</ul>
       <div class="card-grid vc-hand">${hand}</div>
@@ -892,6 +916,10 @@
         if (G.state.phase === 'compete') {
           if (G.state.competeSub === 'reveal') return;
           if (!d) return;
+          if (d.type === 'player' && !playerWeekEligible(d)) {
+            toast(d.gender === 'g' ? 'Girls athletes cannot play in boys sports this week.' : 'Boys athletes cannot play in girls sports this week.');
+            return;
+          }
           if (d.type === 'gear') {
             playUi.gear = playUi.gear === uid ? null : uid;
           } else {
@@ -950,6 +978,12 @@
     const playSubmit = app.querySelector('[data-play="submit"]');
     if (playSubmit) playSubmit.onclick = () => {
       if (!playUi.main) return;
+      const mainCard = G.state.players[uiSeat()].hand.find((c) => c.uid === playUi.main);
+      const mainD = E.cardDef(mainCard);
+      if (mainD && mainD.type === 'player' && !E.playerEligibleForSport(mainD, E.weekSport(G.state))) {
+        toast('That athlete cannot play this week\'s sport.');
+        return;
+      }
       const a = { t: 'play', mainUid: playUi.main };
       if (playUi.gear) a.gearUid = playUi.gear;
       act(a);

@@ -130,6 +130,10 @@
     return card && Cards ? Cards.cardDef(card.defId) : null;
   }
 
+  function playerEligibleForSport(def, sportId) {
+    return Cards ? Cards.playerEligibleForSport(def, sportId) : true;
+  }
+
   function buildCalendar(state) {
     const cal = [];
     for (let w = 1; w <= WEEKS; w++) {
@@ -672,6 +676,8 @@
         if (!a.mainUid || !findInHand(p, a.mainUid)) return false;
         if (a.gearUid && !findInHand(p, a.gearUid)) return false;
         const mainD = def(findInHand(p, a.mainUid));
+        const sportId = weekSport(state);
+        if (mainD && mainD.type === 'player' && !playerEligibleForSport(mainD, sportId)) return false;
         if (a.gearUid && mainD && mainD.type !== 'player') return false;
         if (!a.gearUid && mainD && mainD.type === 'player') return true;
         if (a.gearUid && mainD && mainD.type === 'player') return true;
@@ -837,10 +843,12 @@
     }
     if (state.phase === 'compete' && state.competeSub === 'play' && !state.players[seat]._ready) {
       const p = state.players[seat];
+      const sportId = weekSport(state);
       p.hand.forEach((c) => {
         const d = def(c);
         if (!d) return;
         if (d.type === 'player') {
+          if (!playerEligibleForSport(d, sportId)) return;
           out.push({ t: 'play', mainUid: c.uid });
           p.hand.forEach((g) => {
             if (g.uid !== c.uid && def(g)?.type === 'gear') out.push({ t: 'play', mainUid: c.uid, gearUid: g.uid });
@@ -857,6 +865,7 @@
     const d = def(card);
     if (!d) return 0;
     if (d.type === 'player') {
+      if (!playerEligibleForSport(d, sportId)) return -99;
       let v = d.strength || 0;
       if (d.sports && d.sports.includes(sportId)) v += 2;
       return v;
@@ -957,6 +966,7 @@
     runComputers,
     weekSport,
     cardDef: (card) => def(card),
+    playerEligibleForSport,
     Cards,
   };
   root.VarsityEngine = api;
