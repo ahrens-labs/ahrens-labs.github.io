@@ -184,7 +184,7 @@
     return out;
   }
 
-  const CARD_IMG_V = 1;
+  const CARD_IMG_V = 3;
 
   function cardArtUrl(defId) {
     return `/img/varsity/cards/${defId}.webp?v=${CARD_IMG_V}`;
