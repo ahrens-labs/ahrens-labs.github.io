@@ -11,27 +11,17 @@
   const $ = (sel, r = document) => r.querySelector(sel);
 
   const SCHOOL_ART = ['northridge', 'cedar', 'riverbend', 'summit'];
-  const SPORT_ART = {
-    football_b: 'football', basketball_b: 'basketball', basketball_g: 'basketball',
-    soccer_b: 'soccer', soccer_g: 'soccer', volleyball_g: 'volleyball', flag_g: 'flag',
-    wrestling_b: 'wrestling', baseball_b: 'baseball', softball_g: 'softball',
-    track_b: 'track', track_g: 'track', xc_b: 'xc', xc_g: 'xc', gymnastics_g: 'gymnastics',
-    cheer_g: 'cheer',
-  };
+  const SPORT_ICON_V = 2;
   const schoolImg = (i, cls = 'school-crest') => {
     const key = SCHOOL_ART[i] || SCHOOL_ART[i % SCHOOL_ART.length];
     return `<img class="${cls}" src="/img/varsity/school-${key}.webp?v=1" alt="" width="48" height="48" loading="lazy">`;
-  };
-  const sportArtKey = (sportId) => {
-    const key = SPORT_ART[sportId] || 'football';
-    return key === 'cheer' ? 'volleyball' : key;
   };
 
   const sportIconHtml = (sportId, size = 'md') => {
     const sp = E.SPORTS[sportId];
     if (!sp) return '';
     const cls = size === 'sm' ? 'sport-ico sm' : size === 'lg' ? 'sport-ico lg' : 'sport-ico';
-    return `<img class="${cls}" src="/img/varsity/sport-${sportArtKey(sportId)}.webp?v=1" alt="" width="28" height="28" loading="lazy" title="${esc(sp.name)}">`;
+    return `<img class="${cls}" src="/img/varsity/sport-${sportId}.webp?v=${SPORT_ICON_V}" alt="" width="28" height="28" loading="lazy" title="${esc(sp.name)}">`;
   };
 
   const sportLabelHtml = (sportId) => {
