@@ -145,143 +145,6 @@ def _pick_best_move_from_scores(result_scores, pick_lowest_score):
     return max(tied, key=_tie_key)
 
 
-# Standard exchange values for recapture heuristic (not the internal score() piece weights).
-_CAPTURE_MATERIAL = {'p': 1, 'P': 1, 'n': 3, 'N': 3, 'b': 3, 'B': 3, 'r': 5, 'R': 5, 'q': 9, 'Q': 9}
-
-
-def _destination_square_from_capture_san(san):
-    """Destination square of a capture in SAN (e.g. Nxd4 -> d4 indices)."""
-    if not san or not isinstance(san, str):
-        return None
-    s = re.sub(r'[+#].*$', '', str(san).strip())
-    if '=' in s:
-        s = s.split('=')[0]
-    m = re.search(r'x([a-h][1-8])', s, re.IGNORECASE)
-    if not m:
-        return None
-    try:
-        return pos_to_indices(m.group(1).lower())
-    except (ValueError, IndexError):
-        return None
-
-
-def _apply_recapture_search_adjustment(current_score, to_row, to_col, captured_piece, side_to_move):
-    """
-    When the opponent's last ply captured on (to_row, to_col), favor recapturing there
-  (e.g. ...Nxd4 answered by Qxd4). Adjusts shallow 2-ply scores that undervalue free material.
-    """
-    global game_moves
-    if not game_moves or not captured_piece or captured_piece == '0':
-        return current_score
-    if side_to_move == 'w':
-        if captured_piece not in BLACK_PIECES:
-            return current_score
-    elif side_to_move == 'b':
-        if captured_piece not in WHITE_PIECES:
-            return current_score
-    else:
-        return current_score
-    last_sq = _destination_square_from_capture_san(game_moves[-1])
-    if last_sq is None or (to_row, to_col) != last_sq:
-        return current_score
-    gain = _CAPTURE_MATERIAL.get(captured_piece, 0)
-    if gain < 1:
-        return current_score
-  # best_move_function maximizes score(board,'w'); best_move_black minimizes score(board,'b').
-    cap = 0.25 - gain * 0.65
-    if side_to_move == 'w':
-        return max(current_score, -cap)
-    return min(current_score, cap)
-
-
-def _can_black_piece_capture_square(board, from_row, from_col, to_row, to_col, piece):
-    """True if black piece on from_* can legally capture on to_* (path + destination occupant)."""
-    if piece not in {'p', 'n', 'b', 'r', 'q', 'k'}:
-        return False
-    dest = board[to_row][to_col]
-    if dest not in WHITE_PIECES and dest != '0':
-        return False
-    dr = to_row - from_row
-    dc = to_col - from_col
-    if piece == 'p':
-        if to_row != from_row - 1:
-            return False
-        if to_col == from_col:
-            return dest == '0'
-        if abs(to_col - from_col) == 1:
-            return dest in WHITE_PIECES
-        return False
-    if piece == 'n':
-        return (abs(dr), abs(dc)) in {(2, 1), (1, 2)}
-    if piece == 'k':
-        return max(abs(dr), abs(dc)) == 1
-    if piece == 'r':
-        if dr != 0 and dc != 0:
-            return False
-    elif piece == 'b':
-        if abs(dr) != abs(dc) or dr == 0:
-            return False
-    elif piece == 'q':
-        if dr != 0 and dc != 0 and abs(dr) != abs(dc):
-            return False
-    if piece in {'r', 'b', 'q'}:
-        return _path_clear(board, from_row, from_col, to_row, to_col)
-    return False
-
-
-def _forced_recapture_after_opponent_capture(min_material_gain=5):
-    """After e.g. 12.Qxb6, play ...Nxb6 when the queen on that square can be taken."""
-    if not game_moves:
-        return None
-    dest = _destination_square_from_capture_san(game_moves[-1])
-    if dest is None:
-        return None
-    tr, tc = dest
-    victim = board[tr][tc]
-    if victim not in WHITE_PIECES:
-        return None
-    if _CAPTURE_MATERIAL.get(victim, 0) < min_material_gain:
-        return None
-    black_king_row, black_king_col = find_king(board, 'b')
-    best_move = None
-    best_attacker_rank = 99
-    for r in range(8):
-        for c in range(8):
-            pc = board[r][c]
-            if pc not in {'p', 'n', 'b', 'r', 'q'}:
-                continue
-            if not _can_black_piece_capture_square(board, r, c, tr, tc, pc):
-                continue
-            captured = board[tr][tc]
-            board[r][c] = '0'
-            board[tr][tc] = pc
-            legal = not is_king_in_check(board, black_king_row, black_king_col, 'b')
-            board[r][c] = pc
-            board[tr][tc] = captured
-            if not legal:
-                continue
-            attacker_rank = _CAPTURE_MATERIAL.get(pc, 9)
-            if attacker_rank < best_attacker_rank:
-                best_attacker_rank = attacker_rank
-                best_move = print_piece_move(
-                    board, pc, r, c, tr, tc, captured, 'b'
-                )
-    return best_move
-
-
-def _forced_qxd4_after_opening_nxd4():
-    """Sicilian-style 1.e4 c5 2.Nf3 Nc6 3.d4 cxd4 4.Nxd4 — answer with ...Qxd4 (chess.js SAN)."""
-    if not game_moves or len(game_moves) < 7:
-        return None
-    if _normalize_san_for_engine_replay(game_moves[-1]) != 'Nxd4':
-        return None
-    expected = ['e4', 'c5', 'Nf3', 'Nc6', 'd4', 'cxd4']
-    for i, exp in enumerate(expected):
-        if _normalize_san_for_engine_replay(game_moves[i]) != exp:
-            return None
-    return 'Qxd4'
-
-
 def _format_promotion_move_from_source(source_piece, placed_piece, from_row, from_col, to_row, to_col, captured_piece):
     if _is_white_pawn_promotion_move(from_row, source_piece, to_row):
         prom = placed_piece if placed_piece in WHITE_PROMOTION_PIECES else 'Q'
@@ -295,13 +158,12 @@ def _format_promotion_move_from_source(source_piece, placed_piece, from_row, fro
 
 
 def pos_to_indices(pos):
-    """Algebraic square → board[row][col] (rank 1 = row 0, matches chess.js / FEN)."""
     col = ord(pos[0].lower()) - ord('a')
-    row = int(pos[1]) - 1
+    row = 8 - int(pos[1])
     return row, col
 
 def indices_to_pos(row, col):
-    return chr(ord('a') + col) + str(row + 1)
+    return chr(ord('a') + col) + str(8 - row)
 
 def indices_to_pos_col(col):
     return chr(ord('a') + col)
@@ -650,22 +512,15 @@ def _same_move_request(last_result, move_notation, color, request_ply):
 def _remember_completed_move_result(gid, move_notation, color, request_ply, out_move):
     if not out_move:
         return
-    san = out_move.get('move') if isinstance(out_move, dict) else out_move
-    if not san:
-        return
     with _GAMES_LOCK:
         if gid in GAMES:
-            entry = {
+            GAMES[gid]['last_move_result'] = {
                 'player_move': move_notation,
                 'reply_color': color,
                 'request_ply': request_ply,
-                'move': san,
+                'move': out_move,
                 'created': time.time(),
             }
-            if isinstance(out_move, dict) and out_move.get('from') and out_move.get('to'):
-                entry['from'] = out_move['from']
-                entry['to'] = out_move['to']
-            GAMES[gid]['last_move_result'] = entry
 
 ENGINE_STATE_KEYS = (
     'draws', 'fifty_move_rule', 'wins', 'castled', 'castled_white', 'dragon', 'middlegame', 'opening', 'endgame', 'bots',
@@ -990,17 +845,9 @@ def _game_worker_entry(conn, initial_snap):
                 break
             continue
         try:
-            return_move = _compute_engine_move_reply(
-                msg.get('move'),
-                msg.get('color', 'white'),
-                msg.get('history'),
-                msg.get('history_verbose'),
-            )
+            return_move = _compute_engine_move_reply(msg.get('move'), msg.get('color', 'white'))
             out_snap = _capture_engine_state_to_dict()
-            payload = _build_move_response(return_move)
-            payload['snap'] = out_snap
-            payload['ok'] = True
-            conn.send(payload)
+            conn.send({'ok': True, 'move': return_move, 'snap': out_snap})
         except Exception as e:
             try:
                 conn.send({'ok': False, 'error': str(e), 'trace': traceback.format_exc()})
@@ -1072,20 +919,14 @@ def _ensure_dedicated_worker(gid):
     return parent_conn, lock
 
 
-def _dedicated_worker_move(gid, move_notation, color, client_history=None, client_history_verbose=None):
+def _dedicated_worker_move(gid, move_notation, color):
     """Run one search in gid's subprocess. Returns (move_san_or_None, err_or_None)."""
     conn, lock = _ensure_dedicated_worker(gid)
     if conn is None:
         return None, 'Engine worker failed to start'
     with lock:
         try:
-            conn.send({
-                'cmd': 'move',
-                'move': move_notation,
-                'color': color,
-                'history': client_history,
-                'history_verbose': client_history_verbose,
-            })
+            conn.send({'cmd': 'move', 'move': move_notation, 'color': color})
             resp = conn.recv()
         except (EOFError, BrokenPipeError, OSError) as e:
             _shutdown_dedicated_worker(gid)
@@ -1106,11 +947,7 @@ def _dedicated_worker_move(gid, move_notation, color, client_history=None, clien
     with _GAMES_LOCK:
         if gid not in GAMES:
             return None, 'Game ended'
-    payload = _build_move_response(raw_mv)
-    if resp.get('from') and resp.get('to'):
-        payload['from'] = resp['from']
-        payload['to'] = resp['to']
-    return payload, None
+    return _normalize_engine_move_for_json(raw_mv), None
 
 
 def _account_username_from_payload(data):
@@ -1274,7 +1111,7 @@ def start_engine():
 
 
 def _normalize_san_for_engine_replay(san):
-    """Map chess.js SAN to engine literals for replay / dedup."""
+    """Map chess.js SAN (O-O) to engine literals where needed."""
     s = str(san or '').strip()
     if not s:
         return ''
@@ -1282,157 +1119,20 @@ def _normalize_san_for_engine_replay(san):
         return '0-0'
     if s in ('O-O-O', '0-0-0'):
         return '0-0-0'
-    s = re.sub(r'\s+e\.p\.', '', s, flags=re.I)
-    s = re.sub(r'[+#]', '', s)
     return s
 
 
-def _engine_move_already_on_board(move_notation, notation_move, client_history=None):
-    """After history replay, the client’s last ply is already on the board — do not apply again on /move."""
+def _engine_move_already_on_board(move_notation, notation_move):
+    """After /sync replay, game_moves already includes the client’s last ply — do not apply it again on /move."""
+    if not game_moves:
+        return False
     needle = str(notation_move or move_notation or '').strip()
     if not needle:
-        return False
-    if isinstance(client_history, list) and client_history:
-        if len(client_history) == len(game_moves):
-            if _normalize_san_for_engine_replay(client_history[-1]) == _normalize_san_for_engine_replay(needle):
-                return True
-    if not game_moves:
         return False
     last = str(game_moves[-1]).strip()
     if last == needle:
         return True
     return _normalize_san_for_engine_replay(last) == _normalize_san_for_engine_replay(needle)
-
-
-def _engine_history_matches_client(history):
-    """True if chess.js history matches the engine's game_moves (normalized SAN)."""
-    if not isinstance(history, list):
-        return True
-    if len(history) != len(game_moves):
-        return False
-    for client_san, engine_san in zip(history, game_moves):
-        if _normalize_san_for_engine_replay(client_san) != _normalize_san_for_engine_replay(engine_san):
-            return False
-    return True
-
-
-def _client_square_to_indices(square):
-    """Map chess.js / FEN squares to engine board[row][col]."""
-    row, col = pos_to_indices(str(square or '').strip().lower())
-    if not (0 <= row < 8 and 0 <= col < 8):
-        raise ValueError(f'bad square {square!r}')
-    return row, col
-
-
-def _normalize_client_verbose_history(raw):
-    out = []
-    if not isinstance(raw, list):
-        return out
-    for item in raw:
-        if not isinstance(item, dict):
-            continue
-        fr = str(item.get('from') or '').strip().lower()
-        to = str(item.get('to') or '').strip().lower()
-        if len(fr) < 2 or len(to) < 2:
-            continue
-        out.append({
-            'from': fr[:2],
-            'to': to[:2],
-            'promotion': str(item.get('promotion') or '').strip().lower()[:1],
-            'san': str(item.get('san') or '').strip(),
-        })
-    return out
-
-
-def _apply_client_verified_move(pl):
-    """Apply one chess.js move (from/to) onto engine globals."""
-    global number_of_moves, white_king_row, white_king_col, black_king_row, black_king_col, en_passant
-    fr, fc = _client_square_to_indices(pl['from'])
-    tr, tc = _client_square_to_indices(pl['to'])
-    piece = board[fr][fc]
-    san = pl.get('san') or (pl['from'] + pl['to'])
-    if piece == '0':
-        raise ValueError(f'Could not find piece for move: {san}')
-    if piece == 'K' and abs(tc - fc) == 2:
-        board[fr][fc] = '0'
-        board[tr][tc] = 'K'
-        if tc > fc:
-            board[fr][7] = '0'
-            board[fr][5] = 'R'
-        else:
-            board[fr][0] = '0'
-            board[fr][3] = 'R'
-        white_king_row, white_king_col = tr, tc
-        en_passant = 'false'
-        number_of_moves += 1
-        game_moves.append(san)
-        return
-    if piece == 'k' and abs(tc - fc) == 2:
-        board[fr][fc] = '0'
-        board[tr][tc] = 'k'
-        if tc > fc:
-            board[fr][7] = '0'
-            board[fr][5] = 'r'
-        else:
-            board[fr][0] = '0'
-            board[fr][3] = 'r'
-        black_king_row, black_king_col = tr, tc
-        en_passant = 'false'
-        number_of_moves += 1
-        game_moves.append(san)
-        return
-    captured = board[tr][tc]
-    if piece == 'P' and fc != tc and captured == '0':
-        board[fr][tc] = '0'
-    elif piece == 'p' and fc != tc and captured == '0':
-        board[fr][tc] = '0'
-    board[fr][fc] = '0'
-    promo = pl.get('promotion') or ''
-    if piece == 'P' and tr == 7:
-        board[tr][tc] = {'q': 'Q', 'r': 'R', 'b': 'B', 'n': 'N'}.get(promo, 'Q')
-    elif piece == 'p' and tr == 0:
-        board[tr][tc] = {'q': 'q', 'r': 'r', 'b': 'b', 'n': 'n'}.get(promo, 'q')
-    else:
-        board[tr][tc] = piece
-    if piece == 'K':
-        white_king_row, white_king_col = tr, tc
-    elif piece == 'k':
-        black_king_row, black_king_col = tr, tc
-    if piece == 'P' and fr == 1 and tr == 3:
-        en_passant = fc
-    elif piece == 'p' and fr == 6 and tr == 4:
-        en_passant = fc
-    else:
-        en_passant = 'false'
-    number_of_moves += 1
-    game_moves.append(san)
-
-
-def _replay_client_verbose_history(plies):
-    global board
-    with _engine_stdout_context():
-        for i, pl in enumerate(plies or []):
-            ply_num = i + 1
-            try:
-                _apply_client_verified_move(pl)
-            except ValueError as e:
-                san = pl.get('san') or (pl.get('from', '') + pl.get('to', ''))
-                raise ValueError(f'Replay ply {ply_num} ({san}): {e}') from e
-
-
-def _resync_engine_from_client_history(history, history_verbose=None):
-    """Replay chess.js history on each /move (UCI when available — SAN coords differ from engine parse_move)."""
-    verbose = _normalize_client_verbose_history(history_verbose)
-    if verbose:
-        if len(verbose) > 500:
-            return
-        reset_engine_state()
-        _replay_client_verbose_history(verbose)
-        return
-    if not isinstance(history, list) or not history or len(history) > 500:
-        return
-    reset_engine_state()
-    _replay_san_history(history)
 
 
 def _replay_san_history(moves):
@@ -1444,38 +1144,17 @@ def _replay_san_history(moves):
             if not san:
                 continue
             notation_move = str(raw or san).strip()
-            ply = i + 1
-            try:
-                # chess.js: even ply = white (uppercase), odd = black (lowercase).
-                if i % 2 == 0:
-                    if san in ('0-0', '0-0-0'):
-                        players_turn(board, san, san)
-                    else:
-                        players_turn(board, san, notation_move)
+            # chess.js white/black SAN map to these handlers (names are inverted vs side).
+            if i % 2 == 0:
+                if san in ('0-0', '0-0-0'):
+                    players_turn_white(board, san, san)
                 else:
-                    if san in ('0-0', '0-0-0'):
-                        players_turn_white(board, san, san)
-                    else:
-                        players_turn_white(board, san, notation_move)
-            except ValueError as e:
-                raise ValueError(f"Replay ply {ply} ({notation_move}): {e}") from e
-
-
-def _apply_san_for_side(side, next_move, notation_move):
-    if next_move in {'0-0', 'O-O'}:
-        if side == 'w':
-            players_turn(board, '0-0', '0-0')
-        else:
-            players_turn_white(board, '0-0', '0-0')
-    elif next_move in {'0-0-0', 'O-O-O'}:
-        if side == 'w':
-            players_turn(board, '0-0-0', '0-0-0')
-        else:
-            players_turn_white(board, '0-0-0', '0-0-0')
-    elif side == 'w':
-        players_turn(board, next_move, notation_move)
-    else:
-        players_turn_white(board, next_move, notation_move)
+                    players_turn_white(board, san, notation_move)
+            else:
+                if san in ('0-0', '0-0-0'):
+                    players_turn(board, san, san)
+                else:
+                    players_turn(board, san, notation_move)
 
 
 @app.route('/sync', methods=['POST'])
@@ -1659,54 +1338,67 @@ def reset_engine_state():
     board = initialize_board() # Reset board to initial state
 
 
-def _compute_engine_move_reply(move_notation, color, client_history=None, client_history_verbose=None):
+def _compute_engine_move_reply(move_notation, color):
     """Run one engine reply using current module globals (board, etc.)."""
     with _engine_stdout_context():
-        _resync_engine_from_client_history(client_history, client_history_verbose)
-        notation_move = move_notation.strip() if move_notation else None
+        notation_move = None
+        if move_notation:
+            notation_move = move_notation.strip()
+            cleaned_move = clean_move(move_notation)
+            if len(cleaned_move) == 4 and move_notation != '0-0-0':
+                move_notation = convert_to_long_algebraic(cleaned_move, board, color[0])
         skip_player_apply = bool(
-            move_notation and _engine_move_already_on_board(move_notation, notation_move, client_history)
+            move_notation and _engine_move_already_on_board(move_notation, notation_move)
         )
-        if move_notation and not skip_player_apply:
-            mover = 'w' if (len(game_moves) % 2 == 0) else 'b'
-            next_move = move_notation.strip()
-            cleaned_move = clean_move(next_move)
-            if len(cleaned_move) == 4 and next_move not in ('0-0-0', 'O-O-O'):
-                long_mv = convert_to_long_algebraic(cleaned_move, board, mover)
-                if long_mv:
-                    next_move = long_mv
-            _apply_san_for_side(mover, next_move, notation_move)
-        side_to_move = 'w' if (len(game_moves) % 2 == 0) else 'b'
-        if side_to_move == 'w':
-            return_move = best_move_function(board, 'false', 'false')
-        else:
+        return_move = None
+        if color == 'white':
+            if move_notation and not skip_player_apply:
+                if move_notation in {'0-0', 'O-O'}:
+                    players_turn_white(board, '0-0', '0-0')
+                elif move_notation in {'0-0-0', 'O-O-O'}:
+                    players_turn_white(board, '0-0-0', '0-0-0')
+                else:
+                    next_move = move_notation.strip()
+                    players_turn_white(board, next_move, notation_move)
             return_move = best_move_black(board, 'false', 'false')
-        if return_move:
-            cleaned_return = clean_move(return_move)
-            if len(cleaned_return) == 5 and return_move not in {'0-0-0', '0-0'}:
-                return_move = convert_long_move(return_move)
+            if return_move:
+                cleaned_return = clean_move(return_move)
+                if len(cleaned_return) == 5 and return_move not in {'0-0-0', '0-0'}:
+                    return_move = convert_long_move(return_move)
+        else:
+            if move_notation and not skip_player_apply:
+                if move_notation in {'0-0', 'O-O'}:
+                    players_turn(board, '0-0', '0-0')
+                elif move_notation in {'0-0-0', 'O-O-O'}:
+                    players_turn(board, '0-0-0', '0-0-0')
+                else:
+                    next_move = move_notation.strip()
+                    players_turn(board, next_move, notation_move)
+            return_move = best_move_function(board, 'false', 'false')
+            if return_move:
+                cleaned_return = clean_move(return_move)
+                if len(cleaned_return) == 5 and return_move not in {'0-0-0', '0-0'}:
+                    return_move = convert_long_move(return_move)
     return return_move
 
 
 def _worker_move(bundle):
     """Runs in a forked worker (Linux) so each game can search on a different CPU core."""
-    snapshot, move_notation, color, client_history, client_history_verbose = bundle
+    snapshot, move_notation, color = bundle
     _restore_engine_state_from_dict(snapshot)
     _clear_engine_caches()
-    return_move = _compute_engine_move_reply(move_notation, color, client_history, client_history_verbose)
+    return_move = _compute_engine_move_reply(move_notation, color)
     return _capture_engine_state_to_dict(), return_move
 
 
-def _pool_worker_move_commit(gid, snap, move_notation, color, pool, client_history=None, client_history_verbose=None):
+def _pool_worker_move_commit(gid, snap, move_notation, color, pool):
     """Run _worker_move in the fork pool and commit snapshot if the game is still active."""
     if snap is None:
         with _GAMES_LOCK:
             if gid not in GAMES:
                 return None, 'Unknown or expired game_id'
             snap = _copy_engine_snapshot(GAMES[gid]['snapshot'])
-    new_snap, return_move = pool.apply(
-        _worker_move, ((snap, move_notation, color, client_history, client_history_verbose),)
-    )
+    new_snap, return_move = pool.apply(_worker_move, ((snap, move_notation, color),))
     with _GAMES_LOCK:
         if gid in GAMES:
             GAMES[gid]['snapshot'] = new_snap
@@ -1715,7 +1407,7 @@ def _pool_worker_move_commit(gid, snap, move_notation, color, pool, client_histo
             return None, 'Game ended'
     if not return_move:
         return None, 'Engine failed to generate move'
-    return _build_move_response(return_move), None
+    return _normalize_engine_move_for_json(return_move), None
 
 
 def _normalize_engine_move_for_json(return_move):
@@ -1726,66 +1418,7 @@ def _normalize_engine_move_for_json(return_move):
     return return_move
 
 
-def _resolve_san_on_board(san):
-    """Return (from_row, from_col, to_row, to_col) for engine reply SAN on current board."""
-    if not san:
-        return None, None, None, None
-    s = str(san).strip()
-    # len(game_moves) parity = side that played this SAN (last ply), not side to move next.
-    last_side = 'b' if (len(game_moves) % 2 == 0) else 'w'
-    if s in ('O-O', '0-0'):
-        if last_side == 'w':
-            return 0, 4, 0, 6
-        return 7, 4, 7, 6
-    if s in ('O-O-O', '0-0-0'):
-        if last_side == 'w':
-            return 0, 4, 0, 2
-        return 7, 4, 7, 2
-    if len(clean_move(s)) == 5 and s not in ('0-0-0', '0-0'):
-        try:
-            piece, from_row_ch, from_col_ch, to_row_ch, to_col_ch = extract_long_algebraic(clean_move(s))
-            fr, fc = pos_to_indices(from_col_ch + from_row_ch)
-            tr, tc = pos_to_indices(to_col_ch + to_row_ch)
-            return fr, fc, tr, tc
-        except ValueError:
-            pass
-    if is_pawn_capture(s):
-        from_col = pos_to_indices_col(s[0])
-        tr, tc = pos_to_indices(s[2:4])
-        if last_side == 'w':
-            return tr + 1, from_col, tr, tc
-        return tr - 1, from_col, tr, tc
-    cleaned = clean_move(s)
-    parsed = parse_move(cleaned)
-    if not parsed:
-        return None, None, None, None
-    piece, to_col, to_row, disambig = parsed
-    if not piece or to_col is None or to_row is None:
-        return None, None, None, None
-    tr, tc = pos_to_indices(str(to_col) + str(to_row))
-    side = last_side
-    fr, fc = convert_move(board, tr, tc, piece.lower(), side)
-    if fr is None:
-        fr, fc = _find_san_from_square(board, piece, tr, tc, side, disambig)
-    if fr is None:
-        return None, None, None, None
-    return fr, fc, tr, tc
-
-
-def _build_move_response(return_move):
-    """JSON payload for clients (SAN + from/to squares in chess.js coordinates)."""
-    san = _normalize_engine_move_for_json(return_move) if return_move else None
-    out = {'move': san}
-    if not san:
-        return out
-    fr, fc, tr, tc = _resolve_san_on_board(return_move)
-    if fr is not None:
-        out['from'] = indices_to_pos(fr, fc)
-        out['to'] = indices_to_pos(tr, tc)
-    return out
-
-
-def _execute_move_core(gid, snap, move_notation, color, client_history=None, client_history_verbose=None):
+def _execute_move_core(gid, snap, move_notation, color):
     """Run one search and write GAMES[gid] snapshot. Returns (move_san_or_None, error_message_or_None).
 
     Prefer one dedicated subprocess per game_id when enabled (any number of games) so each search
@@ -1797,10 +1430,10 @@ def _execute_move_core(gid, snap, move_notation, color, client_history=None, cli
     """
     move_lock = _get_game_move_lock(gid)
     with move_lock:
-        return _execute_move_core_locked(gid, snap, move_notation, color, client_history, client_history_verbose)
+        return _execute_move_core_locked(gid, snap, move_notation, color)
 
 
-def _execute_move_core_locked(gid, snap, move_notation, color, client_history=None, client_history_verbose=None):
+def _execute_move_core_locked(gid, snap, move_notation, color):
     """Implementation for _execute_move_core; caller holds this game's move lock."""
     try:
         with _GAMES_LOCK:
@@ -1812,9 +1445,7 @@ def _execute_move_core_locked(gid, snap, move_notation, color, client_history=No
 
         # Force fork-pool only (debug / tuning): never try dedicated first.
         if pool is not None and force_pool:
-            out, err = _pool_worker_move_commit(
-                gid, snap, move_notation, color, pool, client_history, client_history_verbose
-            )
+            out, err = _pool_worker_move_commit(gid, snap, move_notation, color, pool)
             if err is None:
                 return out, None
             print(f'TrifangX: fork pool move failed ({err}); no fallback per TRIFANGX_FORCE_MOVE_POOL')
@@ -1822,15 +1453,13 @@ def _execute_move_core_locked(gid, snap, move_notation, color, client_history=No
 
         use_dedicated = os.environ.get('TRIFANGX_DISABLE_DEDICATED_WORKERS') != '1'
         if use_dedicated:
-            out, err = _dedicated_worker_move(gid, move_notation, color, client_history, client_history_verbose)
+            out, err = _dedicated_worker_move(gid, move_notation, color)
             if err is None:
                 return out, None
             print(f'dedicated worker: {err}; falling back to fork pool or inline')
 
         if pool is not None:
-            out, err = _pool_worker_move_commit(
-                gid, snap, move_notation, color, pool, client_history, client_history_verbose
-            )
+            out, err = _pool_worker_move_commit(gid, snap, move_notation, color, pool)
             if err is None:
                 return out, None
             print(f'TrifangX: fork pool move failed ({err}); falling back to inline')
@@ -1842,9 +1471,7 @@ def _execute_move_core_locked(gid, snap, move_notation, color, client_history=No
                 snap = _copy_engine_snapshot(GAMES[gid]['snapshot'])
         with _INLINE_ENGINE_LOCK:
             _restore_engine_state_from_dict(snap)
-            return_move = _compute_engine_move_reply(
-                move_notation, color, client_history, client_history_verbose
-            )
+            return_move = _compute_engine_move_reply(move_notation, color)
             new_snap = _capture_engine_state_to_dict()
         with _GAMES_LOCK:
             if gid in GAMES:
@@ -1854,7 +1481,7 @@ def _execute_move_core_locked(gid, snap, move_notation, color, client_history=No
                 return None, 'Game ended'
         if not return_move:
             return None, 'Engine failed to generate move'
-        return _build_move_response(return_move), None
+        return _normalize_engine_move_for_json(return_move), None
     except Exception as e:
         import traceback
         print(f"ERROR in move: {e}")
@@ -1862,14 +1489,12 @@ def _execute_move_core_locked(gid, snap, move_notation, color, client_history=No
         return None, str(e)
 
 
-def _run_move_job(job_id, gid, snap, move_notation, color, request_ply, client_history=None, client_history_verbose=None):
+def _run_move_job(job_id, gid, snap, move_notation, color, request_ply):
     """Background thread: run search (pool or inline), then publish result for /move_result."""
     err_text = None
     out_move = None
     try:
-        out_move, err_text = _execute_move_core(
-            gid, snap, move_notation, color, client_history, client_history_verbose
-        )
+        out_move, err_text = _execute_move_core(gid, snap, move_notation, color)
     finally:
         try:
             _MOVE_BG_SEM.release()
@@ -1888,12 +1513,7 @@ def _run_move_job(job_id, gid, snap, move_notation, color, request_ply, client_h
             rec['error'] = err_text
         else:
             rec['status'] = 'done'
-            if isinstance(out_move, dict):
-                rec['move'] = out_move.get('move')
-                rec['from'] = out_move.get('from')
-                rec['to'] = out_move.get('to')
-            else:
-                rec['move'] = out_move
+            rec['move'] = out_move
         if _PENDING_MOVE_JOB_BY_GAME.get(gid) == job_id:
             _PENDING_MOVE_JOB_BY_GAME.pop(gid, None)
 
@@ -1908,13 +1528,6 @@ def get_move():
     move_notation = data.get('move')
     color = data.get('color', 'white')
     request_ply = _move_request_ply(data)
-    client_history = data.get('history')
-    if not isinstance(client_history, list):
-        moves_alt = data.get('moves')
-        client_history = moves_alt if isinstance(moves_alt, list) else None
-    client_history_verbose = _normalize_client_verbose_history(data.get('history_verbose'))
-    if not client_history_verbose and isinstance(data.get('historyVerbose'), list):
-        client_history_verbose = _normalize_client_verbose_history(data.get('historyVerbose'))
     with _GAMES_LOCK:
         if gid not in GAMES:
             return jsonify({'error': 'Unknown or expired game_id'}), 400
@@ -1928,11 +1541,7 @@ def get_move():
         last_result = GAMES[gid].get('last_move_result')
         if _same_move_request(last_result, move_notation, color, request_ply):
             GAMES[gid]['active_since'] = time.time()
-            dedup = {'move': last_result['move'], 'dedup': True}
-            if last_result.get('from') and last_result.get('to'):
-                dedup['from'] = last_result['from']
-                dedup['to'] = last_result['to']
-            return jsonify(dedup), 200
+            return jsonify({'move': last_result['move'], 'dedup': True}), 200
         multiple_games = len(GAMES) > 1
         force_pool_move = os.environ.get('TRIFANGX_FORCE_MOVE_POOL') == '1'
         dedicated_ok = os.environ.get('TRIFANGX_DISABLE_DEDICATED_WORKERS') != '1'
@@ -1972,15 +1581,11 @@ def get_move():
     # Single-game default: same 202 + thread as multi-game (short POST; client polls). Optional sync 200.
     if not multiple_games and os.environ.get('TRIFANGX_SYNC_MOVE_SINGLE') == '1':
         try:
-            out_move, err_text = _execute_move_core(
-                gid, snap, move_notation, color, client_history, client_history_verbose
-            )
+            out_move, err_text = _execute_move_core(gid, snap, move_notation, color)
             if not err_text:
                 _remember_completed_move_result(gid, move_notation, color, request_ply, out_move)
             if err_text:
                 return jsonify({'error': err_text}), 500
-            if isinstance(out_move, dict):
-                return jsonify(out_move), 200
             return jsonify({'move': out_move}), 200
         finally:
             try:
@@ -2024,7 +1629,7 @@ def get_move():
     try:
         t = threading.Thread(
             target=_run_move_job,
-            args=(job_id, gid, snap, move_notation, color, request_ply, client_history, client_history_verbose),
+            args=(job_id, gid, snap, move_notation, color, request_ply),
             daemon=True,
         )
         t.start()
@@ -2059,11 +1664,7 @@ def move_result(job_id):
             MOVE_JOBS.pop(job_id, None)
             return jsonify({'status': 'error', 'error': rec.get('error', 'unknown')}), 500
         MOVE_JOBS.pop(job_id, None)
-        body = {'status': 'done', 'move': rec['move']}
-        if rec.get('from') and rec.get('to'):
-            body['from'] = rec['from']
-            body['to'] = rec['to']
-        return jsonify(body)
+        return jsonify({'status': 'done', 'move': rec['move']})
 
 @app.route('/modifiers', methods=['POST', 'GET'])
 def update_modifiers():
@@ -2232,8 +1833,6 @@ def evaluate_white(board, from_row, from_col, to_row, to_col, good_moves, scores
         else:
             if piece == 'k':
                 black_king_row, black_king_col = find_king(board, 'b')
-            else:
-                black_king_row, black_king_col = find_king(board, 'b')
             if not is_king_in_check(board, black_king_row, black_king_col, 'b'):
 
                 best_row, best_col, target_row, target_col, best_piece, captured, draw, score_time = best_move_player(board)
@@ -2265,9 +1864,6 @@ def evaluate_white(board, from_row, from_col, to_row, to_col, good_moves, scores
                             _apply_engine_reply_move(board, best_row2, best_col2, target_row2, target_col2, best_piece2)
                             current_score = score(board, 'w')
                             scoring_time += 0
-                            current_score = _apply_recapture_search_adjustment(
-                                current_score, to_row, to_col, captured_piece, 'w'
-                            )
                             for move in good_moves:
                                 if (from_row, from_col, from_row, from_col, piece, '0') == move:
                                     current_score += 0.5
@@ -2389,11 +1985,12 @@ def evaluate_black(board, from_row, from_col, to_row, to_col, good_moves, scores
     stalemate = False
     scoring_time = 0
     if piece == '0-0':
-        analyzed_move = format_debug_move(board, piece, from_row, from_col, to_row, to_col, captured_piece, 'b') if DEBUG_LOGS else None
-        board[7][7] = '0'
-        board[7][5] = 'r'
-        board[7][6] = 'k'
-        board[7][4] = '0'
+        analyzed_move = format_debug_move(board, piece, from_row, from_col, to_row, to_col, captured_piece, 'w') if DEBUG_LOGS else None
+        # Removed print for performance in parallel processing
+        board[0][7] = '0'
+        board[0][5] = 'R'
+        board[0][6] = 'K'
+        board[0][4] = '0'
         best_row, best_col, target_row, target_col, best_piece, captured, draw = best_move_player_black(board)
         if best_row == best_col == target_row == target_col == best_piece == captured == '1':
             checkmate = True
@@ -2401,33 +1998,36 @@ def evaluate_black(board, from_row, from_col, to_row, to_col, good_moves, scores
             bad_checkmate = True
             return 1000, scoring_time
         if not checkmate and not bad_checkmate:
-            predicted_move_1 = format_debug_move(board, best_piece, best_row, best_col, target_row, target_col, board[target_row][target_col], 'w') if DEBUG_LOGS else None
+            predicted_move_1 = format_debug_move(board, best_piece, best_row, best_col, target_row, target_col, board[target_row][target_col], 'b') if DEBUG_LOGS else None
             _apply_engine_reply_move(board, best_row, best_col, target_row, target_col, best_piece)
             best_row2, best_col2, target_row2, target_col2, best_piece2, captured2, draw2 = best_move2_black(board)
             if best_row2 == best_col2 == target_row2 == target_col2 == best_piece2 == captured2 == '1':
                 checkmate2 = True
             if not checkmate2:
-                predicted_move_2 = format_debug_move(board, best_piece2, best_row2, best_col2, target_row2, target_col2, board[target_row2][target_col2], 'b') if DEBUG_LOGS else None
+                predicted_move_2 = format_debug_move(board, best_piece2, best_row2, best_col2, target_row2, target_col2, board[target_row2][target_col2], 'w') if DEBUG_LOGS else None
                 _apply_engine_reply_move(board, best_row2, best_col2, target_row2, target_col2, best_piece2)
                 current_score = score(board, 'b')
                 log_move_analysis(analyzed_move, predicted_move_1, predicted_move_2, current_score, board)
                 _undo_engine_reply_move(board, best_row2, best_col2, target_row2, target_col2, best_piece2, captured2)
                 _undo_engine_reply_move(board, best_row, best_col, target_row, target_col, best_piece, captured)
                 scores['0-0'] = current_score
-                board[7][6] = '0'
-                board[7][4] = 'k'
-                board[7][7] = 'r'
-                board[7][5] = '0'
+                board[0][6] = '0'
+                board[0][4] = 'K'
+                board[0][7] = 'R'
+                board[0][5] = '0'
                 checkmate = False
                 checkmate2 = False
+                white_king_row, white_king_col = find_king(board, 'w')
         elif checkmate:
             return -10000, scoring_time
+            # #sys.exit() # Removed #sys.exit()
     elif piece == '0-0-0':
-        analyzed_move = format_debug_move(board, piece, from_row, from_col, to_row, to_col, captured_piece, 'b') if DEBUG_LOGS else None
-        board[7][0] = '0'
-        board[7][3] = 'r'
-        board[7][2] = 'k'
-        board[7][4] = '0'
+        analyzed_move = format_debug_move(board, piece, from_row, from_col, to_row, to_col, captured_piece, 'w') if DEBUG_LOGS else None
+        # Removed print for performance in parallel processing
+        board[0][0] = '0'
+        board[0][3] = 'R'
+        board[0][2] = 'K'
+        board[0][4] = '0'
         best_row, best_col, target_row, target_col, best_piece, captured, draw = best_move_player_black(board)
         if best_row == best_col == target_row == target_col == best_piece == captured == '1':
             checkmate = True
@@ -2435,79 +2035,85 @@ def evaluate_black(board, from_row, from_col, to_row, to_col, good_moves, scores
             bad_checkmate = True
             return 1000, scoring_time
         if not checkmate and not bad_checkmate:
-            predicted_move_1 = format_debug_move(board, best_piece, best_row, best_col, target_row, target_col, board[target_row][target_col], 'w') if DEBUG_LOGS else None
+            predicted_move_1 = format_debug_move(board, best_piece, best_row, best_col, target_row, target_col, board[target_row][target_col], 'b') if DEBUG_LOGS else None
             _apply_engine_reply_move(board, best_row, best_col, target_row, target_col, best_piece)
             best_row2, best_col2, target_row2, target_col2, best_piece2, captured2, draw2 = best_move2_black(board)
             if best_row2 == best_col2 == target_row2 == target_col2 == best_piece2 == captured2 == '1':
                 checkmate2 = True
             if not checkmate2:
-                predicted_move_2 = format_debug_move(board, best_piece2, best_row2, best_col2, target_row2, target_col2, board[target_row2][target_col2], 'b') if DEBUG_LOGS else None
+                predicted_move_2 = format_debug_move(board, best_piece2, best_row2, best_col2, target_row2, target_col2, board[target_row2][target_col2], 'w') if DEBUG_LOGS else None
                 _apply_engine_reply_move(board, best_row2, best_col2, target_row2, target_col2, best_piece2)
                 current_score = score(board, 'b')
                 log_move_analysis(analyzed_move, predicted_move_1, predicted_move_2, current_score, board)
                 _undo_engine_reply_move(board, best_row2, best_col2, target_row2, target_col2, best_piece2, captured2)
                 _undo_engine_reply_move(board, best_row, best_col, target_row, target_col, best_piece, captured)
                 scores['0-0-0'] = current_score
-                board[7][4] = 'k'
-                board[7][2] = '0'
-                board[7][0] = 'r'
-                board[7][3] = '0'
+                board[0][4] = 'K'
+                board[0][2] = '0'
+                board[0][0] = 'R'
+                board[0][3] = '0'
                 checkmate = False
                 checkmate2 = False
+                white_king_row, white_king_col = find_king(board, 'w')
         elif checkmate:
             return -10000, scoring_time
+            # #sys.exit() # Removed #sys.exit()
 
     else:
-        if piece in BLACK_PROMOTION_PIECES and to_row == 0:
-            placed = piece
-        elif piece == 'p' and to_row == 0:
-            placed = 'q'
-        elif piece in WHITE_PROMOTION_PIECES and to_row == 7:
+        if piece in WHITE_PROMOTION_PIECES and to_row == 7:
             placed = piece
         elif piece == 'P' and to_row == 7:
             placed = 'Q'
+        elif piece in BLACK_PROMOTION_PIECES and to_row == 0:
+            placed = piece
+        elif piece == 'p' and to_row == 0:
+            placed = 'q'
         else:
             placed = piece
-        analyzed_move = format_debug_move(board, placed, from_row, from_col, to_row, to_col, captured_piece, 'b') if DEBUG_LOGS else None
+        analyzed_move = format_debug_move(board, placed, from_row, from_col, to_row, to_col, captured_piece, 'w') if DEBUG_LOGS else None
         board[from_row][from_col] = '0'
         board[to_row][to_col] = placed
+        # Removed print_piece_move for performance in parallel processing
+        # OPTIMIZATION: Use tuple for faster hashing instead of string concatenation
         pos_hash = board_to_hash(board)
         position_history[pos_hash] += 1
         if position_history[pos_hash] >= 3:
             current_score = 0.25
+            # Removed print for performance
             scores[(from_row, from_col, to_row, to_col, piece)] = current_score
         else:
-            black_king_row, black_king_col = find_king(board, 'b')
-            if not is_king_in_check(board, black_king_row, black_king_col, 'b'):
+            if piece == 'K':
+                white_king_row, white_king_col = find_king(board, 'w')
+            if not is_king_in_check(board, white_king_row, white_king_col, 'w'):
+
                 best_row, best_col, target_row, target_col, best_piece, captured, draw = best_move_player_black(board)
                 if draw:
                     current_score = 0.25
+                    # Removed print for performance
                     scores[(from_row, from_col, to_row, to_col, piece)] = current_score
                 else:
                     if best_row == best_col == target_row == target_col == best_piece == captured == '1':
-                        white_king_row, white_king_col = find_king(board, 'w')
-                        if is_king_in_check(board, white_king_row, white_king_col, 'w'):
+                        black_king_row, black_king_col = find_king(board, 'b')
+                        if is_king_in_check(board, black_king_row, black_king_col, 'b'):
                             checkmate = True
                         else:
                             stalemate = True
                             current_score = 0.25
+                            # Removed print for performance
                             scores[(from_row, from_col, to_row, to_col, piece)] = current_score
                     elif best_row == best_col == target_row == target_col == best_piece == captured == '2':
                         bad_checkmate = True
                         return 1000, scoring_time
                     if not checkmate and not bad_checkmate and not stalemate:
-                        predicted_move_1 = format_debug_move(board, best_piece, best_row, best_col, target_row, target_col, board[target_row][target_col], 'w') if DEBUG_LOGS else None
+                        predicted_move_1 = format_debug_move(board, best_piece, best_row, best_col, target_row, target_col, board[target_row][target_col], 'b') if DEBUG_LOGS else None
                         _apply_engine_reply_move(board, best_row, best_col, target_row, target_col, best_piece)
                         best_row2, best_col2, target_row2, target_col2, best_piece2, captured2, draw2 = best_move2_black(board)
                         if best_row2 == best_col2 == target_row2 == target_col2 == best_piece2 == captured2 == '1':
                             checkmate2 = True
                         if not checkmate2:
-                            predicted_move_2 = format_debug_move(board, best_piece2, best_row2, best_col2, target_row2, target_col2, board[target_row2][target_col2], 'b') if DEBUG_LOGS else None
+                            predicted_move_2 = format_debug_move(board, best_piece2, best_row2, best_col2, target_row2, target_col2, board[target_row2][target_col2], 'w') if DEBUG_LOGS else None
                             _apply_engine_reply_move(board, best_row2, best_col2, target_row2, target_col2, best_piece2)
                             current_score = score(board, 'b')
-                            current_score = _apply_recapture_search_adjustment(
-                                current_score, to_row, to_col, captured_piece, 'b'
-                            )
                             for move in good_moves:
                                 if (from_row, from_col, from_row, from_col, piece, '0') == move:
                                     current_score -= 0.5
@@ -2517,16 +2123,17 @@ def evaluate_black(board, from_row, from_col, to_row, to_col, good_moves, scores
                             scores[(from_row, from_col, to_row, to_col, piece)] = current_score
                     elif checkmate:
                         return -10000, scoring_time
+                        # #sys.exit() # Removed #sys.exit()
                     elif bad_checkmate:
                         current_score = 1000
                         scores[(from_row, from_col, to_row, to_col, piece)] = current_score
             else:
-                return None, scoring_time
+                return None, None
         board[from_row][from_col] = piece
         board[to_row][to_col] = captured_piece
         position_history[pos_hash] -= 1
-        if piece == 'k':
-            black_king_row, black_king_col = find_king(board, 'b')
+        if piece == 'K':
+            white_king_row, white_king_col = find_king(board, 'w')
     return current_score, scoring_time
 
 def evaluate_for_modifiers(board, SCORING_MODIFIERS):
@@ -2951,16 +2558,27 @@ def score(board, turn):
 def is_light_square(row, col):
     return (row + col) % 2 == 0
 
+def pos_to_indices(pos):
+    col = ord(pos[0]) - ord('a')
+    row = 8 - int(pos[1])
+    return row, col
+
 def pos_to_indices_col(pos):
     col = ord(pos[0]) - ord('a')
     return col
+
+def indices_to_pos(row, col):
+    col_pos = chr(col + ord('a'))
+    row_pos = str(8 - row)
+    return col_pos + row_pos
 
 def indices_to_pos_col(col):
     col_pos = chr(col + ord('a'))
     return col_pos
 
 def indices_to_pos_row(row):
-    return str(row + 1)
+    row_pos = str(8 - row)
+    return row_pos
 
 def find_king(board, king_color):
     king_symbol = 'K' if king_color == 'w' else 'k'
@@ -3292,7 +2910,7 @@ def convert_to_long_algebraic(move, board, color):
     else:
         for col in range(8):
             print('number')
-            row = int(disambig_file) - 1
+            row = 7 - (int(disambig_file) - 1)
             if board[row][col] == candidate_piece:
                 from_square = indices_to_pos(row, col)
                 return piece_letter + from_square + target_square
@@ -5114,7 +4732,6 @@ def parse_move(move):
             row = int(match_2.group(4))  # Destination rank
             disambig = match_2.group(2)
             return piece.upper(), col, row, disambig
-    return None, None, None, None
 
 def extract_long_algebraic(move):
     if len(move) != 5:
@@ -5275,71 +4892,6 @@ def convert_move(board, to_row, to_col, piece, color):
                           return new_row, new_col
     # Default return if piece not found
     return None, None
-
-
-def _path_clear(board, from_row, from_col, to_row, to_col):
-    dr = to_row - from_row
-    dc = to_col - from_col
-    step_r = 0 if dr == 0 else (1 if dr > 0 else -1)
-    step_c = 0 if dc == 0 else (1 if dc > 0 else -1)
-    rr, cc = from_row + step_r, from_col + step_c
-    while (rr, cc) != (to_row, to_col):
-        if board[rr][cc] != '0':
-            return False
-        rr += step_r
-        cc += step_c
-    return True
-
-
-def _find_san_from_square(board, piece_letter, to_row, to_col, color, disambig=None):
-    """Resolve from-square for SAN when convert_move() is ambiguous or fails."""
-    if not piece_letter:
-        return convert_move(board, to_row, to_col, 'p', color)
-    pl = piece_letter.lower()
-    target = piece_letter.upper() if color == 'w' else piece_letter.lower()
-    dest = board[to_row][to_col]
-    enemies = set('pnbrqk') if color == 'w' else set('PNBRQK')
-    candidates = []
-    for r in range(8):
-        for c in range(8):
-            if board[r][c] != target:
-                continue
-            if disambig:
-                if disambig in 'abcdefgh' and indices_to_pos_col(c) != disambig:
-                    continue
-                if disambig in '12345678' and str(r + 1) != disambig:
-                    continue
-            dr = to_row - r
-            dc = to_col - c
-            ok = False
-            if pl == 'n':
-                ok = (abs(dr), abs(dc)) in {(2, 1), (1, 2)}
-            elif pl == 'k':
-                ok = max(abs(dr), abs(dc)) == 1
-            elif pl == 'r':
-                ok = (dr == 0 or dc == 0) and (dr != 0 or dc != 0)
-                if ok:
-                    ok = _path_clear(board, r, c, to_row, to_col)
-            elif pl == 'b':
-                ok = abs(dr) == abs(dc) and dr != 0
-                if ok:
-                    ok = _path_clear(board, r, c, to_row, to_col)
-            elif pl == 'q':
-                ok = (dr == 0 or dc == 0 or abs(dr) == abs(dc)) and (dr != 0 or dc != 0)
-                if ok:
-                    ok = _path_clear(board, r, c, to_row, to_col)
-            if ok:
-                candidates.append((r, c))
-    if not candidates:
-        return None, None
-    if len(candidates) == 1:
-        return candidates[0]
-    if dest in enemies:
-        for r, c in candidates:
-            if _path_clear(board, r, c, to_row, to_col):
-                return r, c
-    return candidates[0]
-
 
 def extract_moves(pgn_str):
     pattern = r'\b(?:O-O-O|O-O|0-0-0|0-0|[a-hRNBQK][a-h1-8x=+#]*)\b'
@@ -5679,8 +5231,6 @@ def players_turn(board, next_move, notation_move):
             row, col = pos_to_indices(pos)
             from_row, from_col = convert_move(board, row, col, piece.lower(), 'w')
             if from_row is None or from_col is None:
-                from_row, from_col = _find_san_from_square(board, piece, row, col, 'w', disambig)
-            if from_row is None or from_col is None:
                 raise ValueError(f"Could not find piece for move: {next_move}")
             best_move = [from_row, from_col, row, col]
         if len(best_move) < 4:
@@ -5796,8 +5346,6 @@ def players_turn_white(board, next_move, notation_move):
             pos = str(to_col) + str(to_row)
             row, col = pos_to_indices(pos)
             from_row, from_col = convert_move(board, row, col, piece.lower(), 'b')
-            if from_row is None or from_col is None:
-                from_row, from_col = _find_san_from_square(board, piece, row, col, 'b', disambig)
             if from_row is None or from_col is None:
                 raise ValueError(f"Could not find piece for move: {next_move}")
             best_move = [from_row, from_col, row, col]
@@ -5981,7 +5529,7 @@ def best_move_function(board, bots, en_passant):
                                     continue
                                 if disambig in "abcdefgh" and indices_to_pos_col(c) != disambig:
                                     continue
-                                if disambig in "12345678" and str(r + 1) != disambig:
+                                if disambig in "12345678" and str(8 - r) != disambig:
                                     continue
 
                                 dr = row - r
@@ -6378,16 +5926,6 @@ def best_move_function(board, bots, en_passant):
                 for key, scoring in chunk_result:
                     if key:
                         result_scores[key] = scoring
-    forced_qxd4 = _forced_qxd4_after_opening_nxd4()
-    if forced_qxd4:
-        try:
-            players_turn(board, forced_qxd4, forced_qxd4)
-        except ValueError:
-            if not game_moves or str(game_moves[-1]).strip() != forced_qxd4:
-                game_moves.append(forced_qxd4)
-                number_of_moves += 1
-        print('MP:', forced_qxd4)
-        return forced_qxd4
     if result_scores:
         best_move = _pick_best_move_from_scores(result_scores, pick_lowest_score=False)
         previous_score = max(result_scores.values())
@@ -7396,109 +6934,6 @@ def best_move2(board):
     else:
         return '1', '1', '1', '1', '1', '1', False, score_time
 
-
-def _collect_black_engine_move_tasks(board, good_moves, white_king_row, white_king_col, en_passant, position_history):
-    """Legal black move tasks for evaluate_chunks_black (white king coords in each task)."""
-    tasks = []
-    for row in BOARD_ROWS:
-        for col in BOARD_COLS:
-            piece = board[row][col]
-            if piece == 'p':
-                if row == 6 and board[row - 2][col] == '0' and board[row - 1][col] == '0':
-                    new_board = [r[:] for r in board]
-                    tasks.append((new_board, row, col, row - 2, col, good_moves, piece, white_king_row, white_king_col, '0', position_history))
-                if row > 0 and board[row - 1][col] == '0':
-                    promotion_choices = BLACK_PROMOTION_PIECES if row - 1 == 0 else ('p',)
-                    for promoted_piece in promotion_choices:
-                        new_board = [r[:] for r in board]
-                        tasks.append((new_board, row, col, row - 1, col, good_moves, promoted_piece, white_king_row, white_king_col, '0', position_history))
-                if row > 0 and col > 0 and board[row - 1][col - 1] in WHITE_PIECES:
-                    captured_piece = board[row - 1][col - 1]
-                    promotion_choices = BLACK_PROMOTION_PIECES if row - 1 == 0 else ('p',)
-                    for promoted_piece in promotion_choices:
-                        new_board = [r[:] for r in board]
-                        tasks.append((new_board, row, col, row - 1, col - 1, good_moves, promoted_piece, white_king_row, white_king_col, captured_piece, position_history))
-                if row > 0 and col < 7 and board[row - 1][col + 1] in WHITE_PIECES:
-                    captured_piece = board[row - 1][col + 1]
-                    promotion_choices = BLACK_PROMOTION_PIECES if row - 1 == 0 else ('p',)
-                    for promoted_piece in promotion_choices:
-                        new_board = [r[:] for r in board]
-                        tasks.append((new_board, row, col, row - 1, col + 1, good_moves, promoted_piece, white_king_row, white_king_col, captured_piece, position_history))
-            elif piece == 'n':
-                for direction in KNIGHT_DELTAS:
-                    new_row = row + direction[0]
-                    new_col = col + direction[1]
-                    if 0 <= new_row < 8 and 0 <= new_col < 8:
-                        if board[new_row][new_col] in {'0', 'P', 'N', 'B', 'R', 'Q'}:
-                            captured_piece = board[new_row][new_col]
-                            new_board = [r[:] for r in board]
-                            tasks.append((new_board, row, col, new_row, new_col, good_moves, piece, white_king_row, white_king_col, captured_piece, position_history))
-            elif piece == 'b':
-                for direction in BISHOP_DELTAS:
-                    for i in range(1, 8):
-                        new_row = row + i * direction[0]
-                        new_col = col + i * direction[1]
-                        if 0 <= new_row < 8 and 0 <= new_col < 8:
-                            if board[new_row][new_col] in {'0', 'P', 'N', 'B', 'R', 'Q'}:
-                                captured_piece = board[new_row][new_col]
-                                new_board = [r[:] for r in board]
-                                tasks.append((new_board, row, col, new_row, new_col, good_moves, piece, white_king_row, white_king_col, captured_piece, position_history))
-                            else:
-                                break
-                            if board[new_row][new_col] in WHITE_PIECES:
-                                break
-                        else:
-                            break
-            elif piece == 'r':
-                for direction in ROOK_DELTAS:
-                    for i in range(1, 8):
-                        new_row = row + i * direction[0]
-                        new_col = col + i * direction[1]
-                        if 0 <= new_row < 8 and 0 <= new_col < 8:
-                            if board[new_row][new_col] in {'0', 'P', 'N', 'B', 'R', 'Q'}:
-                                captured_piece = board[new_row][new_col]
-                                new_board = [r[:] for r in board]
-                                tasks.append((new_board, row, col, new_row, new_col, good_moves, piece, white_king_row, white_king_col, captured_piece, position_history))
-                            else:
-                                break
-                            if board[new_row][new_col] in WHITE_PIECES:
-                                break
-                        else:
-                            break
-            elif piece == 'q':
-                for direction in QUEEN_DELTAS:
-                    for i in range(1, 8):
-                        new_row = row + i * direction[0]
-                        new_col = col + i * direction[1]
-                        if 0 <= new_row < 8 and 0 <= new_col < 8:
-                            if board[new_row][new_col] in {'0', 'P', 'N', 'B', 'R', 'Q'}:
-                                captured_piece = board[new_row][new_col]
-                                new_board = [r[:] for r in board]
-                                tasks.append((new_board, row, col, new_row, new_col, good_moves, piece, white_king_row, white_king_col, captured_piece, position_history))
-                            else:
-                                break
-                            if board[new_row][new_col] in WHITE_PIECES:
-                                break
-                        else:
-                            break
-            elif piece == 'k':
-                for direction in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)]:
-                    new_row = row + direction[0]
-                    new_col = col + direction[1]
-                    if 0 <= new_row < 8 and 0 <= new_col < 8:
-                        if board[new_row][new_col] in {'0', 'P', 'N', 'B', 'R', 'Q'}:
-                            captured_piece = board[new_row][new_col]
-                            new_board = [r[:] for r in board]
-                            tasks.append((new_board, row, col, new_row, new_col, good_moves, piece, white_king_row, white_king_col, captured_piece, position_history))
-    if can_castle(board, 'b', 'kingside'):
-        new_board = [r[:] for r in board]
-        tasks.append((new_board, None, None, None, None, good_moves, '0-0', white_king_row, white_king_col, None, position_history))
-    if can_castle(board, 'b', 'queenside'):
-        new_board = [r[:] for r in board]
-        tasks.append((new_board, None, None, None, None, good_moves, '0-0-0', white_king_row, white_king_col, None, position_history))
-    return tasks
-
-
 def best_move_black(board, bots, en_passant):
     global blind
     global draws
@@ -7576,14 +7011,8 @@ def best_move_black(board, bots, en_passant):
 
     normalized_opening = normalize_pgn(opening_moves)
     if normalized_opening == '1. e4':
-        # Black replies (rank-1 row indices): e5, c5, d5, e6, c6
-        best_options = [
-            (6, 4, 4, 4, 'p'),  # e5
-            (6, 2, 4, 2, 'p'),  # c5
-            (6, 3, 4, 3, 'p'),  # d5
-            (6, 4, 5, 4, 'p'),  # e6
-            (6, 2, 5, 2, 'p'),  # c6
-        ]
+        best_options = [(1, 4, 3, 4, 'P'), (1, 2, 3, 2, 'P'), (1, 3, 3, 3, 'P'), (1, 4, 2, 4, 'P'), (1, 2, 2, 2, 'P')]
+        # e5, c5, d5, e6, c6
         best_option = random.choice(best_options)
         previous_score = score(board, 'b')
         result_scores[best_option] = previous_score
@@ -7595,12 +7024,12 @@ def best_move_black(board, bots, en_passant):
                 continue
             print("NM:", next_move)
             if next_move in {'0-0', 'O-O'}:
-                if can_castle(board, 'b', 'kingside'):
+                if can_castle(board, 'w', 'kingside'):
                     previous_score = score(board, 'b')
                     result_scores[('0-0')] = previous_score
                     break  # Use first valid opening match
             elif next_move in {'0-0-0', 'O-O-O'}:
-                if can_castle(board, 'b', 'queenside'):
+                if can_castle(board, 'w', 'queenside'):
                     previous_score = score(board, 'b')
                     result_scores[('0-0-0')] = previous_score
                     break  # Use first valid opening match
@@ -7611,8 +7040,9 @@ def best_move_black(board, bots, en_passant):
                     row, col = pos_to_indices(pos)
                     pos = str(to_col) + str(to_row)
                     target_row, target_col = pos_to_indices(pos)
+                    # Validate the move is legal: piece exists at source, destination is valid
                     if 0 <= row < 8 and 0 <= col < 8 and 0 <= target_row < 8 and 0 <= target_col < 8:
-                        if board[row][col] == piece.lower():
+                        if board[row][col] == piece.upper():
                             previous_score = score(board, 'b')
                             kp = _opening_book_key_piece(board, row, col, target_row, target_col, next_move)
                             result_scores[(row, col, target_row, target_col, kp)] = previous_score
@@ -7625,11 +7055,12 @@ def best_move_black(board, bots, en_passant):
                     from_col = pos_to_indices_col(next_move[0])
                     pos = str(col) + str(row)
                     to_row, to_col = pos_to_indices(pos)
+                    # Validate the move is legal: pawn exists at source
                     if 0 <= to_row < 8 and 0 <= to_col < 8 and 0 <= from_col < 8:
-                        if to_row < 7 and board[to_row + 1][from_col] == 'p':
+                        if to_row > 0 and board[to_row-1][from_col] == 'P':
                             previous_score = score(board, 'b')
-                            cap_piece = _opening_book_key_piece(board, to_row + 1, from_col, to_row, to_col, next_move)
-                            result_scores[(to_row + 1, from_col, to_row, to_col, cap_piece)] = previous_score
+                            cap_piece = _opening_book_key_piece(board, to_row-1, from_col, to_row, to_col, next_move)
+                            result_scores[(to_row-1, from_col, to_row, to_col, cap_piece)] = previous_score
                             break  # Use first valid opening match
                 except (ValueError, IndexError):
                     pass  # Invalid move format, skip
@@ -7640,10 +7071,11 @@ def best_move_black(board, bots, en_passant):
                     if piece and to_col and to_row and not disambig:
                         pos = str(to_col) + str(to_row)
                         row, col = pos_to_indices(pos)
-                        from_row, from_col = convert_move(board, row, col, piece.lower(), 'b')
+                        from_row, from_col = convert_move(board, row, col, piece.lower(), 'w')
+                        # Validate the move is legal: piece exists at source
                         if from_row is not None and from_col is not None:
                             if 0 <= from_row < 8 and 0 <= from_col < 8:
-                                if board[from_row][from_col] == piece.lower():
+                                if board[from_row][from_col] == piece.upper():
                                     previous_score = score(board, 'b')
                                     kp = _opening_book_key_piece(board, from_row, from_col, row, col, next_move)
                                     result_scores[(from_row, from_col, row, col, kp)] = previous_score
@@ -7653,13 +7085,14 @@ def best_move_black(board, bots, en_passant):
                         row, col = pos_to_indices(pos)
                         from_row = from_col = None
 
+                        # Find source square constrained by SAN disambiguation.
                         for r in range(8):
                             for c in range(8):
-                                if board[r][c] != piece.lower():
+                                if board[r][c] != piece.upper():
                                     continue
                                 if disambig in "abcdefgh" and indices_to_pos_col(c) != disambig:
                                     continue
-                                if disambig in "12345678" and str(r + 1) != disambig:
+                                if disambig in "12345678" and str(8 - r) != disambig:
                                     continue
 
                                 dr = row - r
@@ -7695,7 +7128,7 @@ def best_move_black(board, bots, en_passant):
                                 break
 
                         if from_row is not None and from_col is not None:
-                            if board[from_row][from_col] == piece.lower():
+                            if board[from_row][from_col] == piece.upper():
                                 previous_score = score(board, 'b')
                                 kp = _opening_book_key_piece(board, from_row, from_col, row, col, next_move)
                                 result_scores[(from_row, from_col, row, col, kp)] = previous_score
@@ -7704,32 +7137,177 @@ def best_move_black(board, bots, en_passant):
                     pass  # Invalid move format, skip
 
     if not result_scores:
-        tasks.extend(_collect_black_engine_move_tasks(
-            board, good_moves, white_king_row, white_king_col, en_passant, position_history
-        ))
-        if tasks:
-            # Multiprocessing inside a web request is usually a net loss on shared hosting
-            # (process spawn + pickling). Default to sequential.
-            if not ENABLE_MULTIPROCESSING:
+        # Quickly collect all legal move tasks for parallel evaluation
+        for row in range(8):
+            for col in range(8):
+                piece = board[row][col]
+
+                # White Pawns
+                if piece == 'P':
+                    # Two-square advance
+                    if row == 1 and board[row+2][col] == '0' and board[row+1][col] == '0':
+                            new_board = [r[:] for r in board]
+                            key_args = (new_board, row, col, row+2, col, good_moves, 'P', white_king_row, white_king_col, '0', position_history)
+                            tasks.append(key_args)
+                    # One-square advance
+                    if row < 7 and board[row+1][col] == '0':
+                            promotion_choices = WHITE_PROMOTION_PIECES if row + 1 == 7 else ('P',)
+                            for promoted_piece in promotion_choices:
+                                new_board = [r[:] for r in board]
+                                key_args = (new_board, row, col, row+1, col, good_moves, promoted_piece, white_king_row, white_king_col, '0', position_history)
+                                tasks.append(key_args)
+                    # Captures
+                    if row < 7 and col > 0 and board[row+1][col-1] in BLACK_PIECES:
+                            captured_piece = board[row+1][col-1]
+                            promotion_choices = WHITE_PROMOTION_PIECES if row + 1 == 7 else ('P',)
+                            for promoted_piece in promotion_choices:
+                                new_board = [r[:] for r in board]
+                                key_args = (new_board, row, col, row+1, col-1, good_moves, promoted_piece, white_king_row, white_king_col, captured_piece, position_history)
+                                tasks.append(key_args)
+                    if row < 7 and col < 7 and board[row+1][col+1] in BLACK_PIECES:
+                            captured_piece = board[row+1][col+1]
+                            promotion_choices = WHITE_PROMOTION_PIECES if row + 1 == 7 else ('P',)
+                            for promoted_piece in promotion_choices:
+                                new_board = [r[:] for r in board]
+                                key_args = (new_board, row, col, row+1, col+1, good_moves, promoted_piece, white_king_row, white_king_col, captured_piece, position_history)
+                                tasks.append(key_args)
+
+                # White Knights
+                elif piece == 'N':
+                    knight_moves = [
+                        (row+2, col+1), (row+2, col-1), (row-2, col+1), (row-2, col-1),
+                        (row+1, col+2), (row+1, col-2), (row-1, col+2), (row-1, col-2)
+                    ]
+                    for new_row, new_col in knight_moves:
+                        if 0 <= new_row < 8 and 0 <= new_col < 8:
+                            target = board[new_row][new_col]
+                            if target == '0' or target in BLACK_PIECES:
+                                new_board = [r[:] for r in board]
+                                key_args = (new_board, row, col, new_row, new_col, good_moves, 'N', white_king_row, white_king_col, target, position_history)
+                                tasks.append(key_args)
+
+                # White Bishops
+                elif piece == 'B':
+                    for dr, dc in BISHOP_DELTAS:
+                        for dist in range(1, 8):
+                            new_row, new_col = row + dr*dist, col + dc*dist
+                            if 0 <= new_row < 8 and 0 <= new_col < 8:
+                                target = board[new_row][new_col]
+                                if target == '0':
+                                    new_board = [r[:] for r in board]
+                                    key_args = (new_board, row, col, new_row, new_col, good_moves, 'B', white_king_row, white_king_col, '0', position_history)
+                                    tasks.append(key_args)
+                                elif target in BLACK_PIECES:
+                                    new_board = [r[:] for r in board]
+                                    key_args = (new_board, row, col, new_row, new_col, good_moves, 'B', white_king_row, white_king_col, target, position_history)
+                                    tasks.append(key_args)
+                                    break
+                                else:
+                                    break
+                            else:
+                                break
+
+                # White Rooks
+                elif piece == 'R':
+                    for dr, dc in ROOK_DELTAS:
+                        for dist in range(1, 8):
+                            new_row, new_col = row + dr*dist, col + dc*dist
+                            if 0 <= new_row < 8 and 0 <= new_col < 8:
+                                target = board[new_row][new_col]
+                                if target == '0':
+                                    new_board = [r[:] for r in board]
+                                    key_args = (new_board, row, col, new_row, new_col, good_moves, 'R', white_king_row, white_king_col, '0', position_history)
+                                    tasks.append(key_args)
+                                elif target in BLACK_PIECES:
+                                    new_board = [r[:] for r in board]
+                                    key_args = (new_board, row, col, new_row, new_col, good_moves, 'R', white_king_row, white_king_col, target, position_history)
+                                    tasks.append(key_args)
+                                    break
+                                else:
+                                    break
+                            else:
+                                break
+
+                # White Queen
+                elif piece == 'Q':
+                    for dr, dc in QUEEN_DELTAS:
+                        for dist in range(1, 8):
+                            new_row, new_col = row + dr*dist, col + dc*dist
+                            if 0 <= new_row < 8 and 0 <= new_col < 8:
+                                target = board[new_row][new_col]
+                                if target == '0':
+                                    new_board = [r[:] for r in board]
+                                    key_args = (new_board, row, col, new_row, new_col, good_moves, 'Q', white_king_row, white_king_col, '0', position_history)
+                                    tasks.append(key_args)
+                                elif target in BLACK_PIECES:
+                                    new_board = [r[:] for r in board]
+                                    key_args = (new_board, row, col, new_row, new_col, good_moves, 'Q', white_king_row, white_king_col, target, position_history)
+                                    tasks.append(key_args)
+                                    break
+                                else:
+                                    break
+                            else:
+                                break
+
+                # White King
+                elif piece == 'K':
+                    king_moves = [
+                        (row+1, col), (row-1, col), (row, col+1), (row, col-1),
+                        (row+1, col+1), (row+1, col-1), (row-1, col+1), (row-1, col-1)
+                    ]
+                    for new_row, new_col in king_moves:
+                        if 0 <= new_row < 8 and 0 <= new_col < 8:
+                            target = board[new_row][new_col]
+                            if target == '0' or target in BLACK_PIECES:
+                                new_board = [r[:] for r in board]
+                                key_args = (new_board, row, col, new_row, new_col, good_moves, 'K', white_king_row, white_king_col, target, position_history)
+                                tasks.append(key_args)
+
+        # Add castling moves if applicable (must not be in or pass through check)
+        if can_castle(board, 'w', 'kingside'):
+            new_board = [r[:] for r in board]
+            key_args = (new_board, None, None, None, None, good_moves, '0-0', white_king_row, white_king_col, None, position_history)
+            tasks.append(key_args)
+        if can_castle(board, 'w', 'queenside'):
+            new_board = [r[:] for r in board]
+            key_args = (new_board, None, None, None, None, good_moves, '0-0-0', white_king_row, white_king_col, None, position_history)
+            tasks.append(key_args)
+
+        # Multiprocessing inside a web request is usually a net loss on shared hosting
+        # (process spawn + pickling). Default to sequential.
+        if not ENABLE_MULTIPROCESSING:
+            results = [evaluate_chunks_black(tasks)]
+        else:
+            # Optimize multiprocessing - only use if tasks are numerous enough to justify overhead
+            cpu_count = os.cpu_count() or 4
+
+            # For small task lists, process sequentially (multiprocessing overhead not worth it)
+            if len(tasks) < max(2, cpu_count // 2):
                 results = [evaluate_chunks_black(tasks)]
             else:
-                cpu_count = os.cpu_count() or 4
-                if len(tasks) < max(2, cpu_count // 2):
-                    results = [evaluate_chunks_black(tasks)]
-                else:
-                    chunk_size = max(1, len(tasks) // cpu_count)
-                    chunks = [tasks[i*chunk_size:(i+1)*chunk_size] for i in range(cpu_count)]
-                    if len(tasks) % cpu_count:
-                        chunks[-1].extend(tasks[cpu_count*chunk_size:])
-                    with Pool(processes=cpu_count) as pool:
-                        results = pool.map(evaluate_chunks_black, chunks)
+                # Efficient chunking: divide tasks evenly across processes
+                chunk_size = max(1, len(tasks) // cpu_count)
+                chunks = [tasks[i*chunk_size:(i+1)*chunk_size] for i in range(cpu_count)]
+                # Handle remainder
+                if len(tasks) % cpu_count:
+                    chunks[-1].extend(tasks[cpu_count*chunk_size:])
 
-            result_scores = {}
-            for chunk_result in results:
-                if chunk_result:
-                    for key, scoring in chunk_result:
-                        if key:
-                            result_scores[key] = scoring
+                # Use context manager for automatic cleanup
+                with Pool(processes=cpu_count) as pool:
+                    results = pool.map(evaluate_chunks_black, chunks)
+
+        result_scores = {}
+        # Optimized: process results more efficiently
+        for chunk_result in results:
+            if chunk_result:
+                for key, scoring in chunk_result:
+                    if key:
+                        result_scores[key] = scoring
+    if result_scores:
+        best_move = _pick_best_move_from_scores(result_scores, pick_lowest_score=True)
+        previous_score = min(result_scores.values())
+        if best_move != '0-0' and best_move != '0-0-0':
+            best_row, best_col, target_row, target_col, best_piece = best_move
     if not result_scores:
         for row in rows:
             for col in cols:
@@ -8967,43 +8545,33 @@ def best_move_black(board, bots, en_passant):
                                                     return next_move
                                                     #sys.exit()
 
-    forced_recap = _forced_recapture_after_opponent_capture()
-    if forced_recap:
-        try:
-            players_turn_white(board, forced_recap, forced_recap)
-        except ValueError:
-            if not game_moves or _normalize_san_for_engine_replay(game_moves[-1]) != _normalize_san_for_engine_replay(forced_recap):
-                game_moves.append(forced_recap)
-                number_of_moves += 1
-        if blind != 'y':
-            print('MP:', forced_recap)
-        return forced_recap
-
     move_played = None  # Initialize move_played
     best_move = None  # Initialize best_move
     if result_scores:
         best_move = _pick_best_move_from_scores(result_scores, pick_lowest_score=True)
         previous_score = min(result_scores.values())
-        if best_move and best_move not in {'0-0', '0-0-0'} and isinstance(best_move, tuple) and len(best_move) == 5:
+        if best_move != '0-0' and best_move != '0-0-0':
             best_row, best_col, target_row, target_col, best_piece = best_move
             if best_piece == 'en_passant_minus':
                 en_passant = 'false'
-                board[target_row][target_col] = 'p'
+                board[target_row][target_col] = 'P'
                 board[best_row][best_col] = '0'
-                board[best_row][best_col - 1] = '0'
+                board[best_row][best_col-1] = '0'
                 if blind != 'y':
                     print_board(board)
                     print()
+                    print(str(white_move_count+1) + '. ', end='')
                 move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col)
                 print(move_played)
             elif best_piece == 'en_passant_plus':
                 en_passant = 'false'
-                board[target_row][target_col] = 'p'
+                board[target_row][target_col] = 'P'
                 board[best_row][best_col] = '0'
-                board[best_row][best_col + 1] = '0'
+                board[best_row][best_col+1] = '0'
                 if blind != 'y':
                     print_board(board)
                     print()
+                    print(str(white_move_count+1) + '. ', end='')
                 move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col)
                 print(move_played)
             else:
@@ -9016,117 +8584,124 @@ def best_move_black(board, bots, en_passant):
                 if blind != 'y':
                     print_board(board)
                     print()
-                if best_piece == 'k':
-                    king_move = 1
-                white_king_row, white_king_col = find_king(board, 'w')
-                if _is_black_pawn_promotion_move(best_row, source_piece, target_row):
-                    promotion_piece = best_piece if best_piece in BLACK_PROMOTION_PIECES else 'q'
+                    print(str(white_move_count+1) + '. ', end='')
+                if best_piece == 'K':
+                    king_move_white = 1
+                black_king_row, black_king_col = find_king(board, 'b')
+                if _is_white_pawn_promotion_move(best_row, source_piece, target_row):
+                    promotion_piece = best_piece if best_piece in WHITE_PROMOTION_PIECES else 'Q'
                     board[target_row][target_col] = promotion_piece
                     if blind != 'y':
                         print_board(board)
                         print()
-                    if is_king_in_check(board, white_king_row, white_king_col, 'w'):
-                        if piece in WHITE_PIECES:
-                            move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col) + '=' + promotion_piece.upper() + '+'
+                        print(str(white_move_count+1) + '. ', end='')
+                    if is_king_in_check(board, black_king_row, black_king_col, 'b'):
+                        if piece in BLACK_PIECES:
+                            move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col) + '=' + promotion_piece + '+'
                             print(move_played)
                         else:
-                            move_played = indices_to_pos(target_row, target_col) + '=' + promotion_piece.upper() + '+'
+                            move_played = indices_to_pos(target_row, target_col) + '=' + promotion_piece + '+'
                             print(move_played)
                     else:
-                        if piece in WHITE_PIECES:
-                            move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col) + '=' + promotion_piece.upper()
+                        if piece in BLACK_PIECES:
+                            move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col) + '=' + promotion_piece
                             print(move_played)
                         else:
-                            move_played = indices_to_pos(target_row, target_col) + '=' + promotion_piece.upper()
+                            move_played = indices_to_pos(target_row, target_col) + '=' + promotion_piece
                             print(move_played)
                     en_passant = 'false'
                 else:
                     if is_protected_piece(board, target_row, target_col, best_piece):
                         disambiguation = get_move_disambiguation(board_before, best_piece, best_row, best_col, target_row, target_col)
-                        if piece in WHITE_PIECES:
+                        if piece in BLACK_PIECES:
                             move_played = best_piece.upper() + disambiguation + 'x' + indices_to_pos(target_row, target_col)
                         else:
                             move_played = best_piece.upper() + disambiguation + indices_to_pos(target_row, target_col)
-                        if is_king_in_check(board, white_king_row, white_king_col, 'w'):
+                        if is_king_in_check(board, black_king_row, black_king_col, 'b'):
                             move_played += '+'
                         print(move_played)
                         en_passant = 'false'
                     else:
-                        if is_king_in_check(board, white_king_row, white_king_col, 'w'):
-                            if best_piece != 'p':
-                                if piece in WHITE_PIECES:
+                        if is_king_in_check(board, black_king_row, black_king_col, 'b'):
+                            if best_piece != 'P':
+                                  if piece in BLACK_PIECES:
                                     move_played = best_piece.upper() + 'x' + indices_to_pos(target_row, target_col) + '+'
                                     print(move_played)
-                                else:
+                                  else:
                                     move_played = best_piece.upper() + indices_to_pos(target_row, target_col) + '+'
                                     print(move_played)
                             else:
-                                if piece in WHITE_PIECES:
+                                  if piece in BLACK_PIECES:
                                     move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col) + '+'
                                     print(move_played)
-                                else:
+                                  else:
                                     move_played = indices_to_pos(target_row, target_col) + '+'
                                     print(move_played)
                         else:
-                            if best_piece != 'p':
-                                if piece in WHITE_PIECES:
+                            if best_piece != 'P':
+                                  if piece in BLACK_PIECES:
                                     move_played = best_piece.upper() + 'x' + indices_to_pos(target_row, target_col)
                                     print(move_played)
-                                else:
+                                  else:
                                     move_played = best_piece.upper() + indices_to_pos(target_row, target_col)
                                     print(move_played)
                             else:
-                                if piece in WHITE_PIECES:
+                                  if piece in BLACK_PIECES:
                                     move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col)
                                     print(move_played)
-                                else:
+                                  else:
                                     move_played = indices_to_pos(target_row, target_col)
                                     print(move_played)
-                        if best_piece == 'p' and best_row == 6 and target_row == 4:
+                        if best_piece == 'P' and best_row == 1 and target_row == 3:
                             en_passant = best_col
                         else:
                             en_passant = 'false'
         if best_move == '0-0':
             en_passant = 'false'
+            castled_white = True
             move_played = '0-0'
-            king_move = 1
-            board[7][4] = '0'
-            board[7][7] = '0'
-            board[7][6] = 'k'
-            board[7][5] = 'r'
+            king_move_white = 1
+            board[0][4] = '0'
+            board[0][7] = '0'
+            board[0][6] = 'K'
+            board[0][5] = 'R'
             if blind != 'y':
                 print_board(board)
                 print()
+                print(str(white_move_count + 1) + '. ', end='')
             print('0-0')
         elif best_move == '0-0-0':
             en_passant = 'false'
-            king_move = 1
+            castled_white = True
+            king_move_white = 1
             move_played = '0-0-0'
-            board[7][4] = '0'
-            board[7][0] = '0'
-            board[7][2] = 'k'
-            board[7][3] = 'r'
+            board[0][4] = '0'
+            board[0][0] = '0'
+            board[0][2] = 'K'
+            board[0][3] = 'R'
             if blind != 'y':
                 print_board(board)
                 print()
+                print(str(white_move_count + 1) + '. ', end='')
             print('0-0-0')
         if blind != 'y':
             print(previous_score)
             print()
-        if move_played:
-            game_moves.append(move_played)
-            number_of_moves += 1
-            output = print_moves('b', number_of_moves, game_moves)
-            if blind != 'y':
-                print(output)
-            is_draw(board)
-            pos_hash = board_to_hash(board)
-            position_history[pos_hash] += 1
-            if position_history[pos_hash] >= 3:
-                print('Draw by Repetition')
-            if best_move and best_move not in {'0-0-0', '0-0'}:
-                if best_piece in {'p', 'en_passant_minus', 'en_passant_plus'} or best_piece in BLACK_PROMOTION_PIECES or (move_played and 'x' in move_played):
-                    fifty_move_rule = 0
+        game_moves.append(move_played)
+        number_of_moves += 1
+        white_move_count += 1  # Increment white's move count
+        output = print_moves('b', number_of_moves, game_moves)
+        if blind != 'y':
+            print(output)
+        is_draw(board)
+        # OPTIMIZATION: Use tuple for faster hashing instead of string concatenation
+        pos_hash = board_to_hash(board)
+        position_history[pos_hash] += 1
+        if position_history[pos_hash] >= 3:
+            print('Draw by Repetition')
+        if best_move and best_move not in {'0-0-0', '0-0'}:
+            if best_piece in {'P', 'en_passant_minus', 'en_passant_plus'} or best_piece in WHITE_PROMOTION_PIECES or (move_played and 'x' in move_played):
+                fifty_move_rule = 0
         if move_played is None:
             # This should never happen, but provides a fallback
             print("ERROR: move_played was None in best_move_black")
