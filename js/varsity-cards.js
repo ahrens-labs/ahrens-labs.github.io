@@ -334,7 +334,7 @@
     return out;
   }
 
-  const CARD_IMG_V = 9;
+  const CARD_IMG_V = 10;
 
   function cardArtUrl(defId) {
     const def = BY_ID[defId];

@@ -91,9 +91,13 @@ def is_girls(spec: CardSpec) -> bool:
     return any(x in spec.cid for x in ("bbg", "vb_", "sb_", "chr_", "gym_", "flag_"))
 
 
+def player_map_entry(spec: CardSpec) -> dict | None:
+    return load_player_map().get(spec.cid)
+
+
 def athlete_path(spec: CardSpec) -> Path:
-    entry = load_player_map().get(spec.cid)
-    if entry:
+    entry = player_map_entry(spec)
+    if entry and entry.get("look") is not None:
         pool = entry.get("pool", "boys")
         look = int(entry.get("look", 1))
         p = IMG / f"athlete-{pool}-{look}.webp"
@@ -104,6 +108,12 @@ def athlete_path(spec: CardSpec) -> Path:
     g = "girls" if is_girls(spec) else "boys"
     p = IMG / f"athlete-{g}-{look}.webp"
     return p if p.exists() else IMG / "athlete-boys-1.webp"
+
+
+def apply_mirror(im: Image.Image, mirror: bool) -> Image.Image:
+    if not mirror:
+        return im
+    return im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
 
 
 def find_illustration(cid: str) -> Path | None:
@@ -165,23 +175,57 @@ def soft_bg(size: int, rgb: tuple[int, int, int]) -> Image.Image:
     return base
 
 
+SPORT_PLAYER_TINT: dict[str, tuple[int, int, int]] = {
+    "football_b": (88, 108, 138),
+    "flag_g": (108, 128, 108),
+    "basketball_b": (124, 98, 88),
+    "basketball_g": (128, 96, 118),
+    "soccer_b": (88, 128, 102),
+    "soccer_g": (96, 138, 108),
+    "volleyball_g": (112, 118, 146),
+    "wrestling_b": (118, 92, 92),
+    "baseball_b": (102, 116, 132),
+    "softball_g": (128, 108, 118),
+    "track_b": (108, 112, 128),
+    "track_g": (118, 106, 128),
+    "xc_b": (96, 122, 112),
+    "xc_g": (104, 128, 118),
+    "gymnastics_g": (128, 112, 132),
+    "cheer_g": (132, 104, 118),
+    "util": (108, 136, 168),
+}
+
+
 def sport_tint(spec: CardSpec) -> tuple[int, int, int]:
+    entry = player_map_entry(spec) if spec.ctype == "player" else None
+    sport = None
+    if entry:
+        sport = entry.get("sport")
+    if not sport and spec.sports:
+        sport = spec.sports[0]
     seed = card_seed(spec.cid)
-    hues = {
-        "player": (108, 136, 168),
-        "event": (158, 118, 118),
-        "gear": (108, 142, 118),
-        "coach": (128, 108, 148),
-    }
-    base = hues.get(spec.ctype, (108, 136, 168))
-    jitter = ((seed % 17) - 8, (seed // 17 % 13) - 6, (seed // 221 % 11) - 5)
+    if spec.ctype == "player" and sport and sport in SPORT_PLAYER_TINT:
+        base = SPORT_PLAYER_TINT[sport]
+    else:
+        hues = {
+            "player": (108, 136, 168),
+            "event": (158, 118, 118),
+            "gear": (108, 142, 118),
+            "coach": (128, 108, 148),
+        }
+        base = hues.get(spec.ctype, (108, 136, 168))
+    jitter = ((seed % 11) - 5, (seed // 11 % 9) - 4, (seed // 99 % 7) - 3)
     return tuple(max(70, min(200, base[i] + jitter[i])) for i in range(3))
 
 
 def render_from_athlete(spec: CardSpec) -> Image.Image:
+    entry = player_map_entry(spec) or {}
     tint = sport_tint(spec)
     canvas = soft_bg(SIZE, tint)
-    ath = fit_square(Image.open(athlete_path(spec)), SIZE, pad_frac=0.04)
+    pad = float(entry.get("pad", 0.04))
+    mirror = bool(entry.get("mirror", False))
+    ath = apply_mirror(Image.open(athlete_path(spec)), mirror)
+    ath = fit_square(ath, SIZE, pad_frac=pad)
     canvas.alpha_composite(ath, (0, 0))
     return canvas
 
