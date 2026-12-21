@@ -6,6 +6,7 @@
   const app = document.querySelector('#app');
   const SAVE_KEY = 'varsity.save';
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
   const session = () => read('ahrenslabs_sessionId') || '';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const $ = (sel, r = document) => r.querySelector(sel);
@@ -1299,14 +1300,30 @@
     return `<div class="seg" role="radiogroup">${btns}</div>`;
   }
 
+  function schoolNameForSeat(i) {
+    const raw = String((setup.seats[i] && setup.seats[i].name) || '').trim();
+    return (raw || E.SCHOOL_NAMES[i] || `School ${i + 1}`).slice(0, 22);
+  }
+
+  function syncSetupNamesFromDom() {
+    if (!app) return;
+    app.querySelectorAll('[data-name]').forEach((inp) => {
+      const i = Number(inp.dataset.name);
+      if (!Number.isFinite(i) || i < 0 || i > 3) return;
+      setup.seats[i].name = inp.value.slice(0, 22);
+    });
+  }
+
   function buildPlayersFromSetup() {
+    syncSetupNamesFromDom();
     const count = setup.mode === 'local' ? setup.playerCount : setup.schoolCount;
     const n = Math.min(4, Math.max(2, count | 0));
     const players = [];
     for (let i = 0; i < n; i++) {
       const human = setup.mode === 'local' || (setup.mode === 'ai' && i === 0);
-      players.push({ name: (setup.seats[i] && setup.seats[i].name) || E.SCHOOL_NAMES[i], ai: !human });
+      players.push({ name: schoolNameForSeat(i), ai: !human });
     }
+    if (setup.mode === 'ai') write('ahrenslabs_username', players[0].name);
     return players;
   }
 
@@ -1323,22 +1340,27 @@
     const localRows = setup.playerCount;
     const seatRows = (max) => setup.seats.slice(0, max).map((s, i) =>
       `<div class="seat-row" style="--rc:${E.SCHOOL_COLORS[i]}">${schoolImg(i, 'school-crest seat-crest')}
-        <p><b>${esc(E.SCHOOL_NAMES[i])}</b></p>
-        <input type="text" maxlength="22" data-name="${i}" value="${esc(s.name)}"></div>`
+        <div class="seat-meta"><span class="label">Player ${i + 1} — school name</span></div>
+        <input type="text" maxlength="22" data-name="${i}" value="${esc(s.name)}" placeholder="${esc(E.SCHOOL_NAMES[i])}" autocomplete="organization"></div>`
     ).join('');
 
     app.innerHTML = `<div class="setup gh${setupModeClass()}">${heroHtml(true)}
       <div class="setup-card gh-card panel">
         <h2>New card season</h2>
         ${saved ? `<div class="gh-resume"><p><b>Continue</b> week ${saved.state.week}</p><button class="btn" id="resume">Resume</button></div>` : ''}
+        <div class="field solo-school-name offline-only">
+          <span class="label">Name your school</span>
+          <div class="seat-row vc-school-pick" style="--rc:${E.SCHOOL_COLORS[0]}">${schoolImg(0, 'school-crest seat-crest')}
+            <input type="text" maxlength="22" data-name="0" value="${esc(setup.seats[0].name)}" placeholder="e.g. Northridge High" autocomplete="organization" aria-label="Your school name">
+          </div>
+          <p class="muted">This name appears on the standings and build screen all season.</p>
+        </div>
         <div class="gh-modes" id="mode">
           <button type="button" data-v="ai" class="gh-mode${mode === 'ai' ? ' on' : ''}"><span>🤖</span><b>Computer</b></button>
           <button type="button" data-v="local" class="gh-mode${mode === 'local' ? ' on' : ''}"><span>📱</span><b>Same device</b></button>
           <button type="button" data-v="online" class="gh-mode${mode === 'online' ? ' on' : ''}"><span>🌐</span><b>Online</b></button>
         </div>
-        <div class="field ai-only"><span class="label">Your school</span>
-          <input type="text" maxlength="22" data-name="0" value="${esc(setup.seats[0].name)}"></div>
-        <div class="field ai-only"><span class="label">Schools</span>${countSeg('school-count', setup.schoolCount, 2, 4)}</div>
+        <div class="field ai-only"><span class="label">Opponents</span>${countSeg('school-count', setup.schoolCount, 2, 4)}</div>
         <div class="field local-only"><span class="label">Players</span>${countSeg('player-count', setup.playerCount, 2, 4)}</div>
         <div class="seats local-only">${seatRows(localRows)}</div>
         <button type="button" class="btn big offline-only" id="start">Deal in »</button>

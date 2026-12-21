@@ -40,6 +40,7 @@
 /* Shared play-mode panels (computer / same device / online) */
 .setup:not(.is-local) .local-only { display: none; }
 .setup.is-local .ai-only { display: none; }
+.setup.is-local .solo-school-name { display: none; }
 .setup.is-online .offline-only,
 .setup.is-online .local-only { display: none; }
 .setup:not(.is-online) .online-only { display: none; }
