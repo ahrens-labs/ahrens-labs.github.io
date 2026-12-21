@@ -640,6 +640,8 @@
     const track = wrap.querySelector('#vc-die-track');
     let spinIv;
     let finished = false;
+    let rolling = false;
+    let resultCommitted = false;
 
     const finish = () => {
       if (finished) return;
@@ -650,6 +652,7 @@
     };
 
     const land = (value, detail) => {
+      rolling = false;
       clearInterval(spinIv);
       die.classList.remove('spin');
       die.classList.add('land');
@@ -658,19 +661,25 @@
       track.innerHTML = sides === 10 ? d10TrackHtml(value) : d6TrackHtml(value);
       msg.innerHTML = detail || `You rolled <b>${value}</b>.`;
       go.hidden = true;
+      go.disabled = true;
       ok.hidden = false;
       ok.focus();
       ok.onclick = finish;
     };
 
     const startRoll = () => {
-      if (finished) return;
+      if (finished || rolling || resultCommitted) return;
+      rolling = true;
+      go.disabled = true;
       const r = opts.onRoll();
       if (!r || !r.ok) {
-        toast(esc(r && r.error ? r.error : 'Roll failed.'));
-        finish();
+        rolling = false;
+        go.disabled = false;
+        if (r && r.error) toast(esc(r.error));
+        else toast('Roll failed.');
         return;
       }
+      resultCommitted = true;
       go.hidden = true;
       die.classList.add('spin');
       const tick = sides === 10 ? 55 : 65;
@@ -747,7 +756,7 @@
     const need = bout.scoreRollsNeeded || 1;
     const n = r.scoreRolls || bout.scoreRolls?.length || 1;
     if (bout.scored) return `${bout.scored.detail} → <b>+${bout.scored.add}</b> this week.`;
-    if (need > 1) return `Shot ${n} of ${need}: rolled <b>${r.value}</b>. Roll again for your second die.`;
+    if (need > 1 && n < need) return `Shot ${n} of ${need}: rolled <b>${r.value}</b>. Press <b>Continue</b> for your next scoring roll.`;
     return `You rolled <b>${r.value}</b> — finishing score…`;
   }
 

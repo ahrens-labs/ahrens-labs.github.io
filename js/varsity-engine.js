@@ -873,6 +873,7 @@
     if (state.phase === 'compete' && a.t === 'rollD6') {
       const pl = state._plays[seat];
       if (!pl) return { ok: false, error: 'No play for this round.' };
+      if (pl.d6 != null && pl.d6 >= 1 && pl.d6 <= 6) return { ok: false, error: 'You already rolled for this round.' };
       pl.d6 = a.value != null ? (a.value | 0) : rollD6(state);
       tryFinishRollPhase(state);
       return { ok: true, value: pl.d6 };
@@ -880,6 +881,9 @@
     if (state.phase === 'compete' && a.t === 'rollScore') {
       const bout = pendingScoreBout(state, seat);
       if (!bout) return { ok: false, error: 'No scoring roll due.' };
+      const need = bout.scoreRollsNeeded || 1;
+      const have = (bout.scoreRolls || []).length;
+      if (have >= need || bout.scored) return { ok: false, error: 'Scoring roll already done.' };
       const v = rollD10(state);
       bout.scoreRolls = bout.scoreRolls || [];
       bout.scoreRolls.push(v);
