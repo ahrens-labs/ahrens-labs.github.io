@@ -263,10 +263,10 @@
       }
       str += mods.str;
     } else if (mainType === 'event') {
-      str = 5 + eventPower(main, sportId0, round);
+      str = eventPower(main, sportId0, round);
       if (play._eventBoost) str += play._eventBoost;
     } else if (mainType === 'coach') {
-      str = 6;
+      str = 0;
     } else {
       str = 0;
     }
@@ -495,8 +495,12 @@
       const playA = plays[a];
       const playB = plays[b];
       if (playA.forfeited || playB.forfeited) return;
-      playA._oppStr = def(playB.main)?.strength || (def(playB.main)?.type === 'event' ? 6 : 5);
-      playB._oppStr = def(playA.main)?.strength || (def(playA.main)?.type === 'event' ? 6 : 5);
+      const oppStr = (play) => {
+        const main = play.main ? def(play.main) : null;
+        return main && main.type === 'player' ? (main.strength || 0) : 0;
+      };
+      playA._oppStr = oppStr(playB);
+      playB._oppStr = oppStr(playA);
       let totA = resolveContestTotal(state, a, sportId, playA, round);
       let totB = resolveContestTotal(state, b, sportId, playB, round);
       const mod = applyMatchMods(state, sportId, round, a, b, playA, playB, totA, totB);
@@ -857,7 +861,7 @@
       if (d.sports && d.sports.includes(sportId)) v += 2;
       return v;
     }
-    if (d.type === 'coach') return 7;
+    if (d.type === 'coach') return 2;
     if (d.type === 'gear') return sportBonus(d, sportId) ? 4 : 2;
     return 3;
   }

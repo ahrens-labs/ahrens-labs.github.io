@@ -286,13 +286,27 @@ body {
   min-height: 2.1rem;
   padding-top: 2px;
 }
+.vc-app .dc-name-block {
+  min-width: 0;
+  flex: 1;
+  padding-right: 4px;
+}
 .vc-app .dc-name {
   font-family: "Lilita One", sans-serif, var(--ahrens-ui-font);
   font-size: 0.92rem;
   line-height: 1.15;
-  min-width: 0;
-  flex: 1;
-  padding-right: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vc-app .dc-role {
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 0.72;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-top: 1px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

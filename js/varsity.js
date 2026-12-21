@@ -81,7 +81,7 @@
   function cardTypeHelp(type) {
     const m = {
       player: 'Contest card — played in a round. Your strength plus a d6 is compared to your rival. Winning scores points using this week\'s sport table.',
-      event: 'One-round trick — played instead of a player or coach. Events start at 5 contest strength, then bonuses apply. They are not "playing" a sport; themed tags only change how strong the bonus is on matching weeks.',
+      event: 'One-round trick — played instead of a player. No printed strength; only the effect below plus your d6. Themed sport tags change bonus size on matching weeks.',
       gear: 'Equipment — not played alone. Select a player to play, then attach one gear from your hand for its bonus.',
       coach: 'Sideline hire — played to your bench. Coaches stay active and boost your team while they remain in play.',
     };
@@ -164,9 +164,9 @@
       const partial = Math.min(2, amt);
       if (d.type === 'event') {
         if (w) {
-          return `Adds ${amt} to this event's contest strength ${w}; if it's a different sport this week, adds ${partial} instead. (Contest total = strength + d6; events start at 5 before this.)`;
+          return `Adds ${amt} to this event's contest total ${w}; if it's a different sport this week, adds ${partial} instead. (No printed STR — effect plus your d6.)`;
         }
-        return `Adds ${amt} to this event's contest strength this round. Events start at 5 strength before bonuses; your d6 is added to that.`;
+        return `Adds ${amt} to this event's contest total this round, then add your d6. Events have no printed strength.`;
       }
       return `Adds ${amt} to your contest strength this round.`;
     }
@@ -268,10 +268,10 @@
       out.push(`Printed contest strength (STR): ${d.strength}. Bonuses and your d6 die roll are added to this for the round total.`);
     }
     if (d.type === 'event') {
-      out.push('Events always begin with 5 contest strength, then add effects below, then add your d6 roll.');
+      out.push('Events have no printed strength — contest total is effect bonuses plus your d6 only.');
     }
     if (d.type === 'coach') {
-      out.push('Playing this hires the coach to your sideline (counts as your play for the round with strength 6).');
+      out.push('Playing this hires the coach to your sideline (no printed strength; your d6 still counts for the round).');
     }
     if (d.sports && d.sports.length && d.type === 'player') {
       out.push(`Sport tag — specialist bonus applies when this week's sport is: ${sportNamesPhrase(d)}.`);
@@ -348,9 +348,10 @@
     const sc = cardAccent(d);
     const weekSport = G && G.state ? E.weekSport(G.state) : null;
     const specialist = d.sports && weekSport && d.sports.includes(weekSport);
-    const pts = d.strength != null
+    const pts = d.type === 'player' && d.strength != null
       ? `<div class="dc-pts" title="Contest strength"><small>STR</small><b>${d.strength}</b></div>`
-      : (d.type === 'coach' ? '<div class="dc-pts dc-pts-coach" title="Coach — stays on your sideline"><small>Coach</small></div>' : '');
+      : '';
+    const roleLine = d.type === 'player' && d.title ? `<div class="dc-role">${esc(d.title)}</div>` : '';
     const heldExtra = opts.heldRole === 'stash' ? ' held-stash' : opts.heldRole === 'discard' ? ' held-discard' : '';
     const heldExtraMain = opts.heldRole === 'main' ? ' held-main' : opts.heldRole === 'gear' ? ' held-gear' : '';
     const ab = esc(abilityCardLine(d));
@@ -360,7 +361,7 @@
       : '';
     const inner = `<div class="dcard ${ts.cls} pick${sel ? ' held' : ''}${heldExtra}${heldExtraMain}${specialist ? ' specialist' : ''}" title="${esc(d.name)}">
       <span class="dc-tag">${ts.label}</span>
-      <div class="dc-head"><div class="dc-name ${nameCls}">${esc(d.name)}</div>${pts}</div>
+      <div class="dc-head"><div class="dc-name-block"><div class="dc-name ${nameCls}">${esc(d.name)}</div>${roleLine}</div>${pts}</div>
       <div class="dc-art" style="--sc:${sc}"><img src="${art}" alt="" loading="lazy" draggable="false"></div>
       ${sportsRow}
       <div class="dc-ab">${ab}</div>

@@ -8,8 +8,8 @@
     'track_b', 'track_g', 'xc_b', 'xc_g', 'gymnastics_g', 'cheer_g',
   ];
 
-  function p(id, name, strength, sports, ability) {
-    return { id, type: 'player', name, strength, sports: sports || null, ability };
+  function p(id, name, strength, sports, ability, title) {
+    return { id, type: 'player', name, title: title || null, strength, sports: sports || null, ability };
   }
   function e(id, name, sports, ability) {
     return { id, type: 'event', name, sports: sports || null, ability };
@@ -22,44 +22,44 @@
   }
 
   const PLAYERS = [
-    p('pl_fb_qb', 'Ace Quarterback', 8, ['football_b', 'flag_g'], { k: 'clutch', v: 2, text: '+2 strength in rounds 4–5.' }),
-    p('pl_fb_rb', 'Iron Running Back', 7, ['football_b'], { k: 'power_run', v: 1, text: '+1 per point you lead in week score.' }),
-    p('pl_fb_wr', 'Deep Threat WR', 6, ['football_b', 'flag_g'], { k: 'sport', v: 2, text: '+2 in football or flag.' }),
-    p('pl_fb_lb', 'Sideline Wrecker', 7, ['football_b'], { k: 'stop_gear', text: 'If you win, cancel opponent gear bonus.' }),
-    p('pl_bbb_pg', 'Court General', 7, ['basketball_b', 'basketball_g'], { k: 'sport', v: 2, text: '+2 in basketball.' }),
-    p('pl_bbb_sg', 'Catch & Shoot', 6, ['basketball_b', 'basketball_g'], { k: 'hot_hand', v: 1, text: '+1 if your d6 is 5+.' }),
-    p('pl_bbb_c', 'Rim Protector', 8, ['basketball_b', 'basketball_g'], { k: 'paint', v: 2, text: '+2 vs opponents with strength ≤6.' }),
-    p('pl_bbg_f', 'Triple Threat', 6, ['basketball_g'], { k: 'sport', v: 2, text: '+2 in girls basketball.' }),
-    p('pl_soc_fw', 'Striker Prime', 8, ['soccer_b', 'soccer_g'], { k: 'sport', v: 2, text: '+2 in soccer.' }),
-    p('pl_soc_mid', 'Maestro Midfielder', 7, ['soccer_b', 'soccer_g'], { k: 'tie', text: 'Win ties on total strength.' }),
-    p('pl_soc_gk', 'Wall Keeper', 6, ['soccer_b', 'soccer_g'], { k: 'save', v: 2, text: '+2 if opponent played an Event.' }),
-    p('pl_vb_set', 'Set Machine', 7, ['volleyball_g'], { k: 'sport', v: 2, text: '+2 in volleyball.' }),
-    p('pl_vb_ace', 'Serve Fiend', 6, ['volleyball_g'], { k: 'd6_high', v: 2, text: '+2 when your d6 is 6.' }),
-    p('pl_flag_qb', 'Flag Wizard', 7, ['flag_g'], { k: 'sport', v: 2, text: '+2 in flag football.' }),
-    p('pl_wres_hw', 'Heavyweight', 9, ['wrestling_b'], { k: 'sport', v: 2, text: '+2 in wrestling.' }),
-    p('pl_wres_tech', 'Technical Fall', 7, ['wrestling_b'], { k: 'low_roll', text: 'Opponent d6 counts as 1 lower (min 1).' }),
-    p('pl_bb_pitch', 'Closing Pitcher', 8, ['baseball_b'], { k: 'sport', v: 2, text: '+2 in baseball.' }),
-    p('pl_bb_bat', 'Cleanup Hitter', 7, ['baseball_b'], { k: 'win_bonus', text: 'If you win, +1 run on score roll step.' }),
-    p('pl_sb_slap', 'Slap Slapper', 7, ['softball_g'], { k: 'sport', v: 2, text: '+2 in softball.' }),
-    p('pl_sb_catch', 'Laser Arm Catcher', 6, ['softball_g'], { k: 'anti_event', v: 2, text: '+2 vs Events.' }),
-    p('pl_trk_spr', 'State Sprinter', 8, ['track_b', 'track_g'], { k: 'sport', v: 2, text: '+2 in track.' }),
-    p('pl_trk_hur', 'Hurdle Ace', 6, ['track_b', 'track_g'], { k: 'round_even', v: 1, text: '+1 on even rounds.' }),
-    p('pl_xc_cap', 'Pack Captain', 7, ['xc_b', 'xc_g'], { k: 'sport', v: 2, text: '+2 in cross country.' }),
-    p('pl_gym_vault', 'Vault Star', 8, ['gymnastics_g'], { k: 'sport', v: 2, text: '+2 in gymnastics.' }),
-    p('pl_gym_beam', 'Beam Queen', 7, ['gymnastics_g'], { k: 'perfect', v: 2, text: '+2 if strength ≥8.' }),
-    p('pl_chr_cap', 'Cheer Captain', 8, ['cheer_g'], { k: 'sport', v: 2, text: '+2 in cheerleading.' }),
-    p('pl_chr_fly', 'Flyer Ace', 7, ['cheer_g'], { k: 'd6_high', v: 1, text: '+1 when d6 ≥5.' }),
-    p('pl_chr_base', 'Base Anchor', 6, ['cheer_g'], { k: 'with_gear', v: 2, text: '+2 when paired with Gear.' }),
-    p('pl_util_a', 'Walk-On Grinder', 5, null, { k: 'grit', v: 1, text: '+1 always.' }),
-    p('pl_util_b', 'JV Standout', 6, null, null),
-    p('pl_util_c', 'Senior Leader', 7, null, { k: 'late', v: 1, text: '+1 in rounds 3–5.' }),
-    p('pl_util_d', 'Rookie Spark', 4, null, { k: 'upset', v: 3, text: '+3 if opponent strength ≥8.' }),
-    p('pl_util_e', 'Bench Surprise', 5, null, { k: 'random', v: 2, text: '+0–2 random before roll.' }),
-    p('pl_soc_wing', 'Wing Speedster', 6, ['soccer_b', 'soccer_g'], { k: 'sport', v: 1, text: '+1 in soccer.' }),
-    p('pl_bb_1b', 'Gold Glove 1B', 6, ['baseball_b', 'softball_g'], { k: 'ground', v: 1, text: '+1 vs low-strength foes.' }),
-    p('pl_vb_lib', 'Libero Flash', 7, ['volleyball_g'], { k: 'dig', v: 1, text: '+1 if you lost last round.' }),
-    p('pl_fb_ol', 'Anchor Lineman', 6, ['football_b'], { k: 'wall', v: 2, text: '+2 when opponent has no Gear.' }),
-    p('pl_chr_dance', 'Choreo Captain', 7, ['cheer_g'], { k: 'spirit', text: 'Win ties; +5 spirit on score if you win.' }),
+    p('pl_fb_qb', 'Marcus Reed', 8, ['football_b', 'flag_g'], { k: 'clutch', v: 2, text: '+2 strength in rounds 4–5.' }, 'Quarterback'),
+    p('pl_fb_rb', 'Dante Brooks', 7, ['football_b'], { k: 'power_run', v: 1, text: '+1 per point you lead in week score.' }, 'Running back'),
+    p('pl_fb_wr', 'Jaylen Hart', 6, ['football_b', 'flag_g'], { k: 'sport', v: 2, text: '+2 in football or flag.' }, 'Wide receiver'),
+    p('pl_fb_lb', 'Cole Menendez', 7, ['football_b'], { k: 'stop_gear', text: 'If you win, cancel opponent gear bonus.' }, 'Linebacker'),
+    p('pl_bbb_pg', 'Jordan Ellis', 7, ['basketball_b', 'basketball_g'], { k: 'sport', v: 2, text: '+2 in basketball.' }, 'Point guard'),
+    p('pl_bbb_sg', 'Ava Chen', 6, ['basketball_b', 'basketball_g'], { k: 'hot_hand', v: 1, text: '+1 if your d6 is 5+.' }, 'Shooting guard'),
+    p('pl_bbb_c', 'Malik Owens', 8, ['basketball_b', 'basketball_g'], { k: 'paint', v: 2, text: '+2 vs opponents with strength ≤6.' }, 'Center'),
+    p('pl_bbg_f', 'Priya Sharma', 6, ['basketball_g'], { k: 'sport', v: 2, text: '+2 in girls basketball.' }, 'Forward'),
+    p('pl_soc_fw', 'Leo Martinez', 8, ['soccer_b', 'soccer_g'], { k: 'sport', v: 2, text: '+2 in soccer.' }, 'Striker'),
+    p('pl_soc_mid', 'Emma Falk', 7, ['soccer_b', 'soccer_g'], { k: 'tie', text: 'Win ties on total strength.' }, 'Midfielder'),
+    p('pl_soc_gk', 'Noah Granger', 6, ['soccer_b', 'soccer_g'], { k: 'save', v: 2, text: '+2 if opponent played an Event.' }, 'Goalkeeper'),
+    p('pl_vb_set', 'Hannah Kline', 7, ['volleyball_g'], { k: 'sport', v: 2, text: '+2 in volleyball.' }, 'Setter'),
+    p('pl_vb_ace', 'Chloe Park', 6, ['volleyball_g'], { k: 'd6_high', v: 2, text: '+2 when your d6 is 6.' }, 'Outside hitter'),
+    p('pl_flag_qb', 'Riley Nguyen', 7, ['flag_g'], { k: 'sport', v: 2, text: '+2 in flag football.' }, 'Flag QB'),
+    p('pl_wres_hw', 'Ethan Vogel', 9, ['wrestling_b'], { k: 'sport', v: 2, text: '+2 in wrestling.' }, 'Heavyweight'),
+    p('pl_wres_tech', 'Caleb Moss', 7, ['wrestling_b'], { k: 'low_roll', text: 'Opponent d6 counts as 1 lower (min 1).' }, 'Wrestler'),
+    p('pl_bb_pitch', 'Jack Sullivan', 8, ['baseball_b'], { k: 'sport', v: 2, text: '+2 in baseball.' }, 'Pitcher'),
+    p('pl_bb_bat', 'Ryan Cooper', 7, ['baseball_b'], { k: 'win_bonus', text: 'If you win, +1 run on score roll step.' }, 'Designated hitter'),
+    p('pl_sb_slap', 'Taylor Brooks', 7, ['softball_g'], { k: 'sport', v: 2, text: '+2 in softball.' }, 'Slapper'),
+    p('pl_sb_catch', 'Casey Lin', 6, ['softball_g'], { k: 'anti_event', v: 2, text: '+2 vs Events.' }, 'Catcher'),
+    p('pl_trk_spr', 'Andre Wallace', 8, ['track_b', 'track_g'], { k: 'sport', v: 2, text: '+2 in track.' }, 'Sprinter'),
+    p('pl_trk_hur', 'Jasmine Ortiz', 6, ['track_b', 'track_g'], { k: 'round_even', v: 1, text: '+1 on even rounds.' }, 'Hurdler'),
+    p('pl_xc_cap', 'Luke Harmon', 7, ['xc_b', 'xc_g'], { k: 'sport', v: 2, text: '+2 in cross country.' }, 'XC captain'),
+    p('pl_gym_vault', 'Natalie Cross', 8, ['gymnastics_g'], { k: 'sport', v: 2, text: '+2 in gymnastics.' }, 'Vaulter'),
+    p('pl_gym_beam', 'Isabella Cruz', 7, ['gymnastics_g'], { k: 'perfect', v: 2, text: '+2 if strength ≥8.' }, 'Beam specialist'),
+    p('pl_chr_cap', 'Madison Lowe', 8, ['cheer_g'], { k: 'sport', v: 2, text: '+2 in cheerleading.' }, 'Cheer captain'),
+    p('pl_chr_fly', 'Avery Dunn', 7, ['cheer_g'], { k: 'd6_high', v: 1, text: '+1 when d6 ≥5.' }, 'Flyer'),
+    p('pl_chr_base', 'Brianna Shaw', 6, ['cheer_g'], { k: 'with_gear', v: 2, text: '+2 when paired with Gear.' }, 'Base'),
+    p('pl_util_a', 'Sam Ortiz', 5, null, { k: 'grit', v: 1, text: '+1 always.' }, 'Utility'),
+    p('pl_util_b', 'Chris Palmer', 6, null, null, 'Utility'),
+    p('pl_util_c', 'Derek Shaw', 7, null, { k: 'late', v: 1, text: '+1 in rounds 3–5.' }, 'Utility'),
+    p('pl_util_d', 'Morgan Ellis', 4, null, { k: 'upset', v: 3, text: '+3 if opponent strength ≥8.' }, 'Utility'),
+    p('pl_util_e', 'Jamie Wu', 5, null, { k: 'random', v: 2, text: '+0–2 random before roll.' }, 'Utility'),
+    p('pl_soc_wing', 'Sofia Ruiz', 6, ['soccer_b', 'soccer_g'], { k: 'sport', v: 1, text: '+1 in soccer.' }, 'Winger'),
+    p('pl_bb_1b', 'Owen Blake', 6, ['baseball_b', 'softball_g'], { k: 'ground', v: 1, text: '+1 vs low-strength foes.' }, 'First base'),
+    p('pl_vb_lib', 'Mia Torres', 7, ['volleyball_g'], { k: 'dig', v: 1, text: '+1 if you lost last round.' }, 'Libero'),
+    p('pl_fb_ol', 'Tyler Nash', 6, ['football_b'], { k: 'wall', v: 2, text: '+2 when opponent has no Gear.' }, 'Offensive line'),
+    p('pl_chr_dance', 'Kayla Pierce', 7, ['cheer_g'], { k: 'spirit', text: 'Win ties; +5 spirit on score if you win.' }, 'Dance captain'),
   ];
 
   const EVENTS = [
@@ -155,24 +155,24 @@
   const BY_ID = Object.create(null);
   ALL_DEFS.forEach((d) => { BY_ID[d.id] = d; });
 
-  /** Deck recipe: defId → copies (≈186 cards for 4p season). */
+  /** Deck recipe: defId → copies (~60% players for 4p season). */
   const RECIPE = [
-    ['pl_util_b', 4], ['pl_util_a', 3], ['pl_util_c', 3], ['pl_util_d', 2], ['pl_util_e', 2],
-    ['pl_fb_qb', 2], ['pl_fb_rb', 2], ['pl_fb_wr', 2], ['pl_fb_lb', 2], ['pl_fb_ol', 2],
-    ['pl_bbb_pg', 2], ['pl_bbb_sg', 2], ['pl_bbb_c', 2], ['pl_bbg_f', 2],
-    ['pl_soc_fw', 2], ['pl_soc_mid', 2], ['pl_soc_gk', 2], ['pl_soc_wing', 2],
-    ['pl_vb_set', 2], ['pl_vb_ace', 2], ['pl_vb_lib', 2],
-    ['pl_flag_qb', 2],
-    ['pl_wres_hw', 2], ['pl_wres_tech', 2],
-    ['pl_bb_pitch', 2], ['pl_bb_bat', 2], ['pl_bb_1b', 2],
-    ['pl_sb_slap', 2], ['pl_sb_catch', 2],
-    ['pl_trk_spr', 2], ['pl_trk_hur', 2], ['pl_xc_cap', 2],
-    ['pl_gym_vault', 2], ['pl_gym_beam', 2],
-    ['pl_chr_cap', 3], ['pl_chr_fly', 2], ['pl_chr_base', 2], ['pl_chr_dance', 2],
+    ['pl_util_b', 5], ['pl_util_a', 4], ['pl_util_c', 4], ['pl_util_d', 3], ['pl_util_e', 3],
+    ['pl_fb_qb', 3], ['pl_fb_rb', 3], ['pl_fb_wr', 3], ['pl_fb_lb', 3], ['pl_fb_ol', 3],
+    ['pl_bbb_pg', 3], ['pl_bbb_sg', 3], ['pl_bbb_c', 3], ['pl_bbg_f', 3],
+    ['pl_soc_fw', 3], ['pl_soc_mid', 3], ['pl_soc_gk', 3], ['pl_soc_wing', 3],
+    ['pl_vb_set', 3], ['pl_vb_ace', 3], ['pl_vb_lib', 3],
+    ['pl_flag_qb', 3],
+    ['pl_wres_hw', 3], ['pl_wres_tech', 3],
+    ['pl_bb_pitch', 3], ['pl_bb_bat', 3], ['pl_bb_1b', 3],
+    ['pl_sb_slap', 3], ['pl_sb_catch', 3],
+    ['pl_trk_spr', 3], ['pl_trk_hur', 3], ['pl_xc_cap', 3],
+    ['pl_gym_vault', 3], ['pl_gym_beam', 3],
+    ['pl_chr_cap', 4], ['pl_chr_fly', 3], ['pl_chr_base', 3], ['pl_chr_dance', 3],
   ];
 
-  EVENTS.forEach((ev) => RECIPE.push([ev.id, 2]));
-  GEARS.forEach((ge) => RECIPE.push([ge.id, 2]));
+  EVENTS.forEach((ev) => RECIPE.push([ev.id, 1]));
+  GEARS.forEach((ge) => RECIPE.push([ge.id, 1]));
   COACHES.forEach((co) => RECIPE.push([co.id, 1]));
 
   function buildDeckList() {
