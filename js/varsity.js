@@ -67,7 +67,7 @@
 
   function findCardInstance(uid) {
     if (!G) return null;
-    const seat = activeSeat();
+    const seat = uiSeat();
     const p = G.state.players[seat];
     let card = (p.hand || []).find((c) => c.uid === uid);
     if (card) return { card, where: 'hand' };
@@ -391,7 +391,7 @@
         <img src="/img/varsity-favicon-96.png?v=3" alt="" class="brand-logo" width="46" height="46">
         <div><h1 class="display">Varsity Cup</h1><small>Week ${s.week} · ${esc(phaseLabel)}</small></div>
       </div>
-      <div class="top-mid"><div class="top-chips"><span class="chip">${esc(G.state.players[activeSeat()].name)}</span></div></div>
+      <div class="top-mid"><div class="top-chips"><span class="chip">${esc(G.state.players[uiSeat()].name)}</span></div></div>
       <div class="top-actions">
         <button type="button" class="btn ghost sm" data-act="home" title="Return to setup">🏆<span class="bt"> New season</span></button>
         <a class="btn ghost sm" href="/" title="Lobby"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""><span class="bt"> Lobby</span></a>
@@ -506,6 +506,16 @@
     return i >= 0 ? i : 0;
   }
 
+  function isLocalMulti() {
+    return setup.mode === 'local';
+  }
+
+  /** Whose hand and controls to show — human only when vs computers. */
+  function uiSeat() {
+    if (!G) return 0;
+    return isLocalMulti() ? activeSeat() : humanSeat();
+  }
+
   function activeSeat() {
     const wait = E.waitingOn(G.state);
     if (wait.includes(humanSeat()) && !G.state.players[humanSeat()].ai) return humanSeat();
@@ -526,11 +536,11 @@
     if (G.state.phase === 'compete' && G.state.competeSub === 'roll') {
       return humanNeedingRoll() >= 0;
     }
-    const seat = activeSeat();
-    const p = G.state.players[seat];
-    if (p.ai && setup.mode !== 'local') return false;
-    if (setup.mode === 'local') return E.waitingOn(G.state).includes(seat);
-    return seat === humanSeat();
+    if (isLocalMulti()) {
+      const seat = activeSeat();
+      return E.waitingOn(G.state).includes(seat);
+    }
+    return E.waitingOn(G.state).includes(humanSeat());
   }
 
   function tick() {
@@ -540,7 +550,7 @@
   }
 
   function act(a, seat) {
-    const who = seat != null ? seat : activeSeat();
+    const who = seat != null ? seat : uiSeat();
     const r = E.apply(G.state, who, a);
     if (!r.ok) { toast(esc(r.error || 'Not allowed.')); return; }
     G.moved = true;
@@ -616,7 +626,8 @@
   }
 
   function renderBuild() {
-    const seat = activeSeat();
+    if (!isLocalMulti() && G.state.phase === 'build') E.runComputers(G.state);
+    const seat = uiSeat();
     syncBuildStepFromEngine(seat);
     const p = G.state.players[seat];
     const locked = G.state._buildLocks[seat];
@@ -711,6 +722,12 @@
       `<li><span style="color:${esc(pl.color)}">●</span> ${esc(pl.name.split(/\s+/)[0])}: <b>${pl.weekScore || 0}</b> this week</li>`
     ).join('');
     const pending = G.state._pendingEndWeek ? '<p class="hint">That was the last round this week — continue for weekly standings.</p>' : '';
+    const needAck = isLocalMulti()
+      ? E.waitingOn(G.state).length > 0
+      : E.waitingOn(G.state).includes(humanSeat());
+    const ackUi = needAck
+      ? '<div class="actions"><button type="button" class="btn big" data-reveal="ack">Continue</button></div>'
+      : '<p class="hint">Continuing…</p>';
     return `<div class="board-panel vc-round-reveal">
       <h2 class="display">Round ${rev.round + 1} — played cards</h2>
       <p class="vc-compete-lead">${sportLabelHtml(sportId)} See what each school played and who scored.</p>
@@ -718,7 +735,7 @@
       <h3 class="vc-reveal-week-h">Week scoreboard</h3>
       <ul class="vc-reveal-week">${weekRows}</ul>
       ${pending}
-      <div class="actions"><button type="button" class="btn big" data-reveal="ack">Continue</button></div>
+      ${ackUi}
     </div>`;
   }
 
@@ -759,9 +776,10 @@
   }
 
   function renderCompete() {
+    if (!isLocalMulti()) E.runComputers(G.state);
     if (G.state.competeSub === 'reveal') return renderRoundReveal();
     if (G.state.competeSub === 'roll') return renderRollPhase();
-    const seat = activeSeat();
+    const seat = uiSeat();
     const p = G.state.players[seat];
     const sportId = E.weekSport(G.state);
     const round = G.state.round || 0;
@@ -847,7 +865,7 @@
         if (ev.target.closest('[data-card-info]')) return;
         if (!canHumanAct()) return;
         const uid = b.dataset.card;
-        const seat = activeSeat();
+        const seat = uiSeat();
         const p = G.state.players[seat];
         const card = p.hand.find((c) => c.uid === uid);
         const d = E.cardDef(card);
@@ -887,12 +905,14 @@
 
     const stashBtn = app.querySelector('[data-build="stash"]');
     if (stashBtn) stashBtn.onclick = () => {
+      if (!canHumanAct()) return;
       act({ t: 'stash', uids: [...buildUi.stash] });
     };
     const backDiscard = app.querySelector('[data-build="back-discard"]');
     if (backDiscard) backDiscard.onclick = () => act({ t: 'reopenDiscard' });
     const discBtn = app.querySelector('[data-build="discard"]');
     if (discBtn) discBtn.onclick = () => {
+      if (!canHumanAct()) return;
       const n = buildUi.discard.size;
       if (n > 2) { toast('Select at most 2 cards to discard.'); return; }
       if (!n) {
@@ -922,7 +942,10 @@
       };
     });
     const confirmBtn = app.querySelector('[data-build="confirm"]');
-    if (confirmBtn) confirmBtn.onclick = () => act({ t: 'confirmBuild' });
+    if (confirmBtn) confirmBtn.onclick = () => {
+      if (!canHumanAct()) return;
+      act({ t: 'confirmBuild' });
+    };
 
     const playSubmit = app.querySelector('[data-play="submit"]');
     if (playSubmit) playSubmit.onclick = () => {
@@ -947,10 +970,15 @@
 
     const revealAck = app.querySelector('[data-reveal="ack"]');
     if (revealAck) revealAck.onclick = () => {
-      while (E.waitingOn(G.state).length) {
-        const who = E.waitingOn(G.state)[0];
-        const r = E.apply(G.state, who, { t: 'ackReveal' });
-        if (!r.ok) break;
+      if (isLocalMulti()) {
+        while (E.waitingOn(G.state).length) {
+          const who = E.waitingOn(G.state)[0];
+          const r = E.apply(G.state, who, { t: 'ackReveal' });
+          if (!r.ok) break;
+        }
+      } else {
+        const hs = humanSeat();
+        if (E.waitingOn(G.state).includes(hs)) E.apply(G.state, hs, { t: 'ackReveal' });
       }
       G.moved = true;
       tick();
