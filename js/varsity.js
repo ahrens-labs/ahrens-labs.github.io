@@ -635,14 +635,16 @@
     return i >= 0 ? i : 0;
   }
 
-  function isLocalMulti() {
+  /** Same-device pass-and-play (every seat is human). Vs-computer saves always have `ai` opponents. */
+  function isPassAndPlay() {
+    if (G?.state?.players?.length) return G.state.players.every((p) => !p.ai);
     return setup.mode === 'local';
   }
 
   /** Whose hand and controls to show — human only when vs computers. */
   function uiSeat() {
     if (!G) return 0;
-    return isLocalMulti() ? activeSeat() : humanSeat();
+    return isPassAndPlay() ? activeSeat() : humanSeat();
   }
 
   function activeSeat() {
@@ -660,7 +662,7 @@
   function uiContestRollSeat() {
     const q = contestRollQueue();
     if (!q.length) return -1;
-    if (isLocalMulti()) {
+    if (isPassAndPlay()) {
       const seat = q[0];
       return G.state.players[seat].ai ? -1 : seat;
     }
@@ -676,7 +678,7 @@
     if (!G || G.state.competeSub !== 'score') return -1;
     const q = E.waitingOn(G.state);
     if (!q.length) return -1;
-    if (isLocalMulti()) {
+    if (isPassAndPlay()) {
       const seat = q[0];
       return G.state.players[seat].ai ? -1 : seat;
     }
@@ -718,7 +720,7 @@
         },
         onDone: () => {
           save();
-          if (!isLocalMulti()) E.runComputers(G.state);
+          if (!isPassAndPlay()) E.runComputers(G.state);
           render();
         },
       });
@@ -746,7 +748,7 @@
         },
         onDone: () => {
           save();
-          if (!isLocalMulti()) E.runComputers(G.state);
+          if (!isPassAndPlay()) E.runComputers(G.state);
           render();
         },
       });
@@ -760,7 +762,7 @@
     if (G.state.phase === 'compete' && G.state.competeSub === 'score') {
       return uiScoreRollSeat() >= 0;
     }
-    if (isLocalMulti()) {
+    if (isPassAndPlay()) {
       const seat = activeSeat();
       return E.waitingOn(G.state).includes(seat);
     }
@@ -860,7 +862,15 @@
   }
 
   function renderBuild() {
-    if (!isLocalMulti() && G.state.phase === 'build') E.runComputers(G.state);
+    if (!isPassAndPlay() && G.state.phase === 'build') {
+      for (let i = 0; i < 24 && G.state.phase === 'build'; i++) {
+        const lockedBefore = G.state._buildLocks.slice();
+        E.runComputers(G.state);
+        if (G.state.phase !== 'build') break;
+        if (G.state._buildLocks.every(Boolean)) break;
+        if (lockedBefore.join() === G.state._buildLocks.join()) break;
+      }
+    }
     const seat = uiSeat();
     syncBuildStepFromEngine(seat);
     const p = G.state.players[seat];
@@ -958,7 +968,7 @@
       `<li><span style="color:${esc(pl.color)}">●</span> ${esc(pl.name.split(/\s+/)[0])}: <b>${pl.weekScore || 0}</b> this week</li>`
     ).join('');
     const pending = G.state._pendingEndWeek ? '<p class="hint">That was the last round this week — continue for weekly standings.</p>' : '';
-    const needAck = isLocalMulti()
+    const needAck = isPassAndPlay()
       ? E.waitingOn(G.state).length > 0
       : E.waitingOn(G.state).includes(humanSeat());
     const ackUi = needAck
@@ -1020,7 +1030,7 @@
   }
 
   function renderCompete() {
-    if (!isLocalMulti()) E.runComputers(G.state);
+    if (!isPassAndPlay()) E.runComputers(G.state);
     if (G.state.competeSub === 'reveal') return renderRoundReveal();
     if (G.state.competeSub === 'score') return renderScorePhase();
     if (G.state.competeSub === 'roll') return renderRollPhase();
@@ -1262,7 +1272,7 @@
 
     const revealAck = app.querySelector('[data-reveal="ack"]');
     if (revealAck) revealAck.onclick = () => {
-      if (isLocalMulti()) {
+      if (isPassAndPlay()) {
         while (E.waitingOn(G.state).length) {
           const who = E.waitingOn(G.state)[0];
           const r = E.apply(G.state, who, { t: 'ackReveal' });

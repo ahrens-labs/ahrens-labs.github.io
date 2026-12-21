@@ -837,6 +837,9 @@
         const card = drawFromPick(state, dr);
         if (card) p.hand.push(card);
       });
+      if (p.hand.length !== HAND_SIZE) {
+        return { ok: false, error: 'Hand size error after discard — pick another draw source or fewer discards.' };
+      }
       p._buildDiscardUsed = true;
       return { ok: true };
     }
@@ -981,17 +984,20 @@
 
     if (state.phase === 'build') {
       const p = state.players[seat];
+      const pick = (a) => (legal(state, seat, a) ? a : null);
       if (!p._buildDiscardUsed) {
         const weak = p.hand.slice().sort((a, b) => cardValueForSport(a, sportId) - cardValueForSport(b, sportId));
         const toDrop = weak.slice(0, Math.min(2, weak.length));
-        if (toDrop.length && drawableCount(state) > 0) {
-          return {
+        if (toDrop.length && drawableCount(state) >= toDrop.length) {
+          const a = pick({
             t: 'discardDraw',
             discardUids: toDrop.map((c) => c.uid),
             draws: aiDrawPicks(state, toDrop.length),
-          };
+          });
+          if (a) return a;
         }
-        return { t: 'discardDraw', discardUids: [], draws: [] };
+        const skip = pick({ t: 'discardDraw', discardUids: [], draws: [] });
+        if (skip) return skip;
       }
       if (!p._buildStashDone) {
         const room = buildStashRoom(state, seat);
@@ -999,14 +1005,16 @@
           const d = def(c);
           return d && d.sports && d.sports.includes(sportId);
         }).slice(0, Math.min(room, STASH_MAX));
-        if (room > 0 && sportCards.length && drawableCount(state) >= sportCards.length
-          && acts.some((a) => a.t === 'stash')) {
+        if (room > 0 && sportCards.length && drawableCount(state) >= sportCards.length) {
           const uids = sportCards.map((c) => c.uid);
-          return { t: 'stash', uids, draws: aiDrawPicks(state, uids.length) };
+          const a = pick({ t: 'stash', uids, draws: aiDrawPicks(state, uids.length) });
+          if (a) return a;
         }
-        return { t: 'stash', uids: [] };
+        const skip = pick({ t: 'stash', uids: [], draws: [] });
+        if (skip) return skip;
       }
-      return { t: 'confirmBuild' };
+      const lock = pick({ t: 'confirmBuild' });
+      if (lock) return lock;
     }
 
     if (state.phase === 'compete' && state.competeSub === 'reveal') {
@@ -1034,13 +1042,58 @@
     return acts[0];
   }
 
+  function topUpPlayerHand(state, seat) {
+    const p = state.players[seat];
+    if (!p) return;
+    while (p.hand.length < HAND_SIZE) {
+      let card = drawFromDeck(state);
+      if (!card) {
+        const slot = state.market.findIndex(Boolean);
+        if (slot >= 0) {
+          card = state.market.splice(slot, 1)[0];
+          refillMarket(state);
+        }
+      }
+      if (!card) break;
+      p.hand.push(card);
+    }
+  }
+
+  function advanceAiBuild(state, seat) {
+    const p = state.players[seat];
+    if (!p || !p.ai || state._buildLocks[seat] || state.phase !== 'build') return false;
+    const step = (a) => {
+      if (!legal(state, seat, a)) return false;
+      return apply(state, seat, a).ok;
+    };
+    if (!p._buildDiscardUsed) step({ t: 'discardDraw', discardUids: [], draws: [] });
+    if (!p._buildDiscardUsed) return false;
+    if (!p._buildStashDone) step({ t: 'stash', uids: [], draws: [] });
+    if (!p._buildStashDone) return false;
+    if (p.hand.length !== HAND_SIZE) topUpPlayerHand(state, seat);
+    if (p.hand.length === HAND_SIZE && !state._buildLocks[seat]) step({ t: 'confirmBuild' });
+    return !!state._buildLocks[seat];
+  }
+
   function runComputers(state, maxSteps = 400) {
     for (let k = 0; k < maxSteps && state.phase !== 'over'; k++) {
       const seat = waitingOn(state).find((s) => state.players[s] && state.players[s].ai);
-      if (seat == null) return;
+      if (seat == null) break;
       const a = aiChoose(state, seat);
-      if (!a) return;
-      apply(state, seat, a);
+      let progressed = false;
+      if (a) {
+        const r = apply(state, seat, a);
+        progressed = r.ok;
+        if (!r.ok && state.phase === 'build') progressed = advanceAiBuild(state, seat);
+      } else if (state.phase === 'build') {
+        progressed = advanceAiBuild(state, seat);
+      }
+      if (!progressed) break;
+    }
+    if (state.phase === 'build') {
+      state.players.forEach((p, i) => {
+        if (p.ai && !state._buildLocks[i]) advanceAiBuild(state, i);
+      });
     }
   }
 
