@@ -137,6 +137,19 @@ def cover_square(im: Image.Image, size: int, focal_y: float = 0.42) -> Image.Ima
     return im.crop((x, y, x + size, y + size))
 
 
+def fit_square(im: Image.Image, size: int, pad_frac: float = 0.05) -> Image.Image:
+    """Scale image to fit inside a square without cropping."""
+    im = im.convert("RGBA")
+    w, h = im.size
+    inner = max(1, int(size * (1 - 2 * pad_frac)))
+    scale = min(inner / w, inner / h)
+    nw, nh = max(1, int(w * scale)), max(1, int(h * scale))
+    im = im.resize((nw, nh), Image.Resampling.LANCZOS)
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    canvas.alpha_composite(im, ((size - nw) // 2, (size - nh) // 2))
+    return canvas
+
+
 def soft_bg(size: int, rgb: tuple[int, int, int]) -> Image.Image:
     """Plain studio gradient like athlete portraits."""
     from PIL import ImageDraw
@@ -166,23 +179,10 @@ def sport_tint(spec: CardSpec) -> tuple[int, int, int]:
 
 
 def render_from_athlete(spec: CardSpec) -> Image.Image:
-    seed = card_seed(spec.cid)
     tint = sport_tint(spec)
     canvas = soft_bg(SIZE, tint)
-    ath = Image.open(athlete_path(spec)).convert("RGBA")
-    # Unique framing per card
-    focal = 0.34 + (seed % 13) / 40
-    scale = 1.02 + (seed % 9) / 50
-    w, h = ath.size
-    side = int(min(w, h) * 0.92)
-    x0 = (w - side) // 2 + (seed % 11 - 5) * 2
-    y0 = (h - side) // 2 + (seed // 11 % 9 - 4) * 2
-    ath = ath.crop((max(0, x0), max(0, y0), min(w, x0 + side), min(h, y0 + side)))
-    target = int(SIZE * scale)
-    ath = ath.resize((target, target), Image.Resampling.LANCZOS)
-    ax = (SIZE - target) // 2 + (seed % 7 - 3)
-    ay = SIZE - target - int(SIZE * 0.02) + (seed // 7 % 5 - 2)
-    canvas.alpha_composite(ath, (ax, ay))
+    ath = fit_square(Image.open(athlete_path(spec)), SIZE, pad_frac=0.04)
+    canvas.alpha_composite(ath, (0, 0))
     return canvas
 
 
@@ -198,9 +198,12 @@ def render_card(spec: CardSpec, *, fresh_player: bool = False) -> Image.Image:
     src = None if (fresh_player and spec.ctype == "player") else find_illustration(spec.cid)
     if src:
         im = Image.open(src)
-        focal = 0.38 if spec.ctype == "gear" else 0.42
         if spec.ctype == "player":
-            focal = 0.36 + (card_seed(spec.cid) % 5) / 40
+            tint = sport_tint(spec)
+            canvas = soft_bg(SIZE, tint)
+            canvas.alpha_composite(fit_square(im, SIZE, pad_frac=0.04), (0, 0))
+            return polish(canvas.convert("RGB"))
+        focal = 0.38 if spec.ctype == "gear" else 0.42
         out = cover_square(im, SIZE, focal_y=focal)
         return polish(out)
 

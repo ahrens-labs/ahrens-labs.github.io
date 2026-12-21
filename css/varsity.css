@@ -201,9 +201,6 @@ body {
 .vc-app .dcard.t-player.g-g { --tc: #ad1457; }
 .vc-app .dcard.ineligible-week { opacity: 0.62; filter: grayscale(0.45); }
 .vc-app .dcard-slot.ineligible .dcard-wrap { cursor: not-allowed; }
-.vc-app .pl-portrait {
-  object-position: center var(--pl-pos, 42%);
-}
 .vc-app .dcard.t-event { --tc: #c62828; }
 .vc-app .dcard.t-gear { --tc: #2e7d32; }
 .vc-app .dcard.t-coach { --tc: #6a1b9a; }
@@ -361,12 +358,16 @@ body {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center var(--pl-pos, 42%);
+  object-position: center center;
   display: block;
   transition: transform 0.35s ease;
 }
-.vc-app .dc-art img:not(.pl-portrait) {
-  filter: none;
+.vc-app .dc-art img.pl-portrait {
+  object-fit: contain;
+  object-position: center center;
+}
+.vc-app button.dcard-wrap:hover:not(:disabled) .dcard.pick .dc-art img.pl-portrait {
+  transform: scale(1.03);
 }
 .vc-app .dc-art::after {
   content: "";

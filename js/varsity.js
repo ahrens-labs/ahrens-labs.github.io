@@ -363,8 +363,6 @@
     const competePlay = G && G.state.phase === 'compete' && G.state.competeSub === 'play';
     const ineligible = competePlay && d.type === 'player' && !weekOk;
     const genderCls = d.type === 'player' && d.gender ? ` g-${d.gender}` : '';
-    const look = d.type === 'player' && d.look ? d.look : null;
-    const lookStyle = look && look.posY != null ? `--pl-pos:${look.posY}%;` : '';
     const pts = d.type === 'player' && d.strength != null
       ? `<div class="dc-pts" title="Contest strength"><small>STR</small><b>${d.strength}</b></div>`
       : '';
@@ -382,7 +380,7 @@
     const inner = `<div class="dcard ${ts.cls}${genderCls} pick${sel ? ' held' : ''}${heldExtra}${heldExtraMain}${specialist ? ' specialist' : ''}${ineligible ? ' ineligible-week' : ''}" title="${esc(d.name)}">
       <span class="dc-tag">${ts.label}</span>
       <div class="dc-head"><div class="dc-name-block"><div class="dc-name ${nameCls}">${esc(d.name)}</div>${roleLine}</div>${pts}</div>
-      <div class="dc-art" style="--sc:${sc};${lookStyle}"><img class="pl-portrait" src="${art}" alt="" loading="lazy" draggable="false"></div>
+      <div class="dc-art" style="--sc:${sc}"><img class="${d.type === 'player' ? 'pl-portrait' : ''}" src="${art}" alt="" loading="lazy" draggable="false"></div>
       ${sportsRow}
       <div class="dc-ab">${ab}</div>
     </div>`;
