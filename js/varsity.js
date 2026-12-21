@@ -37,8 +37,77 @@
     coach: { label: 'Coach', cls: 't-coach' },
   };
 
-  let buildUi = { stash: new Set(), discard: new Set(), pickMode: 'stash' };
+  let buildUi = { week: 0, step: 'stash', stash: new Set(), discard: new Set() };
   let playUi = { main: null, gear: null };
+  let cardModalUid = null;
+
+  function ensureBuildUiWeek() {
+    if (!G || G.state.phase !== 'build') return;
+    if (buildUi.week !== G.state.week) {
+      buildUi = { week: G.state.week, step: 'stash', stash: new Set(), discard: new Set() };
+    }
+  }
+
+  function findCardInstance(uid) {
+    if (!G) return null;
+    const seat = activeSeat();
+    const p = G.state.players[seat];
+    let card = (p.hand || []).find((c) => c.uid === uid);
+    if (card) return { card, where: 'hand' };
+    card = (G.state.market || []).find((c) => c && c.uid === uid);
+    if (card) return { card, where: 'market' };
+    card = (p._buildStash || []).find((c) => c.uid === uid);
+    if (card) return { card, where: 'stash' };
+    return null;
+  }
+
+  function cardTypeHelp(type) {
+    const m = {
+      player: 'Contest card — played in a round. Your strength plus a d6 is compared to your rival. Winning scores points using this week\'s sport table.',
+      event: 'One-round trick — played instead of a player. The effect below applies this round only, then the card is discarded.',
+      gear: 'Equipment — not played alone. Select a player to play, then attach one gear from your hand for its bonus.',
+      coach: 'Sideline hire — played to your bench. Coaches stay active and boost your team while they remain in play.',
+    };
+    return m[type] || '';
+  }
+
+  function cardDetailBullets(d) {
+    const out = [];
+    if (d.type === 'player' && d.strength != null) out.push(`Contest strength: ${d.strength} (before bonuses and d6).`);
+    if (d.sports && d.sports.length) {
+      out.push(`Specialist sports: ${d.sports.map((id) => E.SPORTS[id]?.name || id).join(', ')}.`);
+    } else if (d.type === 'player') out.push('No sport tag — counts as a general roster player.');
+    if (d.ability && d.ability.text) out.push(`Ability: ${d.ability.text}`);
+    else out.push('No special ability text.');
+    return out;
+  }
+
+  function cardModalHtml() {
+    if (!cardModalUid) return '';
+    const hit = findCardInstance(cardModalUid);
+    if (!hit) return '';
+    const d = E.cardDef(hit.card);
+    if (!d) return '';
+    const ts = TYPE_STYLE[d.type] || TYPE_STYLE.player;
+    const art = Cards.cardArtUrl(d.id);
+    const bullets = cardDetailBullets(d).map((b) => `<li>${esc(b)}</li>`).join('');
+    return `<div class="vc-card-modal" role="dialog" aria-modal="true" aria-labelledby="vc-card-modal-title">
+      <button type="button" class="vc-card-modal-backdrop" data-close-modal aria-label="Close"></button>
+      <div class="vc-card-modal-panel">
+        <button type="button" class="vc-card-modal-close btn ghost sm" data-close-modal>Close</button>
+        <div class="vc-card-modal-inner">
+          <div class="vc-card-modal-art"><img src="${art}" alt=""></div>
+          <div class="vc-card-modal-copy">
+            <p class="vc-card-modal-type ${ts.cls}">${esc(ts.label)}</p>
+            <h2 id="vc-card-modal-title" class="display">${esc(d.name)}</h2>
+            <p class="vc-card-modal-lead">${esc(cardTypeHelp(d.type))}</p>
+            <ul class="vc-card-modal-list">${bullets}</ul>
+            <div class="vc-card-modal-sports">${sportScopeHtml(d)}</div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
 
   function cardAccent(d) {
     const map = { player: '#1f4d8c', event: '#c62828', gear: '#2e7d32', coach: '#6a1b9a' };
@@ -81,7 +150,8 @@
       <div class="dc-ab">${ab || '<span class="muted-sm">No special text</span>'}</div>
     </div>`;
     if (opts.noBtn) return inner;
-    return `<button type="button" class="dcard-wrap${sel}" data-card="${card.uid}" ${dis ? 'disabled' : ''}>${inner}</button>`;
+    const infoBtn = opts.noInfo ? '' : `<button type="button" class="dcard-info" data-card-info="${card.uid}" aria-label="Details for ${esc(d.name)}">?</button>`;
+    return `<div class="dcard-slot${sel ? ' on' : ''}">${infoBtn}<button type="button" class="dcard-wrap${sel}" data-card="${card.uid}" ${dis ? 'disabled' : ''}>${inner}</button></div>`;
   }
 
   const topRow = (extra = '') =>
@@ -235,7 +305,17 @@
     const r = E.apply(G.state, who, a);
     if (!r.ok) { toast(esc(r.error || 'Not allowed.')); return; }
     G.moved = true;
-    buildUi = { stash: new Set(), discard: new Set(), pickMode: 'stash' };
+    const step = buildUi.step;
+    const week = buildUi.week;
+    if (G.state.phase === 'build' && a.t === 'stash') {
+      buildUi = { week, step: 'discard', stash: new Set(), discard: new Set() };
+    } else if (G.state.phase === 'build' && a.t === 'discardDraw') {
+      buildUi = { week, step: 'lock', stash: new Set(), discard: new Set() };
+    } else if (a.t === 'confirmBuild') {
+      buildUi = { week: G.state.week, step: 'stash', stash: new Set(), discard: new Set() };
+    } else {
+      buildUi = { week, step, stash: new Set(), discard: new Set() };
+    }
     playUi = { main: null, gear: null };
     tick();
   }
@@ -260,7 +340,7 @@
 
   function marketHtml() {
     const slots = (G.state.market || []).map((c, i) =>
-      c ? `<div class="vc-market-slot"><div class="dcard-wrap view">${cardHtml(c, { noBtn: true })}</div><small class="vc-slot-lbl">Market ${i + 1}</small></div>`
+      c ? `<div class="vc-market-slot"><button type="button" class="dcard-wrap view vc-market-view" data-card-info="${c.uid}" aria-label="View market card">${cardHtml(c, { noBtn: true, noInfo: true })}</button><small class="vc-slot-lbl">Market ${i + 1} · tap for details</small></div>`
         : `<div class="vc-market-slot empty">Open slot</div>`
     ).join('');
     return `<div class="market vc-market-dino"><div class="m-title">Build market</div>
@@ -274,42 +354,53 @@
   }
 
   function renderBuild() {
+    ensureBuildUiWeek();
     const seat = activeSeat();
     const p = G.state.players[seat];
     const locked = G.state._buildLocks[seat];
     const stashCap = E.buildStashCap(G.state, seat);
     const stashedNow = (p._buildStash || []).length;
     const stashLeft = E.buildStashRoom(G.state, seat);
+    const step = buildUi.step;
     const hand = (p.hand || []).map((c) => {
       let heldRole = null;
-      if (buildUi.stash.has(c.uid)) heldRole = 'stash';
-      else if (buildUi.discard.has(c.uid)) heldRole = 'discard';
+      if (step === 'stash' && buildUi.stash.has(c.uid)) heldRole = 'stash';
+      else if (step === 'discard' && buildUi.discard.has(c.uid)) heldRole = 'discard';
       return cardHtml(c, { selected: !!heldRole, heldRole });
     }).join('');
-    const stashNote = p.stash && p.stash.length ? `<p class="hint">Waiting next week: ${p.stash.length} stashed.</p>` : '';
+    const stashNote = p.stash && p.stash.length ? `<p class="hint">Carried from prior weeks: ${p.stash.length} in stash pile.</p>` : '';
+    const stepsBar = `<ol class="vc-build-steps">
+      <li class="${step === 'stash' ? 'on' : stashedNow || step !== 'stash' ? 'done' : ''}"><span>1</span> Stash</li>
+      <li class="${step === 'discard' ? 'on' : step === 'lock' ? 'done' : ''}"><span>2</span> Discard</li>
+      <li class="${step === 'lock' ? 'on' : ''}"><span>3</span> Lock</li>
+    </ol>`;
     if (locked) {
       return `<div class="board-panel"><h2 class="display">Hand locked</h2><p>Waiting for other schools…</p>${stashNote}</div>`;
     }
+    let stepCopy = '';
+    let stepActions = '';
+    if (step === 'stash') {
+      stepCopy = `<p class="vc-build-step-lead"><b>Step 1 — Stash (optional).</b> Tap cards to select up to <b>${stashLeft}</b> to save for next week (${stashCap} max per week). Use <b>?</b> on a card for a full explanation. When ready, stash them or skip.</p>`;
+      stepActions = `<button type="button" class="btn" data-build="stash" ${!buildUi.stash.size ? 'disabled' : ''}>Stash ${buildUi.stash.size} &amp; draw replacements</button>
+        <button type="button" class="btn ghost" data-build="stash-skip">Skip stashing</button>`;
+    } else if (step === 'discard') {
+      stepCopy = `<p class="vc-build-step-lead"><b>Step 2 — Discard (optional).</b> Tap 0–2 cards to swap from the deck or market.${stashedNow ? ` You already stashed <b>${stashedNow}</b> for next week.` : ''}</p>`;
+      stepActions = `<button type="button" class="btn" data-build="discard" ${!buildUi.discard.size ? 'disabled' : ''}>Discard ${buildUi.discard.size} &amp; draw</button>
+        <button type="button" class="btn ghost" data-build="discard-skip">Skip discarding</button>`;
+    } else {
+      stepCopy = `<p class="vc-build-step-lead"><b>Step 3 — Lock your hand.</b> You have 5 cards. Start this week's contests when ready.${stashedNow ? ` <b>${stashedNow}</b> card(s) set aside for next week.` : ''}</p>`;
+      stepActions = `<button type="button" class="btn" data-build="confirm" ${p.hand.length !== 5 ? 'disabled' : ''}>Lock hand &amp; compete</button>
+        <button type="button" class="btn ghost sm" data-build="back-discard">Back to discard step</button>`;
+    }
     return `<div class="board-panel">
       <h2 class="display">Build your hand — ${esc(p.name)}</h2>
-      <p>Each week you may stash up to <b>${stashCap}</b> cards total (<b>${stashLeft}</b> remaining this build). Stashing draws replacements from the deck so you keep <b>5</b> cards. You may also discard up to <b>2</b> and draw from the deck or market.</p>
-      ${stashedNow ? `<p class="hint">Stashed for next week this build: <b>${stashedNow}</b> / ${stashCap}.</p>` : ''}
+      ${stepsBar}
+      ${stepCopy}
       ${stashNote}
       ${marketHtml()}
-      <div class="vc-hand-head">
-        <h3>Your hand (${p.hand.length}/5)</h3>
-        <div class="vc-pick-mode" role="group" aria-label="What selected cards mean">
-          <button type="button" class="btn sm ghost${buildUi.pickMode === 'stash' ? ' on' : ''}" data-build-mode="stash">Mark to stash</button>
-          <button type="button" class="btn sm ghost${buildUi.pickMode === 'discard' ? ' on' : ''}" data-build-mode="discard">Mark to discard</button>
-        </div>
-      </div>
-      <p class="hint vc-hand-hint">Stash marks cards to save for next week and immediately refills from the deck. Discard swaps cards using the deck or market.</p>
+      <div class="vc-hand-head"><h3>Your hand (${p.hand.length}/5)</h3><span class="hint">? = card details</span></div>
       <div class="card-grid vc-hand">${hand}</div>
-      <div class="actions vc-build-actions">
-        <button type="button" class="btn sm" data-build="stash" ${stashLeft < 1 || !buildUi.stash.size ? 'disabled' : ''}>Stash selected (${buildUi.stash.size})</button>
-        <button type="button" class="btn sm" data-build="discard">Discard selected &amp; draw (${buildUi.discard.size})</button>
-        <button type="button" class="btn" data-build="confirm" ${p.hand.length !== 5 ? 'disabled' : ''}>Lock hand &amp; compete</button>
-      </div>
+      <div class="actions vc-build-actions">${stepActions}</div>
     </div>`;
   }
 
@@ -342,7 +433,7 @@
     return `<div class="board-panel">
       <h2 class="display">Round ${round + 1} of ${E.ROUNDS_PER_WEEK}</h2>
       <p class="vc-compete-lead">${sportLabelHtml(sportId)} Contest strength plus a d6 vs your rival; the winner scores using this week’s sport table.</p>
-      <p class="hint">Select a <b>Player</b>, <b>Event</b>, or <b>Coach</b> as your play. You may also select one <b>Gear</b> to attach to a Player.</p>
+      <p class="hint">Tap a card to select your play. Use <b>?</b> for a full explanation. Attach one <b>Gear</b> to a <b>Player</b> if you want.</p>
       ${coaches ? `<p>Coaches in play: ${coaches}</p>` : ''}
       <ul class="vc-mini-log">${results}</ul>
       <div class="card-grid vc-hand">${hand}</div>
@@ -374,10 +465,30 @@
       <div class="vc-dash">${standingsHtml()}${calendarHtml()}</div>
       ${body}
       <details class="log-box vc-log"><summary><b>Season log</b></summary><ul>${G.state.log.slice(0, 12).map((l) => `<li>${esc(l.text)}</li>`).join('')}</ul></details>
-    </div>`;
+    </div>${cardModalHtml()}`;
+
+    const openModal = (uid) => {
+      cardModalUid = uid;
+      render();
+    };
+
+    app.querySelectorAll('[data-card-info]').forEach((b) => {
+      b.onclick = (ev) => {
+        ev.stopPropagation();
+        openModal(b.dataset.cardInfo);
+      };
+    });
+
+    app.querySelectorAll('[data-close-modal]').forEach((b) => {
+      b.onclick = () => {
+        cardModalUid = null;
+        render();
+      };
+    });
 
     app.querySelectorAll('[data-card]').forEach((b) => {
-      b.onclick = () => {
+      b.onclick = (ev) => {
+        if (ev.target.closest('[data-card-info]')) return;
         if (!canHumanAct()) return;
         const uid = b.dataset.card;
         const seat = activeSeat();
@@ -385,18 +496,20 @@
         const card = p.hand.find((c) => c.uid === uid);
         const d = E.cardDef(card);
         if (G.state.phase === 'build') {
-          if (buildUi.discard.has(uid)) {
-            buildUi.discard.delete(uid);
-          } else if (buildUi.stash.has(uid)) {
-            buildUi.stash.delete(uid);
-          } else if (buildUi.pickMode === 'stash') {
-            const room = E.buildStashRoom(G.state, activeSeat()) - buildUi.stash.size;
-            if (room > 0) buildUi.stash.add(uid);
-            else toast(`You can only stash ${E.buildStashCap(G.state, activeSeat())} cards per week.`);
-          } else if (buildUi.pickMode === 'discard' && buildUi.discard.size < 2) {
-            buildUi.discard.add(uid);
+          ensureBuildUiWeek();
+          if (buildUi.step === 'stash') {
+            if (buildUi.stash.has(uid)) buildUi.stash.delete(uid);
+            else {
+              const room = E.buildStashRoom(G.state, seat) - buildUi.stash.size;
+              if (room > 0) buildUi.stash.add(uid);
+              else toast(`You can stash at most ${E.buildStashCap(G.state, seat)} per week.`);
+            }
+          } else if (buildUi.step === 'discard') {
+            if (buildUi.discard.has(uid)) buildUi.discard.delete(uid);
+            else if (buildUi.discard.size < 2) buildUi.discard.add(uid);
+            else toast('Select at most 2 cards to discard.');
           } else {
-            toast('You can only mark 2 cards to discard.');
+            openModal(uid);
           }
           render();
           return;
@@ -414,17 +527,27 @@
       };
     });
 
-    app.querySelectorAll('[data-build-mode]').forEach((b) => {
-      b.onclick = () => {
-        buildUi.pickMode = b.dataset.buildMode === 'discard' ? 'discard' : 'stash';
-        render();
-      };
-    });
-
     const stashBtn = app.querySelector('[data-build="stash"]');
     if (stashBtn) stashBtn.onclick = () => {
       if (!buildUi.stash.size) { toast('Select cards to stash first.'); return; }
       act({ t: 'stash', uids: [...buildUi.stash] });
+    };
+    const stashSkip = app.querySelector('[data-build="stash-skip"]');
+    if (stashSkip) stashSkip.onclick = () => {
+      buildUi.stash.clear();
+      buildUi.step = 'discard';
+      render();
+    };
+    const discardSkip = app.querySelector('[data-build="discard-skip"]');
+    if (discardSkip) discardSkip.onclick = () => {
+      buildUi.discard.clear();
+      buildUi.step = 'lock';
+      render();
+    };
+    const backDiscard = app.querySelector('[data-build="back-discard"]');
+    if (backDiscard) backDiscard.onclick = () => {
+      buildUi.step = 'discard';
+      render();
     };
     const discBtn = app.querySelector('[data-build="discard"]');
     if (discBtn) discBtn.onclick = () => {
