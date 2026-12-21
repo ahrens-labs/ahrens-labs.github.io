@@ -38,24 +38,48 @@
   let buildUi = { stash: new Set(), discard: new Set() };
   let playUi = { main: null, gear: null };
 
+  function cardAccent(d) {
+    const map = { player: '#1f4d8c', event: '#c62828', gear: '#2e7d32', coach: '#6a1b9a' };
+    return map[d.type] || '#1f4d8c';
+  }
+
+  function sportScopeHtml(d) {
+    if (!d.sports || !d.sports.length) return '<b>All sports</b>';
+    const week = G && G.state ? E.weekSport(G.state) : null;
+    return d.sports.slice(0, 4).map((sid) => {
+      const sp = E.SPORTS[sid];
+      const key = SPORT_ART[sid] || 'football';
+      const hit = week && sid === week;
+      return `<span class="vc-sport-chip${hit ? ' spec' : ''}" title="${esc(sp?.name || sid)}">${sp?.icon || ''}<img class="sport-ico xs" src="/img/varsity/sport-${key === 'cheer' ? 'volleyball' : key}.webp?v=1" alt=""></span>`;
+    }).join('');
+  }
+
   function cardHtml(card, opts = {}) {
     const d = E.cardDef(card);
     if (!d) return '';
     const ts = TYPE_STYLE[d.type] || TYPE_STYLE.player;
     const sel = opts.selected ? ' on' : '';
-    const dis = opts.disabled ? ' disabled' : '';
-    const sportLine = d.sports ? d.sports.map((s) => E.SPORTS[s]?.icon || '').join(' ') : 'Any sport';
-    const str = d.strength != null ? `<div class="vc-card-str">${d.strength}</div>` : '';
-    const ab = d.ability ? `<p class="vc-card-ab">${esc(d.ability.text || '')}</p>` : '';
-    const tag = opts.noBtn ? 'div' : 'button';
-    const extra = opts.noBtn ? '' : ` data-card="${card.uid}" type="button"`;
-    return `<${tag} class="vc-card ${ts.cls}${sel}"${extra}${dis ? ' aria-disabled="true"' : ''}>
-      <span class="vc-card-type">${ts.label}</span>
-      <span class="vc-card-name">${esc(d.name)}</span>
-      ${str}
-      <span class="vc-card-sports">${sportLine}</span>
-      ${ab}
-    </${tag}>`;
+    const dis = opts.disabled;
+    const nl = d.name.length;
+    const nameCls = nl > 11 && nl <= 15 ? 'long' : '';
+    const art = Cards.cardArtUrl(d.id);
+    const sc = cardAccent(d);
+    const weekSport = G && G.state ? E.weekSport(G.state) : null;
+    const specialist = d.sports && weekSport && d.sports.includes(weekSport);
+    const pts = d.strength != null
+      ? `<div class="dc-pts" title="Strength">${d.strength}</div>`
+      : (d.type === 'coach' ? '<div class="dc-pts" title="Coach">★</div>' : '');
+    const badge = `<span class="dc-tag">${ts.label}</span>`;
+    const ab = d.ability ? esc(d.ability.text || '') : '';
+    const inner = `<div class="dcard ${ts.cls} pick${sel ? ' held' : ''}${specialist ? ' specialist' : ''}" title="${esc(d.name)}">
+      ${badge}
+      <div class="dc-head"><div class="dc-name ${nameCls}">${esc(d.name)}</div>${pts}</div>
+      <div class="dc-art" style="--sc:${sc}"><img src="${art}" alt="" loading="lazy" draggable="false"></div>
+      <div class="dc-price specialty"><small>Sports</small><span class="spec-line">${sportScopeHtml(d)}</span></div>
+      <div class="dc-ab"><span class="dc-type">${ts.label}</span>${ab}</div>
+    </div>`;
+    if (opts.noBtn) return inner;
+    return `<button type="button" class="dcard-wrap${sel}" data-card="${card.uid}" ${dis ? 'disabled' : ''}>${inner}</button>`;
   }
 
   const topRow = (extra = '') =>
@@ -232,9 +256,18 @@
   }
 
   function marketHtml() {
-    return `<div class="vc-market"><h3>Face-up cards</h3><div class="vc-market-row">${(G.state.market || []).map((c, i) =>
-      c ? `<div class="vc-market-slot">${cardHtml(c, { noBtn: true })}<small>Slot ${i + 1}</small></div>` : `<div class="vc-market-slot empty">Empty</div>`
-    ).join('')}</div><p class="hint">Deck ${G.state.deck.length} · Discard ${G.state.discard.length}</p></div>`;
+    const slots = (G.state.market || []).map((c, i) =>
+      c ? `<div class="vc-market-slot"><div class="dcard-wrap view">${cardHtml(c, { noBtn: true })}</div><small class="vc-slot-lbl">Market ${i + 1}</small></div>`
+        : `<div class="vc-market-slot empty">Open slot</div>`
+    ).join('');
+    return `<div class="market vc-market-dino"><div class="m-title">Build market</div>
+      <div class="m-row vc-m-row">
+        <div class="deck-back" style="--stack:${Math.min(6, G.state.deck.length)}" title="${G.state.deck.length} cards in deck">
+          <span>🏆</span><small>${G.state.deck.length}</small>
+        </div>
+        ${slots}
+      </div>
+      <p class="hint">Discard pile: ${G.state.discard.length} cards</p></div>`;
   }
 
   function renderBuild() {
@@ -255,7 +288,7 @@
       ${stashNote}
       ${marketHtml()}
       <h3>Your hand (${p.hand.length}/5)</h3>
-      <div class="vc-hand">${hand}</div>
+      <div class="card-grid vc-hand">${hand}</div>
       <div class="actions vc-build-actions">
         <button type="button" class="btn sm" data-build="stash">Stash selected (${buildUi.stash.size})</button>
         <button type="button" class="btn sm" data-build="discard">Discard selected &amp; draw (${buildUi.discard.size})</button>
@@ -292,7 +325,7 @@
       <p>${sportImg(sportId)} Play one card: <b>Player</b> (optional Gear), <b>Event</b>, or <b>Coach</b>. Players + d6 vs rival — winner scores using ${esc(E.SPORTS[sportId]?.name || 'sport')} rules.</p>
       ${coaches ? `<p>Coaches in play: ${coaches}</p>` : ''}
       <ul class="vc-mini-log">${results}</ul>
-      <div class="vc-hand">${hand}</div>
+      <div class="card-grid vc-hand">${hand}</div>
       <div class="actions">
         <button type="button" class="btn" data-play="submit" ${!playUi.main ? 'disabled' : ''}>Play selected</button>
         <button type="button" class="btn ghost sm" data-play="clear">Clear</button>

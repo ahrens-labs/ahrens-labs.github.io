@@ -164,6 +164,73 @@ body {
 .vc-app .card-grid .dcard:nth-child(n+5) { animation-delay: 0.2s; }
 .vc-app .dcard.t-boys { --tc: var(--vc-boys); }
 .vc-app .dcard.t-girls { --tc: var(--vc-girls); }
+.vc-app .dcard.t-player { --tc: #1f4d8c; }
+.vc-app .dcard.t-event { --tc: #c62828; }
+.vc-app .dcard.t-gear { --tc: #2e7d32; }
+.vc-app .dcard.t-coach { --tc: #6a1b9a; }
+.vc-app .dcard.pick.held { box-shadow: 0 0 0 3px var(--gh-accent), 0 6px 14px rgba(0, 0, 0, 0.18); }
+.vc-app .dcard-wrap.view { pointer-events: none; }
+.vc-sport-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 4px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.7);
+}
+.vc-sport-chip.spec { outline: 2px solid var(--gh-accent); background: #fff8e1; }
+.vc-app .sport-ico.xs { width: 18px; height: 18px; vertical-align: middle; }
+.vc-market-dino {
+  margin: 0.75rem 0;
+  padding: 8px 12px 10px;
+  border-radius: 14px;
+  background: rgba(12, 34, 64, 0.06);
+  border: 2px dashed var(--gh-line);
+}
+.vc-market-dino .m-title {
+  font-family: "Lilita One", sans-serif, var(--ahrens-ui-font);
+  font-size: 0.95rem;
+  margin-bottom: 0.35rem;
+}
+.vc-m-row {
+  display: grid;
+  grid-template-columns: 72px repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
+  perspective: 800px;
+}
+.vc-market-dino .deck-back {
+  position: relative;
+  border-radius: 12px;
+  min-height: 120px;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(255, 224, 138, 0.25), transparent 45%),
+    repeating-linear-gradient(45deg, #1f4d8c 0 8px, #0c2240 8px 16px);
+  border: 3px solid #0c2240;
+  color: #ffe08a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-shadow: 0 2px 0 #061428, calc(var(--stack, 0) * 1px) calc(var(--stack, 0) * 1.5px) 0 -1px #1f4d8c;
+  font-weight: 800;
+}
+.vc-market-dino .deck-back small { font-size: 0.75rem; opacity: 0.9; }
+.vc-market-slot { min-width: 0; text-align: center; }
+.vc-market-slot .dcard-wrap { width: 100%; }
+.vc-market-slot.empty {
+  border: 2px dashed #aab;
+  border-radius: 12px;
+  min-height: 100px;
+  display: grid;
+  place-items: center;
+  opacity: 0.55;
+  font-size: 0.8rem;
+}
+.vc-slot-lbl { display: block; font-size: 0.72rem; margin-top: 4px; opacity: 0.75; }
+.vc-hand.card-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
 .vc-app .dcard.pick { cursor: pointer; }
 .vc-app button.dcard-wrap:hover:not(:disabled) .dcard.pick {
   transform: translateY(-6px) rotate(-1deg) scale(1.02);
@@ -1177,46 +1244,6 @@ body {
   margin-top: 0.12rem;
 }
 
-.vc-hand, .vc-market-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 0.65rem 0;
-}
-.vc-card {
-  flex: 1 1 140px;
-  max-width: 200px;
-  text-align: left;
-  padding: 0.55rem 0.65rem;
-  border-radius: 12px;
-  border: 2px solid rgba(12, 34, 64, 0.2);
-  background: linear-gradient(165deg, #fff, #e8eef8);
-  box-shadow: 0 3px 0 #1f4d8c33;
-  cursor: pointer;
-  font: inherit;
-  color: var(--ink);
-}
-.vc-card.on {
-  outline: 3px solid #e8b923;
-  transform: translateY(-2px);
-}
-.vc-card.t-player { border-color: #1f4d8c; }
-.vc-card.t-event { border-color: #8b1e1e; background: linear-gradient(165deg, #fff5f5, #ffe8e8); }
-.vc-card.t-gear { border-color: #1a6b3c; }
-.vc-card.t-coach { border-color: #6b3a8c; background: linear-gradient(165deg, #faf5ff, #efe4ff); }
-.vc-card-type { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; opacity: 0.7; }
-.vc-card-name { display: block; font-weight: 800; font-size: 0.95rem; margin: 0.15rem 0; }
-.vc-card-str {
-  font-family: "Lilita One", sans-serif;
-  font-size: 1.6rem;
-  color: #1f4d8c;
-  line-height: 1;
-}
-.vc-card-sports { font-size: 0.72rem; opacity: 0.85; }
-.vc-card-ab { font-size: 0.72rem; margin: 0.35rem 0 0; line-height: 1.3; opacity: 0.92; }
-.vc-market { margin: 0.75rem 0; padding: 0.65rem; border-radius: 12px; background: rgba(0,0,0,0.06); }
-.vc-market-slot { flex: 1 1 120px; text-align: center; }
-.vc-market-slot.empty { opacity: 0.45; padding: 2rem 0.5rem; border: 2px dashed #aab; border-radius: 10px; }
 .vc-now-sport { margin-top: 0.5rem; font-weight: 700; }
 .vc-cal .week-pip span { display: block; font-size: 0.85rem; }
 .vc-mini-log { font-size: 0.82rem; margin: 0.5rem 0; padding-left: 1.1rem; }

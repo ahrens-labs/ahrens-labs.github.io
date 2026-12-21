@@ -184,12 +184,20 @@
     return out;
   }
 
+  const CARD_IMG_V = 1;
+
+  function cardArtUrl(defId) {
+    return `/img/varsity/cards/${defId}.webp?v=${CARD_IMG_V}`;
+  }
+
   const api = {
     SPORT_TAGS,
     ALL_DEFS,
     BY_ID,
     buildDeckList,
     cardDef: (id) => BY_ID[id] || null,
+    cardArtUrl,
+    CARD_IMG_V,
   };
   root.VarsityCards = api;
 })(typeof window !== 'undefined' ? window : globalThis);
