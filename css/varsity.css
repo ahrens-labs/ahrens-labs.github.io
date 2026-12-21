@@ -1249,10 +1249,27 @@ body {
   padding: 0.28rem 0;
   border-radius: 6px;
   color: #fff;
+  line-height: 1.15;
+  -webkit-font-smoothing: antialiased;
 }
-.d6-track i.ok { background: #1f9d55; }
+.d6-track i.ok { background: #1f9d55; opacity: 0.65; }
 .d6-track i.no { background: #9b3a30; opacity: 0.78; }
-.d6-track i.hit { outline: 3px solid #ffd54a; outline-offset: 1px; transform: scale(1.15); opacity: 1; z-index: 1; position: relative; }
+.d6-track.d10-track { grid-template-columns: repeat(5, 1fr); }
+.d6-track.d10-track i { font-size: 0.76rem; padding: 0.32rem 0.1rem; }
+.d6-track i.hit {
+  background: #ffd54a;
+  color: #152238;
+  opacity: 1;
+  outline: 2px solid #fff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 2px #1f4d8c, 0 4px 10px rgba(0, 0, 0, 0.28);
+  transform: scale(1.08);
+  z-index: 1;
+  position: relative;
+  text-shadow: none;
+  font-size: 0.95rem;
+}
+.d6-track.d10-track i.hit { font-size: 0.9rem; font-weight: 900; }
 
 .vc-team-scoreboard {
   position: absolute;

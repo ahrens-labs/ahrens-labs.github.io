@@ -603,8 +603,8 @@
   }
 
   function d10TrackHtml(hit) {
-    return `<div class="d6-track" style="grid-template-columns:repeat(5,1fr)" aria-hidden="true">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) =>
-      `<i class="${hit === n ? 'hit' : 'ok'}" style="font-size:0.72rem">${n}</i>`).join('')}</div>`;
+    return `<div class="d6-track d10-track" aria-hidden="true">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) =>
+      `<i class="${hit === n ? 'hit' : 'ok'}">${n}</i>`).join('')}</div>`;
   }
 
   function closeDiceOverlay(el) {
