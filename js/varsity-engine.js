@@ -533,7 +533,10 @@
       if (state._buildLocks[seat]) return false;
       if (a.t === 'stash') {
         const uids = a.uids || [];
-        if (uids.length > STASH_MAX + stashCapBonus(state, seat)) return false;
+        const room = buildStashRoom(state, seat);
+        if (!uids.length || uids.length > room || uids.length > STASH_MAX) return false;
+        if (drawableCount(state) < uids.length) return false;
+        if (p.hand.length !== HAND_SIZE) return false;
         return uids.every((u) => findInHand(p, u)) && uids.length === new Set(uids).size;
       }
       if (a.t === 'discardDraw') {
@@ -568,10 +571,52 @@
     return coachMods(state, seat, weekSport(state)).stashExtra || 0;
   }
 
+  function buildStashCap(state, seat) {
+    return STASH_MAX + stashCapBonus(state, seat);
+  }
+
+  function buildStashRoom(state, seat) {
+    const p = state.players[seat];
+    return buildStashCap(state, seat) - (p._buildStash || []).length;
+  }
+
+  function drawableCount(state) {
+    return state.deck.length + state.market.filter(Boolean).length + state.discard.length;
+  }
+
+  function drawReplacement(state, p) {
+    let card = drawFromDeck(state);
+    if (!card) {
+      const slot = state.market.findIndex(Boolean);
+      if (slot >= 0) {
+        card = state.market.splice(slot, 1)[0];
+        refillMarket(state);
+      }
+    }
+    if (card) p.hand.push(card);
+    return card;
+  }
+
   function applyBuildAction(state, seat, a) {
     const p = state.players[seat];
     if (a.t === 'stash') {
-      p._buildStash = (a.uids || []).map((u) => removeFromHand(p, u)).filter(Boolean);
+      const uids = a.uids || [];
+      const room = buildStashRoom(state, seat);
+      if (!uids.length || uids.length > room) return { ok: false, error: `You can stash up to ${room} more this week.` };
+      if (drawableCount(state) < uids.length) return { ok: false, error: 'Not enough cards in deck or market to refill your hand.' };
+      const removed = [];
+      for (const u of uids) {
+        const c = removeFromHand(p, u);
+        if (!c) return { ok: false, error: 'Card not in hand.' };
+        removed.push(c);
+      }
+      p._buildStash = (p._buildStash || []).concat(removed);
+      for (let i = 0; i < removed.length; i++) {
+        if (!drawReplacement(state, p)) {
+          return { ok: false, error: 'Could not draw a replacement card.' };
+        }
+      }
+      if (p.hand.length !== HAND_SIZE) return { ok: false, error: 'Hand size error after stash.' };
       return { ok: true };
     }
     if (a.t === 'discardDraw') {
@@ -594,7 +639,7 @@
     }
     if (a.t === 'confirmBuild') {
       if (p.hand.length !== HAND_SIZE) return { ok: false, error: 'Need exactly 5 cards.' };
-      p.stash = (p._buildStash || []).slice(0, STASH_MAX + stashCapBonus(state, seat));
+      p.stash = (p._buildStash || []).slice(0, buildStashCap(state, seat));
       while (p.hand.length > HAND_SIZE) state.discard.push(p.hand.pop());
       state._buildLocks[seat] = true;
       if (allBuildDone(state)) startCompetePhase(state);
@@ -678,11 +723,13 @@
 
     if (state.phase === 'build') {
       const p = state.players[seat];
+      const room = buildStashRoom(state, seat);
       const sportCards = p.hand.filter((c) => {
         const d = def(c);
         return d && d.sports && d.sports.includes(sportId);
-      }).slice(0, STASH_MAX);
-      if (acts.some((a) => a.t === 'stash') && sportCards.length) {
+      }).slice(0, Math.min(room, STASH_MAX));
+      if (room > 0 && sportCards.length && drawableCount(state) >= sportCards.length
+        && acts.some((a) => a.t === 'stash')) {
         return { t: 'stash', uids: sportCards.map((c) => c.uid) };
       }
       const weak = p.hand.slice().sort((a, b) => cardValueForSport(a, sportId) - cardValueForSport(b, sportId));
@@ -731,6 +778,8 @@
     ROUNDS_PER_WEEK,
     MARKET_SIZE,
     STASH_MAX,
+    buildStashCap,
+    buildStashRoom,
     SPORTS,
     SCHOOL_NAMES,
     SCHOOL_COLORS,

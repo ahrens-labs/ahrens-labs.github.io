@@ -287,7 +287,9 @@
     const seat = activeSeat();
     const p = G.state.players[seat];
     const locked = G.state._buildLocks[seat];
-    const stashMax = E.STASH_MAX;
+    const stashCap = E.buildStashCap(G.state, seat);
+    const stashedNow = (p._buildStash || []).length;
+    const stashLeft = E.buildStashRoom(G.state, seat);
     const hand = (p.hand || []).map((c) => {
       let heldRole = null;
       if (buildUi.stash.has(c.uid)) heldRole = 'stash';
@@ -300,7 +302,8 @@
     }
     return `<div class="board-panel">
       <h2 class="display">Build your hand — ${esc(p.name)}</h2>
-      <p>Stash up to <b>${stashMax}</b> cards for next week, then discard up to <b>2</b> and draw from the deck or market. Finish with exactly <b>5</b> cards.</p>
+      <p>Each week you may stash up to <b>${stashCap}</b> cards total (<b>${stashLeft}</b> remaining this build). Stashing draws replacements from the deck so you keep <b>5</b> cards. You may also discard up to <b>2</b> and draw from the deck or market.</p>
+      ${stashedNow ? `<p class="hint">Stashed for next week this build: <b>${stashedNow}</b> / ${stashCap}.</p>` : ''}
       ${stashNote}
       ${marketHtml()}
       <div class="vc-hand-head">
@@ -310,10 +313,10 @@
           <button type="button" class="btn sm ghost${buildUi.pickMode === 'discard' ? ' on' : ''}" data-build-mode="discard">Mark to discard</button>
         </div>
       </div>
-      <p class="hint vc-hand-hint">Tap cards in your hand using the mode above (stash saves cards for next week; discard replaces them from the deck or market).</p>
+      <p class="hint vc-hand-hint">Stash marks cards to save for next week and immediately refills from the deck. Discard swaps cards using the deck or market.</p>
       <div class="card-grid vc-hand">${hand}</div>
       <div class="actions vc-build-actions">
-        <button type="button" class="btn sm" data-build="stash">Stash selected (${buildUi.stash.size})</button>
+        <button type="button" class="btn sm" data-build="stash" ${stashLeft < 1 || !buildUi.stash.size ? 'disabled' : ''}>Stash selected (${buildUi.stash.size})</button>
         <button type="button" class="btn sm" data-build="discard">Discard selected &amp; draw (${buildUi.discard.size})</button>
         <button type="button" class="btn" data-build="confirm" ${p.hand.length !== 5 ? 'disabled' : ''}>Lock hand &amp; compete</button>
       </div>
@@ -396,14 +399,14 @@
             buildUi.discard.delete(uid);
           } else if (buildUi.stash.has(uid)) {
             buildUi.stash.delete(uid);
-          } else if (buildUi.pickMode === 'stash' && buildUi.stash.size < E.STASH_MAX) {
-            buildUi.stash.add(uid);
+          } else if (buildUi.pickMode === 'stash') {
+            const room = E.buildStashRoom(G.state, activeSeat()) - buildUi.stash.size;
+            if (room > 0) buildUi.stash.add(uid);
+            else toast(`You can only stash ${E.buildStashCap(G.state, activeSeat())} cards per week.`);
           } else if (buildUi.pickMode === 'discard' && buildUi.discard.size < 2) {
             buildUi.discard.add(uid);
-          } else if (buildUi.pickMode === 'stash' && buildUi.discard.size < 2) {
-            buildUi.discard.add(uid);
           } else {
-            toast(buildUi.pickMode === 'stash' ? 'Stash is full — switch to discard or clear a card.' : 'You can only mark 2 cards to discard.');
+            toast('You can only mark 2 cards to discard.');
           }
           render();
           return;
