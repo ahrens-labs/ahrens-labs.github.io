@@ -384,6 +384,7 @@
       }
       p._buildStash = [];
       p._buildDiscard = [];
+      p._buildDiscardUsed = false;
     });
     refillMarket(state);
     log(state, `Week ${state.week} — ${SPORTS[weekSport(state)].icon} ${SPORTS[weekSport(state)].name}: build your hand.`);
@@ -540,9 +541,10 @@
         return uids.every((u) => findInHand(p, u)) && uids.length === new Set(uids).size;
       }
       if (a.t === 'discardDraw') {
+        if (p._buildDiscardUsed) return false;
         const disc = a.discardUids || [];
         const draws = a.draws || [];
-        if (disc.length > 2 || draws.length !== disc.length) return false;
+        if (!disc.length || disc.length > 2 || draws.length !== disc.length) return false;
         if (p.hand.length - disc.length + draws.length > HAND_SIZE) return false;
         return disc.every((u) => findInHand(p, u));
       }
@@ -635,6 +637,7 @@
         }
         if (card) p.hand.push(card);
       });
+      p._buildDiscardUsed = true;
       return { ok: true };
     }
     if (a.t === 'confirmBuild') {
@@ -732,15 +735,17 @@
         && acts.some((a) => a.t === 'stash')) {
         return { t: 'stash', uids: sportCards.map((c) => c.uid) };
       }
-      const weak = p.hand.slice().sort((a, b) => cardValueForSport(a, sportId) - cardValueForSport(b, sportId));
-      const toDrop = weak.slice(0, Math.min(2, weak.length));
-      if (toDrop.length && state.deck.length + state.market.filter(Boolean).length > 0) {
-        const draws = toDrop.map((_, i) => {
-          const slot = state.market.findIndex(Boolean);
-          if (slot >= 0) return { source: 'market', slot };
-          return { source: 'deck' };
-        });
-        return { t: 'discardDraw', discardUids: toDrop.map((c) => c.uid), draws };
+      if (!p._buildDiscardUsed) {
+        const weak = p.hand.slice().sort((a, b) => cardValueForSport(a, sportId) - cardValueForSport(b, sportId));
+        const toDrop = weak.slice(0, Math.min(2, weak.length));
+        if (toDrop.length && state.deck.length + state.market.filter(Boolean).length > 0) {
+          const draws = toDrop.map((_, i) => {
+            const slot = state.market.findIndex(Boolean);
+            if (slot >= 0) return { source: 'market', slot };
+            return { source: 'deck' };
+          });
+          return { t: 'discardDraw', discardUids: toDrop.map((c) => c.uid), draws };
+        }
       }
       return { t: 'confirmBuild' };
     }
