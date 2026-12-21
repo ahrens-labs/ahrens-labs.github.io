@@ -43,6 +43,7 @@ class CardSpec:
     ctype: str
     strength: int | None
     sports: list[str] | None
+    gender: str | None = None
 
 
 def card_seed(cid: str) -> int:
@@ -73,41 +74,57 @@ def parse_cards() -> list[CardSpec]:
         sm = re.search(r"\[([^\]]+)\]", line)
         if sm:
             sports = re.findall(r"'([^']+)'", sm.group(1))
-        out.append(CardSpec(cid, name, ctype, strength, sports))
+        gender = None
+        if ctype == "player":
+            gm = re.search(r",\s*'([^']+)',\s*'([bg])'(?:,\s*'([^']+)')?\s*\)\s*,?\s*$", line)
+            if gm:
+                gender = gm.group(2)
+        out.append(CardSpec(cid, name, ctype, strength, sports, gender))
     seen: set[str] = set()
     return [c for c in out if not (c.cid in seen or seen.add(c.cid))]
 
 
-def is_girls(spec: CardSpec) -> bool:
+def player_gender(spec: CardSpec) -> str:
     entry = load_player_map().get(spec.cid)
-    if entry and entry.get("gender") == "g":
-        return True
-    if entry and entry.get("gender") == "b":
-        return False
-    if spec.sports and any(s.endswith("_g") for s in spec.sports):
-        return True
-    if spec.cid.endswith("_g") or "_g'" in spec.cid:
-        return True
-    return any(x in spec.cid for x in ("bbg", "vb_", "sb_", "chr_", "gym_", "flag_"))
+    if entry and entry.get("gender") in ("b", "g"):
+        return entry["gender"]
+    if spec.gender in ("b", "g"):
+        return spec.gender
+    if spec.sports and spec.sports[0].endswith("_g"):
+        return "g"
+    if spec.sports and spec.sports[0].endswith("_b"):
+        return "b"
+    if spec.cid.endswith("_g"):
+        return "g"
+    return "b"
 
 
 def player_map_entry(spec: CardSpec) -> dict | None:
     return load_player_map().get(spec.cid)
 
 
+def athlete_pool(spec: CardSpec) -> str:
+    entry = player_map_entry(spec)
+    if entry and entry.get("pool") in ("boys", "girls"):
+        return entry["pool"]
+    return "girls" if player_gender(spec) == "g" else "boys"
+
+
 def athlete_path(spec: CardSpec) -> Path:
     entry = player_map_entry(spec)
+    pool = athlete_pool(spec)
     if entry and entry.get("look") is not None:
-        pool = entry.get("pool", "boys")
         look = int(entry.get("look", 1))
         p = IMG / f"athlete-{pool}-{look}.webp"
         if p.is_file():
             return p
     seed = card_seed(spec.cid)
     look = (seed % 24) + 1
-    g = "girls" if is_girls(spec) else "boys"
-    p = IMG / f"athlete-{g}-{look}.webp"
-    return p if p.exists() else IMG / "athlete-boys-1.webp"
+    p = IMG / f"athlete-{pool}-{look}.webp"
+    if p.is_file():
+        return p
+    fallback = IMG / f"athlete-{'girls' if pool == 'girls' else 'boys'}-1.webp"
+    return fallback if fallback.is_file() else IMG / "athlete-boys-1.webp"
 
 
 def apply_mirror(im: Image.Image, mirror: bool) -> Image.Image:
@@ -239,7 +256,8 @@ def polish(im: Image.Image) -> Image.Image:
 
 
 def render_card(spec: CardSpec, *, fresh_player: bool = False) -> Image.Image:
-    src = None if (fresh_player and spec.ctype == "player") else find_illustration(spec.cid)
+    use_src = spec.ctype != "player" and not fresh_player
+    src = find_illustration(spec.cid) if use_src else None
     if src:
         im = Image.open(src)
         if spec.ctype == "player":

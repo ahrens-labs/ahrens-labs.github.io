@@ -26,15 +26,15 @@ def player_ids() -> list[str]:
 
 def portrait_key(pid: str, mapping: dict) -> str:
     entry = mapping.get(pid, {})
-    if entry.get("source") == "illustration":
-        for ext in (".jpg", ".jpeg", ".png", ".webp"):
-            p = CARD_SRC / f"{pid}{ext}"
-            if p.is_file():
-                return f"illustration:{p.name}"
-        return f"illustration:{pid}"
-    if entry.get("source") == "athlete":
+    g = entry.get("gender")
+    pool = entry.get("pool")
+    if g == "g" and pool != "girls":
+        return f"GENDER_MISMATCH:{pid}"
+    if g == "b" and pool != "boys":
+        return f"GENDER_MISMATCH:{pid}"
+    if entry.get("look") is not None and pool:
         return (
-            f"athlete:{entry['pool']}:{entry['look']}:"
+            f"athlete:{pool}:{entry['look']}:"
             f"m{1 if entry.get('mirror') else 0}:p{entry.get('pad')}"
         )
     return f"unknown:{pid}"

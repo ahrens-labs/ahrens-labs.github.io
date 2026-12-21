@@ -44,13 +44,6 @@ def parse_players() -> list[dict]:
     return out
 
 
-def has_dedicated_src(player_id: str) -> bool:
-    for ext in (".jpg", ".jpeg", ".png", ".webp"):
-        if (CARD_SRC / f"{player_id}{ext}").is_file():
-            return True
-    return False
-
-
 def available_looks(pool: str) -> list[int]:
     nums = []
     for p in IMG.glob(f"athlete-{pool}-*.webp"):
@@ -133,17 +126,6 @@ def main() -> None:
         avail_looks = girl_looks if pool == "girls" else boy_looks
         used = used_girls if pool == "girls" else used_boys
         sport = sport_key(p)
-        dedicated = has_dedicated_src(p["id"])
-
-        if dedicated:
-            mapping[p["id"]] = {
-                "name": p["name"],
-                "gender": p["gender"],
-                "sport": sport,
-                "source": "illustration",
-            }
-            continue
-
         sport_looks = looks_for_sport(sport, pool, boy_index, girl_index, avail_looks)
         free = [
             s for s in build_slots(avail_looks)

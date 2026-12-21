@@ -2,14 +2,22 @@
   "pl_bb_1b": {
     "name": "Owen Blake",
     "gender": "b",
+    "pool": "boys",
+    "look": 18,
+    "mirror": false,
+    "pad": 0.06,
     "sport": "baseball_b",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_bb_bat": {
     "name": "Ryan Cooper",
     "gender": "b",
+    "pool": "boys",
+    "look": 11,
+    "mirror": false,
+    "pad": 0.055,
     "sport": "baseball_b",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_bb_c": {
     "name": "Cameron Steele",
@@ -34,8 +42,12 @@
   "pl_bb_pitch": {
     "name": "Jack Sullivan",
     "gender": "b",
+    "pool": "boys",
+    "look": 1,
+    "mirror": false,
+    "pad": 0.06,
     "sport": "baseball_b",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_bb_util": {
     "name": "Isaac Rowan",
@@ -50,8 +62,12 @@
   "pl_bbb_c": {
     "name": "Malik Owens",
     "gender": "b",
+    "pool": "boys",
+    "look": 9,
+    "mirror": false,
+    "pad": 0.04,
     "sport": "basketball_b",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_bbb_pf": {
     "name": "DeShawn Carter",
@@ -66,8 +82,12 @@
   "pl_bbb_pg": {
     "name": "Jordan Ellis",
     "gender": "b",
+    "pool": "boys",
+    "look": 17,
+    "mirror": true,
+    "pad": 0.055,
     "sport": "basketball_b",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_bbb_sf": {
     "name": "Eli Brooks",
@@ -82,16 +102,20 @@
   "pl_bbb_sg": {
     "name": "Ava Chen",
     "gender": "g",
+    "pool": "girls",
+    "look": 18,
+    "mirror": false,
+    "pad": 0.055,
     "sport": "basketball_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_bbb_sg2": {
     "name": "Kai Preston",
     "gender": "b",
     "pool": "boys",
     "look": 17,
-    "mirror": true,
-    "pad": 0.055,
+    "mirror": false,
+    "pad": 0.06,
     "sport": "basketball_b",
     "source": "athlete"
   },
@@ -108,8 +132,12 @@
   "pl_bbg_f": {
     "name": "Priya Sharma",
     "gender": "g",
+    "pool": "girls",
+    "look": 9,
+    "mirror": true,
+    "pad": 0.03,
     "sport": "basketball_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_bbg_pf": {
     "name": "Amara Lewis",
@@ -126,8 +154,8 @@
     "gender": "g",
     "pool": "girls",
     "look": 18,
-    "mirror": false,
-    "pad": 0.055,
+    "mirror": true,
+    "pad": 0.06,
     "sport": "basketball_g",
     "source": "athlete"
   },
@@ -144,26 +172,42 @@
   "pl_chr_base": {
     "name": "Brianna Shaw",
     "gender": "g",
+    "pool": "girls",
+    "look": 23,
+    "mirror": false,
+    "pad": 0.03,
     "sport": "cheer_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_chr_cap": {
     "name": "Madison Lowe",
     "gender": "g",
+    "pool": "girls",
+    "look": 1,
+    "mirror": true,
+    "pad": 0.06,
     "sport": "cheer_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_chr_dance": {
     "name": "Kayla Pierce",
     "gender": "g",
+    "pool": "girls",
+    "look": 23,
+    "mirror": false,
+    "pad": 0.04,
     "sport": "cheer_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_chr_fly": {
     "name": "Avery Dunn",
     "gender": "g",
+    "pool": "girls",
+    "look": 11,
+    "mirror": false,
+    "pad": 0.03,
     "sport": "cheer_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_chr_stunt": {
     "name": "Naomi Hart",
@@ -238,29 +282,15 @@
   "pl_fb_lb": {
     "name": "Cole Menendez",
     "gender": "b",
+    "pool": "boys",
+    "look": 1,
+    "mirror": false,
+    "pad": 0.055,
     "sport": "football_b",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_fb_ol": {
     "name": "Tyler Nash",
-    "gender": "b",
-    "sport": "football_b",
-    "source": "illustration"
-  },
-  "pl_fb_qb": {
-    "name": "Marcus Reed",
-    "gender": "b",
-    "sport": "football_b",
-    "source": "illustration"
-  },
-  "pl_fb_rb": {
-    "name": "Dante Brooks",
-    "gender": "b",
-    "sport": "football_b",
-    "source": "illustration"
-  },
-  "pl_fb_te": {
-    "name": "Grant Ellis",
     "gender": "b",
     "pool": "boys",
     "look": 1,
@@ -269,17 +299,55 @@
     "sport": "football_b",
     "source": "athlete"
   },
+  "pl_fb_qb": {
+    "name": "Marcus Reed",
+    "gender": "b",
+    "pool": "boys",
+    "look": 3,
+    "mirror": false,
+    "pad": 0.055,
+    "sport": "football_b",
+    "source": "athlete"
+  },
+  "pl_fb_rb": {
+    "name": "Dante Brooks",
+    "gender": "b",
+    "pool": "boys",
+    "look": 3,
+    "mirror": false,
+    "pad": 0.06,
+    "sport": "football_b",
+    "source": "athlete"
+  },
+  "pl_fb_te": {
+    "name": "Grant Ellis",
+    "gender": "b",
+    "pool": "boys",
+    "look": 3,
+    "mirror": true,
+    "pad": 0.05,
+    "sport": "football_b",
+    "source": "athlete"
+  },
   "pl_fb_wr": {
     "name": "Jaylen Hart",
     "gender": "b",
+    "pool": "boys",
+    "look": 10,
+    "mirror": true,
+    "pad": 0.055,
     "sport": "football_b",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_flag_qb": {
     "name": "Riley Nguyen",
     "gender": "g",
+    "pool": "girls",
+    "look": 23,
+    "mirror": true,
+    "pad": 0.05,
     "sport": "flag_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_flag_rb": {
     "name": "Jade Soto",
@@ -314,8 +382,12 @@
   "pl_gym_beam": {
     "name": "Isabella Cruz",
     "gender": "g",
+    "pool": "girls",
+    "look": 24,
+    "mirror": false,
+    "pad": 0.05,
     "sport": "gymnastics_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_gym_floor": {
     "name": "Ruby Sutton",
@@ -340,8 +412,12 @@
   "pl_gym_vault": {
     "name": "Natalie Cross",
     "gender": "g",
+    "pool": "girls",
+    "look": 14,
+    "mirror": true,
+    "pad": 0.03,
     "sport": "gymnastics_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_sb_1b": {
     "name": "Lily Blake",
@@ -356,8 +432,12 @@
   "pl_sb_catch": {
     "name": "Casey Lin",
     "gender": "g",
+    "pool": "girls",
+    "look": 6,
+    "mirror": false,
+    "pad": 0.04,
     "sport": "softball_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_sb_p": {
     "name": "Hailey Tran",
@@ -365,7 +445,7 @@
     "pool": "girls",
     "look": 6,
     "mirror": false,
-    "pad": 0.04,
+    "pad": 0.03,
     "sport": "softball_g",
     "source": "athlete"
   },
@@ -382,8 +462,12 @@
   "pl_sb_slap": {
     "name": "Taylor Brooks",
     "gender": "g",
+    "pool": "girls",
+    "look": 19,
+    "mirror": false,
+    "pad": 0.05,
     "sport": "softball_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_sb_util": {
     "name": "Kendall Price",
@@ -418,8 +502,12 @@
   "pl_soc_fw": {
     "name": "Leo Martinez",
     "gender": "b",
+    "pool": "boys",
+    "look": 20,
+    "mirror": false,
+    "pad": 0.06,
     "sport": "soccer_b",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_soc_fw_g": {
     "name": "Elena Morris",
@@ -434,8 +522,12 @@
   "pl_soc_gk": {
     "name": "Noah Granger",
     "gender": "b",
+    "pool": "boys",
+    "look": 22,
+    "mirror": true,
+    "pad": 0.04,
     "sport": "soccer_b",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_soc_gk_g": {
     "name": "Zoe Granger",
@@ -450,8 +542,12 @@
   "pl_soc_mid": {
     "name": "Emma Falk",
     "gender": "g",
+    "pool": "girls",
+    "look": 13,
+    "mirror": true,
+    "pad": 0.06,
     "sport": "soccer_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_soc_mid_b": {
     "name": "Ben Okonkwo",
@@ -486,8 +582,12 @@
   "pl_soc_wing": {
     "name": "Sofia Ruiz",
     "gender": "g",
+    "pool": "girls",
+    "look": 17,
+    "mirror": false,
+    "pad": 0.06,
     "sport": "soccer_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_soc_wing_b": {
     "name": "Tristan Cole",
@@ -512,8 +612,12 @@
   "pl_trk_hur": {
     "name": "Jasmine Ortiz",
     "gender": "g",
+    "pool": "girls",
+    "look": 16,
+    "mirror": false,
+    "pad": 0.055,
     "sport": "track_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_trk_hur_b": {
     "name": "Connor Price",
@@ -548,8 +652,12 @@
   "pl_trk_spr": {
     "name": "Andre Wallace",
     "gender": "b",
+    "pool": "boys",
+    "look": 24,
+    "mirror": true,
+    "pad": 0.04,
     "sport": "track_b",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_trk_spr_g": {
     "name": "Maya Fields",
@@ -564,32 +672,52 @@
   "pl_util_a": {
     "name": "Sam Ortiz",
     "gender": "b",
+    "pool": "boys",
+    "look": 20,
+    "mirror": true,
+    "pad": 0.04,
     "sport": "util",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_util_b": {
     "name": "Chris Palmer",
     "gender": "b",
+    "pool": "boys",
+    "look": 21,
+    "mirror": false,
+    "pad": 0.055,
     "sport": "util",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_util_c": {
     "name": "Derek Shaw",
     "gender": "b",
+    "pool": "boys",
+    "look": 12,
+    "mirror": true,
+    "pad": 0.06,
     "sport": "util",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_util_d": {
     "name": "Morgan Ellis",
     "gender": "g",
+    "pool": "girls",
+    "look": 23,
+    "mirror": false,
+    "pad": 0.05,
     "sport": "util",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_util_e": {
     "name": "Jamie Wu",
     "gender": "g",
+    "pool": "girls",
+    "look": 23,
+    "mirror": false,
+    "pad": 0.06,
     "sport": "util",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_util_f": {
     "name": "Riley Brooks",
@@ -605,8 +733,8 @@
     "name": "Evan Clarke",
     "gender": "b",
     "pool": "boys",
-    "look": 21,
-    "mirror": false,
+    "look": 20,
+    "mirror": true,
     "pad": 0.055,
     "sport": "util",
     "source": "athlete"
@@ -676,8 +804,8 @@
     "gender": "g",
     "pool": "girls",
     "look": 23,
-    "mirror": false,
-    "pad": 0.05,
+    "mirror": true,
+    "pad": 0.055,
     "sport": "util",
     "source": "athlete"
   },
@@ -687,7 +815,7 @@
     "pool": "girls",
     "look": 23,
     "mirror": false,
-    "pad": 0.03,
+    "pad": 0.055,
     "sport": "util",
     "source": "athlete"
   },
@@ -695,8 +823,8 @@
     "name": "Carmen Delgado",
     "gender": "g",
     "pool": "girls",
-    "look": 23,
-    "mirror": false,
+    "look": 1,
+    "mirror": true,
     "pad": 0.055,
     "sport": "util",
     "source": "athlete"
@@ -714,22 +842,30 @@
   "pl_vb_ace": {
     "name": "Chloe Park",
     "gender": "g",
+    "pool": "girls",
+    "look": 3,
+    "mirror": false,
+    "pad": 0.03,
     "sport": "volleyball_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_vb_lib": {
     "name": "Mia Torres",
     "gender": "g",
+    "pool": "girls",
+    "look": 11,
+    "mirror": true,
+    "pad": 0.03,
     "sport": "volleyball_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_vb_mid": {
     "name": "Grace Kim",
     "gender": "g",
     "pool": "girls",
     "look": 11,
-    "mirror": false,
-    "pad": 0.03,
+    "mirror": true,
+    "pad": 0.05,
     "sport": "volleyball_g",
     "source": "athlete"
   },
@@ -756,14 +892,22 @@
   "pl_vb_set": {
     "name": "Hannah Kline",
     "gender": "g",
+    "pool": "girls",
+    "look": 11,
+    "mirror": true,
+    "pad": 0.06,
     "sport": "volleyball_g",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_wres_hw": {
     "name": "Ethan Vogel",
     "gender": "b",
+    "pool": "boys",
+    "look": 5,
+    "mirror": true,
+    "pad": 0.055,
     "sport": "wrestling_b",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_wres_lw": {
     "name": "Felix Ortiz",
@@ -788,14 +932,22 @@
   "pl_wres_tech": {
     "name": "Caleb Moss",
     "gender": "b",
+    "pool": "boys",
+    "look": 15,
+    "mirror": false,
+    "pad": 0.04,
     "sport": "wrestling_b",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_xc_cap": {
     "name": "Luke Harmon",
     "gender": "b",
+    "pool": "boys",
+    "look": 24,
+    "mirror": false,
+    "pad": 0.06,
     "sport": "xc_b",
-    "source": "illustration"
+    "source": "athlete"
   },
   "pl_xc_cap_g": {
     "name": "Nora Whitfield",
