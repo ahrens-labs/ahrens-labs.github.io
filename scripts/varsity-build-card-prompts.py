@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build per-card illustration prompts for Varsity Cup (118 unique scenes)."""
+"""Build per-card illustration prompts for Varsity Cup."""
 from __future__ import annotations
 
 import json
@@ -8,10 +8,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CARDS_JS = ROOT / "js" / "varsity-cards.js"
+APPEARANCES = Path(__file__).resolve().parent / "varsity-player-appearances.json"
 OUT = Path(__file__).resolve().parent / "varsity-card-art-prompts.json"
 
 STYLE = (
-    "High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, "
+    "High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, "
+    "realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, "
     "teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient "
     "background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
 )
@@ -52,10 +54,23 @@ def parse_cards() -> list[dict]:
         ability = abm.group(1) if abm else ""
         ctype = {"p": "player", "e": "event", "g": "gear", "c": "coach"}[kind]
         strength = None
+        title = None
+        gender = None
         if ctype == "player":
             stm = re.search(r",\s*(\d+)", line)
             strength = int(stm.group(1)) if stm else None
-        out.append({"id": cid, "name": name, "type": ctype, "sports": sports, "ability": ability, "strength": strength})
+            tm = re.search(r",\s*'([^']+)',\s*'([bg])'(?:,\s*'([^']+)')?\s*\)\s*,?\s*$", line)
+            if tm:
+                title = tm.group(1)
+                gender = tm.group(2)
+        elif ctype == "coach":
+            tm = re.search(r",\s*'([^']+)',\s*", line)
+            if tm:
+                title = tm.group(1)
+        out.append({
+            "id": cid, "name": name, "type": ctype, "sports": sports,
+            "ability": ability, "strength": strength, "title": title, "gender": gender,
+        })
     seen: set[str] = set()
     deduped = []
     for c in out:
@@ -66,57 +81,20 @@ def parse_cards() -> list[dict]:
     return deduped
 
 
-def player_gender(cid: str, sports: list[str] | None) -> str:
-    """Every player card gets an explicit boy or girl athlete; ~balanced across the roster."""
-    fixed = {
-        "pl_util_a": "boy",
-        "pl_util_b": "girl",
-        "pl_util_c": "girl",
-        "pl_util_d": "boy",
-        "pl_util_e": "girl",
-        "pl_bbb_pg": "boy",
-        "pl_bbb_sg": "girl",
-        "pl_bbb_c": "boy",
-        "pl_bbg_f": "girl",
-        "pl_soc_fw": "boy",
-        "pl_soc_mid": "girl",
-        "pl_soc_gk": "boy",
-        "pl_soc_wing": "girl",
-        "pl_trk_spr": "boy",
-        "pl_trk_hur": "girl",
-        "pl_xc_cap": "girl",
-        "pl_bb_1b": "girl",
-        "pl_fb_qb": "boy",
-        "pl_fb_rb": "boy",
-        "pl_fb_wr": "boy",
-        "pl_fb_lb": "boy",
-        "pl_fb_ol": "boy",
-        "pl_flag_qb": "girl",
-        "pl_wres_hw": "boy",
-        "pl_wres_tech": "boy",
-        "pl_bb_pitch": "boy",
-        "pl_bb_bat": "boy",
-        "pl_vb_set": "girl",
-        "pl_vb_ace": "girl",
-        "pl_vb_lib": "girl",
-        "pl_sb_slap": "girl",
-        "pl_sb_catch": "girl",
-        "pl_gym_vault": "girl",
-        "pl_gym_beam": "girl",
-        "pl_chr_cap": "girl",
-        "pl_chr_fly": "girl",
-        "pl_chr_base": "girl",
-        "pl_chr_dance": "girl",
-    }
-    if cid in fixed:
-        return fixed[cid]
-    if not sports:
-        return "boy"
-    if all(s.endswith("_g") for s in sports):
-        return "girl"
-    if all(s.endswith("_b") for s in sports):
-        return "boy"
-    return "girl" if sports[0].endswith("_g") else "boy"
+def load_appearance_lists() -> tuple[list[str], list[str]]:
+    data = json.loads(APPEARANCES.read_text(encoding="utf-8"))
+    return data.get("boys", []), data.get("girls", [])
+
+
+def appearance_for(card: dict, boy_traits: list[str], girl_traits: list[str], boy_i: int, girl_i: int) -> tuple[str, int, int]:
+    if card["type"] != "player":
+        return "", boy_i, girl_i
+    g = card.get("gender") or "b"
+    if g == "g":
+        trait = girl_traits[girl_i % len(girl_traits)] if girl_traits else "natural skin, distinctive hairstyle"
+        return trait, boy_i, girl_i + 1
+    trait = boy_traits[boy_i % len(boy_traits)] if boy_traits else "natural skin, distinctive hairstyle"
+    return trait, boy_i + 1, girl_i
 
 
 def sport_phrase(sports: list[str] | None) -> str:
@@ -129,19 +107,19 @@ def sport_phrase(sports: list[str] | None) -> str:
     return primary
 
 
-def scene_for(card: dict) -> str:
+def scene_for(card: dict, appearance: str) -> str:
     name = card["name"]
     sports = sport_phrase(card["sports"])
     t = card["type"]
 
     if t == "player":
-        role = name.replace("'", "")
-        gender = player_gender(card["id"], card.get("sports"))
-        athlete = "boy varsity athlete" if gender == "boy" else "girl varsity athlete"
+        title = card.get("title") or "athlete"
+        gender = card.get("gender") or "b"
+        athlete = "boy varsity athlete" if gender == "b" else "girl varsity athlete"
         return (
-            f"Portrait of a teenage high school {athlete}, {sports}, role {role}, "
-            f"uniform and gear clearly matching their position, dynamic confident game-day pose, "
-            f"chest-up to waist, expressive face, unique character design, sharp details"
+            f"Portrait of a named teenage high school {athlete} ({name}), {appearance}, "
+            f"wearing {sports} uniform as {title}, dynamic confident game-day pose, "
+            f"chest-up to waist, expressive face, each character visually unique, sharp details"
         )
 
     if t == "gear":
@@ -151,12 +129,12 @@ def scene_for(card: dict) -> str:
         )
 
     if t == "coach":
+        role = card.get("title") or "coach"
         return (
-            f"{name} adult high school coach on sidelines, friendly authoritative look, "
+            f"{name}, {role}, adult high school coach on sidelines, friendly authoritative look, "
             f"clipboard or headset optional, polo or jacket in team colors, {sports} context, chest-up portrait"
         )
 
-    # event
     return (
         f"Dramatic moment illustrating school event {name} during {sports}, "
         f"crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs"
@@ -165,20 +143,22 @@ def scene_for(card: dict) -> str:
 
 def main() -> None:
     cards = parse_cards()
-    payload = {
-        "style": STYLE,
-        "size": "1:1",
-        "cards": [
-            {
-                "id": c["id"],
-                "name": c["name"],
-                "type": c["type"],
-                **({"gender": player_gender(c["id"], c.get("sports"))} if c["type"] == "player" else {}),
-                "prompt": f"{scene_for(c)}. {STYLE}",
-            }
-            for c in cards
-        ],
-    }
+    boy_traits, girl_traits = load_appearance_lists()
+    boy_i = girl_i = 0
+    rows = []
+    for c in cards:
+        appearance, boy_i, girl_i = appearance_for(c, boy_traits, girl_traits, boy_i, girl_i)
+        row = {
+            "id": c["id"],
+            "name": c["name"],
+            "type": c["type"],
+            "prompt": f"{scene_for(c, appearance)}. {STYLE}",
+        }
+        if c["type"] == "player":
+            row["gender"] = c.get("gender") or "b"
+            row["appearance"] = appearance
+        rows.append(row)
+    payload = {"style": STYLE, "size": "1:1", "cards": rows}
     OUT.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(f"wrote {len(cards)} prompts -> {OUT.relative_to(ROOT)}")
 

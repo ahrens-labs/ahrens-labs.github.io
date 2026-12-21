@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,7 +20,21 @@ SRC_DIRS = [
     Path("/home/matt/.cursor/projects/home-matt-git-ahrens-labs-github-io/assets"),
 ]
 CARDS_JS = ROOT / "js" / "varsity-cards.js"
+PLAYER_MAP = ROOT / "scripts" / "varsity-player-athlete-map.json"
 SIZE = 512
+
+_PLAYER_MAP_CACHE: dict | None = None
+
+
+def load_player_map() -> dict:
+    global _PLAYER_MAP_CACHE
+    if _PLAYER_MAP_CACHE is not None:
+        return _PLAYER_MAP_CACHE
+    if PLAYER_MAP.is_file():
+        _PLAYER_MAP_CACHE = json.loads(PLAYER_MAP.read_text(encoding="utf-8"))
+    else:
+        _PLAYER_MAP_CACHE = {}
+    return _PLAYER_MAP_CACHE
 
 @dataclass
 class CardSpec:
@@ -63,12 +79,26 @@ def parse_cards() -> list[CardSpec]:
 
 
 def is_girls(spec: CardSpec) -> bool:
+    entry = load_player_map().get(spec.cid)
+    if entry and entry.get("gender") == "g":
+        return True
+    if entry and entry.get("gender") == "b":
+        return False
     if spec.sports and any(s.endswith("_g") for s in spec.sports):
         return True
-    return any(x in spec.cid for x in ("bbg", "vb_", "sb_", "chr_", "gym_", "flag_", "soc_g"))
+    if spec.cid.endswith("_g") or "_g'" in spec.cid:
+        return True
+    return any(x in spec.cid for x in ("bbg", "vb_", "sb_", "chr_", "gym_", "flag_"))
 
 
 def athlete_path(spec: CardSpec) -> Path:
+    entry = load_player_map().get(spec.cid)
+    if entry:
+        pool = entry.get("pool", "boys")
+        look = int(entry.get("look", 1))
+        p = IMG / f"athlete-{pool}-{look}.webp"
+        if p.is_file():
+            return p
     seed = card_seed(spec.cid)
     look = (seed % 24) + 1
     g = "girls" if is_girls(spec) else "boys"
@@ -164,8 +194,8 @@ def polish(im: Image.Image) -> Image.Image:
     return im
 
 
-def render_card(spec: CardSpec) -> Image.Image:
-    src = find_illustration(spec.cid)
+def render_card(spec: CardSpec, *, fresh_player: bool = False) -> Image.Image:
+    src = None if (fresh_player and spec.ctype == "player") else find_illustration(spec.cid)
     if src:
         im = Image.open(src)
         focal = 0.38 if spec.ctype == "gear" else 0.42
@@ -181,13 +211,17 @@ def render_card(spec: CardSpec) -> Image.Image:
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     (ROOT / "img" / "varsity" / "card-src").mkdir(parents=True, exist_ok=True)
+    players_only = "--players-only" in sys.argv
+    fresh_players = "--fresh-players" in sys.argv
     cards = parse_cards()
+    if players_only:
+        cards = [c for c in cards if c.ctype == "player"]
     ill_count = 0
     for spec in cards:
-        if find_illustration(spec.cid):
+        if find_illustration(spec.cid) and not (fresh_players and spec.ctype == "player"):
             ill_count += 1
         out = OUT / f"{spec.cid}.webp"
-        render_card(spec).save(out, "WEBP", quality=92, method=6)
+        render_card(spec, fresh_player=fresh_players).save(out, "WEBP", quality=92, method=6)
         print("wrote", out.relative_to(ROOT))
     print(f"done — {len(cards)} cards ({ill_count} dedicated illustrations)")
 

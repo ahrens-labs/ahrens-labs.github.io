@@ -1,0 +1,590 @@
+{
+  "pl_bb_1b": {
+    "name": "Owen Blake",
+    "gender": "b",
+    "pool": "boys",
+    "look": 1
+  },
+  "pl_bb_bat": {
+    "name": "Ryan Cooper",
+    "gender": "b",
+    "pool": "boys",
+    "look": 2
+  },
+  "pl_bb_c": {
+    "name": "Cameron Steele",
+    "gender": "b",
+    "pool": "boys",
+    "look": 3
+  },
+  "pl_bb_cf": {
+    "name": "Parker Dunn",
+    "gender": "b",
+    "pool": "boys",
+    "look": 4
+  },
+  "pl_bb_pitch": {
+    "name": "Jack Sullivan",
+    "gender": "b",
+    "pool": "boys",
+    "look": 5
+  },
+  "pl_bb_util": {
+    "name": "Isaac Rowan",
+    "gender": "b",
+    "pool": "boys",
+    "look": 6
+  },
+  "pl_bbb_c": {
+    "name": "Malik Owens",
+    "gender": "b",
+    "pool": "boys",
+    "look": 7
+  },
+  "pl_bbb_pf": {
+    "name": "DeShawn Carter",
+    "gender": "b",
+    "pool": "boys",
+    "look": 8
+  },
+  "pl_bbb_pg": {
+    "name": "Jordan Ellis",
+    "gender": "b",
+    "pool": "boys",
+    "look": 9
+  },
+  "pl_bbb_sf": {
+    "name": "Eli Brooks",
+    "gender": "b",
+    "pool": "boys",
+    "look": 10
+  },
+  "pl_bbb_sg2": {
+    "name": "Kai Preston",
+    "gender": "b",
+    "pool": "boys",
+    "look": 11
+  },
+  "pl_fb_cb": {
+    "name": "Wyatt Frost",
+    "gender": "b",
+    "pool": "boys",
+    "look": 12
+  },
+  "pl_fb_db": {
+    "name": "Jalen Fox",
+    "gender": "b",
+    "pool": "boys",
+    "look": 13
+  },
+  "pl_fb_dl": {
+    "name": "Nasir Cole",
+    "gender": "b",
+    "pool": "boys",
+    "look": 14
+  },
+  "pl_fb_k": {
+    "name": "Miles Turner",
+    "gender": "b",
+    "pool": "boys",
+    "look": 15
+  },
+  "pl_fb_lb": {
+    "name": "Cole Menendez",
+    "gender": "b",
+    "pool": "boys",
+    "look": 16
+  },
+  "pl_fb_ol": {
+    "name": "Tyler Nash",
+    "gender": "b",
+    "pool": "boys",
+    "look": 17
+  },
+  "pl_fb_qb": {
+    "name": "Marcus Reed",
+    "gender": "b",
+    "pool": "boys",
+    "look": 18
+  },
+  "pl_fb_rb": {
+    "name": "Dante Brooks",
+    "gender": "b",
+    "pool": "boys",
+    "look": 19
+  },
+  "pl_fb_te": {
+    "name": "Grant Ellis",
+    "gender": "b",
+    "pool": "boys",
+    "look": 20
+  },
+  "pl_fb_wr": {
+    "name": "Jaylen Hart",
+    "gender": "b",
+    "pool": "boys",
+    "look": 21
+  },
+  "pl_soc_def_b": {
+    "name": "Ian Hughes",
+    "gender": "b",
+    "pool": "boys",
+    "look": 22
+  },
+  "pl_soc_fw": {
+    "name": "Leo Martinez",
+    "gender": "b",
+    "pool": "boys",
+    "look": 23
+  },
+  "pl_soc_gk": {
+    "name": "Noah Granger",
+    "gender": "b",
+    "pool": "boys",
+    "look": 24
+  },
+  "pl_soc_mid_b": {
+    "name": "Ben Okonkwo",
+    "gender": "b",
+    "pool": "boys",
+    "look": 1
+  },
+  "pl_soc_stu_b": {
+    "name": "Rafael Mendez",
+    "gender": "b",
+    "pool": "boys",
+    "look": 2
+  },
+  "pl_soc_wing_b": {
+    "name": "Tristan Cole",
+    "gender": "b",
+    "pool": "boys",
+    "look": 3
+  },
+  "pl_trk_disc_b": {
+    "name": "Victor Nair",
+    "gender": "b",
+    "pool": "boys",
+    "look": 4
+  },
+  "pl_trk_hur_b": {
+    "name": "Connor Price",
+    "gender": "b",
+    "pool": "boys",
+    "look": 5
+  },
+  "pl_trk_long_b": {
+    "name": "Marco Silva",
+    "gender": "b",
+    "pool": "boys",
+    "look": 6
+  },
+  "pl_trk_spr": {
+    "name": "Andre Wallace",
+    "gender": "b",
+    "pool": "boys",
+    "look": 7
+  },
+  "pl_util_a": {
+    "name": "Sam Ortiz",
+    "gender": "b",
+    "pool": "boys",
+    "look": 8
+  },
+  "pl_util_b": {
+    "name": "Chris Palmer",
+    "gender": "b",
+    "pool": "boys",
+    "look": 9
+  },
+  "pl_util_c": {
+    "name": "Derek Shaw",
+    "gender": "b",
+    "pool": "boys",
+    "look": 10
+  },
+  "pl_util_g": {
+    "name": "Evan Clarke",
+    "gender": "b",
+    "pool": "boys",
+    "look": 11
+  },
+  "pl_util_h": {
+    "name": "Theo Nguyen",
+    "gender": "b",
+    "pool": "boys",
+    "look": 12
+  },
+  "pl_util_i": {
+    "name": "Bruno Cates",
+    "gender": "b",
+    "pool": "boys",
+    "look": 13
+  },
+  "pl_util_j": {
+    "name": "Oscar Kim",
+    "gender": "b",
+    "pool": "boys",
+    "look": 14
+  },
+  "pl_util_k": {
+    "name": "Micah Bell",
+    "gender": "b",
+    "pool": "boys",
+    "look": 15
+  },
+  "pl_util_l": {
+    "name": "Jonah Price",
+    "gender": "b",
+    "pool": "boys",
+    "look": 16
+  },
+  "pl_wres_hw": {
+    "name": "Ethan Vogel",
+    "gender": "b",
+    "pool": "boys",
+    "look": 17
+  },
+  "pl_wres_lw": {
+    "name": "Felix Ortiz",
+    "gender": "b",
+    "pool": "boys",
+    "look": 18
+  },
+  "pl_wres_mw": {
+    "name": "Adrian Hall",
+    "gender": "b",
+    "pool": "boys",
+    "look": 19
+  },
+  "pl_wres_tech": {
+    "name": "Caleb Moss",
+    "gender": "b",
+    "pool": "boys",
+    "look": 20
+  },
+  "pl_xc_cap": {
+    "name": "Luke Harmon",
+    "gender": "b",
+    "pool": "boys",
+    "look": 21
+  },
+  "pl_xc_mid_b": {
+    "name": "Sean Murphy",
+    "gender": "b",
+    "pool": "boys",
+    "look": 22
+  },
+  "pl_bbb_sg": {
+    "name": "Ava Chen",
+    "gender": "g",
+    "pool": "girls",
+    "look": 1
+  },
+  "pl_bbg_c": {
+    "name": "Zara Ndiaye",
+    "gender": "g",
+    "pool": "girls",
+    "look": 2
+  },
+  "pl_bbg_f": {
+    "name": "Priya Sharma",
+    "gender": "g",
+    "pool": "girls",
+    "look": 3
+  },
+  "pl_bbg_pf": {
+    "name": "Amara Lewis",
+    "gender": "g",
+    "pool": "girls",
+    "look": 4
+  },
+  "pl_bbg_pg": {
+    "name": "Tessa Moore",
+    "gender": "g",
+    "pool": "girls",
+    "look": 5
+  },
+  "pl_bbg_sg3": {
+    "name": "Nina Patel",
+    "gender": "g",
+    "pool": "girls",
+    "look": 6
+  },
+  "pl_chr_base": {
+    "name": "Brianna Shaw",
+    "gender": "g",
+    "pool": "girls",
+    "look": 7
+  },
+  "pl_chr_cap": {
+    "name": "Madison Lowe",
+    "gender": "g",
+    "pool": "girls",
+    "look": 8
+  },
+  "pl_chr_dance": {
+    "name": "Kayla Pierce",
+    "gender": "g",
+    "pool": "girls",
+    "look": 9
+  },
+  "pl_chr_fly": {
+    "name": "Avery Dunn",
+    "gender": "g",
+    "pool": "girls",
+    "look": 10
+  },
+  "pl_chr_stunt": {
+    "name": "Naomi Hart",
+    "gender": "g",
+    "pool": "girls",
+    "look": 11
+  },
+  "pl_chr_tumb": {
+    "name": "Skylar James",
+    "gender": "g",
+    "pool": "girls",
+    "look": 12
+  },
+  "pl_chr_util": {
+    "name": "Destiny Park",
+    "gender": "g",
+    "pool": "girls",
+    "look": 13
+  },
+  "pl_flag_qb": {
+    "name": "Riley Nguyen",
+    "gender": "g",
+    "pool": "girls",
+    "look": 14
+  },
+  "pl_flag_rb": {
+    "name": "Jade Soto",
+    "gender": "g",
+    "pool": "girls",
+    "look": 15
+  },
+  "pl_flag_wr": {
+    "name": "Megan Vu",
+    "gender": "g",
+    "pool": "girls",
+    "look": 16
+  },
+  "pl_gym_bars": {
+    "name": "Elena Park",
+    "gender": "g",
+    "pool": "girls",
+    "look": 17
+  },
+  "pl_gym_beam": {
+    "name": "Isabella Cruz",
+    "gender": "g",
+    "pool": "girls",
+    "look": 18
+  },
+  "pl_gym_floor": {
+    "name": "Ruby Sutton",
+    "gender": "g",
+    "pool": "girls",
+    "look": 19
+  },
+  "pl_gym_util": {
+    "name": "Mila Rosen",
+    "gender": "g",
+    "pool": "girls",
+    "look": 20
+  },
+  "pl_gym_vault": {
+    "name": "Natalie Cross",
+    "gender": "g",
+    "pool": "girls",
+    "look": 21
+  },
+  "pl_sb_1b": {
+    "name": "Lily Blake",
+    "gender": "g",
+    "pool": "girls",
+    "look": 22
+  },
+  "pl_sb_catch": {
+    "name": "Casey Lin",
+    "gender": "g",
+    "pool": "girls",
+    "look": 23
+  },
+  "pl_sb_p": {
+    "name": "Hailey Tran",
+    "gender": "g",
+    "pool": "girls",
+    "look": 24
+  },
+  "pl_sb_rf": {
+    "name": "Destiny Moss",
+    "gender": "g",
+    "pool": "girls",
+    "look": 1
+  },
+  "pl_sb_slap": {
+    "name": "Taylor Brooks",
+    "gender": "g",
+    "pool": "girls",
+    "look": 2
+  },
+  "pl_sb_util": {
+    "name": "Kendall Price",
+    "gender": "g",
+    "pool": "girls",
+    "look": 3
+  },
+  "pl_soc_def_g": {
+    "name": "Valentina Reyes",
+    "gender": "g",
+    "pool": "girls",
+    "look": 4
+  },
+  "pl_soc_fw_g": {
+    "name": "Elena Morris",
+    "gender": "g",
+    "pool": "girls",
+    "look": 5
+  },
+  "pl_soc_gk_g": {
+    "name": "Zoe Granger",
+    "gender": "g",
+    "pool": "girls",
+    "look": 6
+  },
+  "pl_soc_mid": {
+    "name": "Emma Falk",
+    "gender": "g",
+    "pool": "girls",
+    "look": 7
+  },
+  "pl_soc_stu_g": {
+    "name": "Abby Lawson",
+    "gender": "g",
+    "pool": "girls",
+    "look": 8
+  },
+  "pl_soc_wing": {
+    "name": "Sofia Ruiz",
+    "gender": "g",
+    "pool": "girls",
+    "look": 9
+  },
+  "pl_trk_hur": {
+    "name": "Jasmine Ortiz",
+    "gender": "g",
+    "pool": "girls",
+    "look": 10
+  },
+  "pl_trk_long_g": {
+    "name": "Keira Olsen",
+    "gender": "g",
+    "pool": "girls",
+    "look": 11
+  },
+  "pl_trk_spr_g": {
+    "name": "Maya Fields",
+    "gender": "g",
+    "pool": "girls",
+    "look": 12
+  },
+  "pl_util_d": {
+    "name": "Morgan Ellis",
+    "gender": "g",
+    "pool": "girls",
+    "look": 13
+  },
+  "pl_util_e": {
+    "name": "Jamie Wu",
+    "gender": "g",
+    "pool": "girls",
+    "look": 14
+  },
+  "pl_util_f": {
+    "name": "Riley Brooks",
+    "gender": "g",
+    "pool": "girls",
+    "look": 15
+  },
+  "pl_util_m": {
+    "name": "Tiana Reed",
+    "gender": "g",
+    "pool": "girls",
+    "look": 16
+  },
+  "pl_util_n": {
+    "name": "Sofia Nakamura",
+    "gender": "g",
+    "pool": "girls",
+    "look": 17
+  },
+  "pl_util_o": {
+    "name": "Willow Chang",
+    "gender": "g",
+    "pool": "girls",
+    "look": 18
+  },
+  "pl_util_p": {
+    "name": "Carmen Delgado",
+    "gender": "g",
+    "pool": "girls",
+    "look": 19
+  },
+  "pl_util_q": {
+    "name": "Harper Quinn",
+    "gender": "g",
+    "pool": "girls",
+    "look": 20
+  },
+  "pl_vb_ace": {
+    "name": "Chloe Park",
+    "gender": "g",
+    "pool": "girls",
+    "look": 21
+  },
+  "pl_vb_lib": {
+    "name": "Mia Torres",
+    "gender": "g",
+    "pool": "girls",
+    "look": 22
+  },
+  "pl_vb_mid": {
+    "name": "Grace Kim",
+    "gender": "g",
+    "pool": "girls",
+    "look": 23
+  },
+  "pl_vb_opp": {
+    "name": "Serena Cole",
+    "gender": "g",
+    "pool": "girls",
+    "look": 24
+  },
+  "pl_vb_pin": {
+    "name": "Paige North",
+    "gender": "g",
+    "pool": "girls",
+    "look": 1
+  },
+  "pl_vb_set": {
+    "name": "Hannah Kline",
+    "gender": "g",
+    "pool": "girls",
+    "look": 2
+  },
+  "pl_xc_cap_g": {
+    "name": "Nora Whitfield",
+    "gender": "g",
+    "pool": "girls",
+    "look": 3
+  },
+  "pl_xc_mid_g": {
+    "name": "Lila Fontaine",
+    "gender": "g",
+    "pool": "girls",
+    "look": 4
+  }
+}
