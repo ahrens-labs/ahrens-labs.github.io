@@ -38,7 +38,7 @@ except (AttributeError, OSError, ValueError):
 ENABLE_MULTIPROCESSING = False
 
 # Bump when HTTP contract changes (pause/resume `/sync`, etc.) so deploys are easy to verify.
-TRIFANGX_API_VERSION = '20261215-eval-black-v10'
+TRIFANGX_API_VERSION = '20261215-recapture-v11'
 
 # Noisy debug prints can dominate runtime on web servers due to log I/O.
 DEBUG_LOGS = True
@@ -187,11 +187,86 @@ def _apply_recapture_search_adjustment(current_score, to_row, to_col, captured_p
     gain = _CAPTURE_MATERIAL.get(captured_piece, 0)
     if gain < 1:
         return current_score
-    # Tight cap from the moving side's objective (evaluate_black uses score(board, 'b'), white wants low).
+  # best_move_function maximizes score(board,'w'); best_move_black minimizes score(board,'b').
     cap = 0.25 - gain * 0.65
     if side_to_move == 'w':
-        return min(current_score, cap)
-    return max(current_score, -cap)
+        return max(current_score, -cap)
+    return min(current_score, cap)
+
+
+def _can_black_piece_capture_square(board, from_row, from_col, to_row, to_col, piece):
+    """True if black piece on from_* can legally capture on to_* (path + destination occupant)."""
+    if piece not in {'p', 'n', 'b', 'r', 'q', 'k'}:
+        return False
+    dest = board[to_row][to_col]
+    if dest not in WHITE_PIECES and dest != '0':
+        return False
+    dr = to_row - from_row
+    dc = to_col - from_col
+    if piece == 'p':
+        if to_row != from_row - 1:
+            return False
+        if to_col == from_col:
+            return dest == '0'
+        if abs(to_col - from_col) == 1:
+            return dest in WHITE_PIECES
+        return False
+    if piece == 'n':
+        return (abs(dr), abs(dc)) in {(2, 1), (1, 2)}
+    if piece == 'k':
+        return max(abs(dr), abs(dc)) == 1
+    if piece == 'r':
+        if dr != 0 and dc != 0:
+            return False
+    elif piece == 'b':
+        if abs(dr) != abs(dc) or dr == 0:
+            return False
+    elif piece == 'q':
+        if dr != 0 and dc != 0 and abs(dr) != abs(dc):
+            return False
+    if piece in {'r', 'b', 'q'}:
+        return _path_clear(board, from_row, from_col, to_row, to_col)
+    return False
+
+
+def _forced_recapture_after_opponent_capture(min_material_gain=5):
+    """After e.g. 12.Qxb6, play ...Nxb6 when the queen on that square can be taken."""
+    if not game_moves:
+        return None
+    dest = _destination_square_from_capture_san(game_moves[-1])
+    if dest is None:
+        return None
+    tr, tc = dest
+    victim = board[tr][tc]
+    if victim not in WHITE_PIECES:
+        return None
+    if _CAPTURE_MATERIAL.get(victim, 0) < min_material_gain:
+        return None
+    black_king_row, black_king_col = find_king(board, 'b')
+    best_move = None
+    best_attacker_rank = 99
+    for r in range(8):
+        for c in range(8):
+            pc = board[r][c]
+            if pc not in {'p', 'n', 'b', 'r', 'q'}:
+                continue
+            if not _can_black_piece_capture_square(board, r, c, tr, tc, pc):
+                continue
+            captured = board[tr][tc]
+            board[r][c] = '0'
+            board[tr][tc] = pc
+            legal = not is_king_in_check(board, black_king_row, black_king_col, 'b')
+            board[r][c] = pc
+            board[tr][tc] = captured
+            if not legal:
+                continue
+            attacker_rank = _CAPTURE_MATERIAL.get(pc, 9)
+            if attacker_rank < best_attacker_rank:
+                best_attacker_rank = attacker_rank
+                best_move = print_piece_move(
+                    board, pc, r, c, tr, tc, captured, 'b'
+                )
+    return best_move
 
 
 def _forced_qxd4_after_opening_nxd4():
@@ -8891,6 +8966,18 @@ def best_move_black(board, bots, en_passant):
                                                     print(' 0-0-0' + '#')
                                                     return next_move
                                                     #sys.exit()
+
+    forced_recap = _forced_recapture_after_opponent_capture()
+    if forced_recap:
+        try:
+            players_turn_white(board, forced_recap, forced_recap)
+        except ValueError:
+            if not game_moves or _normalize_san_for_engine_replay(game_moves[-1]) != _normalize_san_for_engine_replay(forced_recap):
+                game_moves.append(forced_recap)
+                number_of_moves += 1
+        if blind != 'y':
+            print('MP:', forced_recap)
+        return forced_recap
 
     move_played = None  # Initialize move_played
     best_move = None  # Initialize best_move
