@@ -1394,6 +1394,58 @@ body {
 .vc-build-steps li.done { opacity: 0.9; }
 .vc-build-step-lead { margin: 0.35rem 0 0.65rem; line-height: 1.45; }
 
+.vc-round-reveal { display: grid; gap: 1rem; }
+.vc-bout {
+  padding: 0.75rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.65);
+  box-shadow: inset 0 0 0 2px var(--gh-line);
+}
+.vc-bout-head { margin: 0 0 0.65rem; font-size: 0.92rem; }
+.vc-bout-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+}
+@media (max-width: 640px) {
+  .vc-bout-grid { grid-template-columns: 1fr; }
+  .vc-bout-vs { justify-self: center; }
+}
+.vc-bout-vs {
+  align-self: center;
+  font-family: "Lilita One", sans-serif, var(--ahrens-ui-font);
+  font-size: 1.1rem;
+  opacity: 0.7;
+  padding: 0.25rem 0.35rem;
+}
+.vc-reveal-side {
+  padding: 0.55rem;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: inset 4px 0 0 var(--school, #1f4d8c);
+}
+.vc-reveal-side.won {
+  background: linear-gradient(180deg, #fffef6, #fff8e1);
+  box-shadow: inset 4px 0 0 var(--gh-accent), 0 0 0 2px rgba(232, 185, 35, 0.35);
+}
+.vc-reveal-school { margin: 0 0 0.35rem; font-weight: 800; font-size: 0.9rem; }
+.vc-reveal-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 0.35rem;
+}
+.vc-reveal-cards .dcard { max-width: 128px; }
+.vc-reveal-cards .dc-ab { font-size: 0.62rem; line-height: 1.25; }
+.vc-reveal-cards .dc-name { font-size: 0.72rem; }
+.vc-reveal-total { margin: 0.25rem 0; font-size: 0.9rem; }
+.vc-reveal-pts { margin: 0; font-weight: 700; color: #1a6b3c; font-size: 0.95rem; }
+.vc-reveal-side:not(.won) .vc-reveal-pts { color: var(--vc-muted); font-weight: 600; }
+.vc-reveal-detail { display: block; font-size: 0.78rem; font-weight: 600; opacity: 0.85; }
+.vc-reveal-week-h { margin: 0.5rem 0 0.25rem; font-size: 1rem; }
+.vc-reveal-week { margin: 0; padding-left: 1.1rem; font-size: 0.92rem; }
+
 .vc-card-modal {
   position: fixed;
   inset: 0;

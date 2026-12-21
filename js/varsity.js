@@ -368,7 +368,14 @@
 
   function playTopbar() {
     const s = G.state;
-    const phaseLabel = s.phase === 'build' ? 'Hand building' : s.phase === 'compete' ? `Competing · R${(s.round || 0) + 1}/${E.ROUNDS_PER_WEEK}` : s.phase;
+    let phaseLabel = s.phase;
+    if (s.phase === 'build') phaseLabel = 'Hand building';
+    else if (s.phase === 'compete' && s.competeSub === 'reveal') {
+      const rr = s.lastRoundReveal;
+      phaseLabel = rr ? `Round ${rr.round + 1} results` : 'Round results';
+    } else if (s.phase === 'compete') {
+      phaseLabel = `Competing · R${(s.round || 0) + 1}/${E.ROUNDS_PER_WEEK}`;
+    }
     return `<header class="topbar">
       <div class="brand">
         <img src="/img/varsity-favicon-96.png?v=3" alt="" class="brand-logo" width="46" height="46">
@@ -616,7 +623,64 @@
     </div>`;
   }
 
+  function revealCardInst(defId, tag) {
+    return { uid: `reveal-${tag}-${defId}`, defId };
+  }
+
+  function revealPlayCardsHtml(play) {
+    if (!play || play.forfeited) return '<p class="hint">No card played</p>';
+    const chunks = [];
+    if (play.main) chunks.push(cardHtml(revealCardInst(play.main.defId, 'm'), { noBtn: true, noInfo: true }));
+    if (play.gear) chunks.push(cardHtml(revealCardInst(play.gear.defId, 'g'), { noBtn: true, noInfo: true }));
+    return chunks.length ? `<div class="vc-reveal-cards">${chunks.join('')}</div>` : '<p class="hint">No card played</p>';
+  }
+
+  function renderRevealSide(seat, play, tot, bout, role) {
+    const pl = G.state.players[seat];
+    const won = bout.winSeat === seat;
+    const pts = won ? bout.scored.add : 0;
+    const sc = pl.color || '#1f4d8c';
+    const scoreDetail = won && bout.scored.detail ? `<span class="vc-reveal-detail">${esc(bout.scored.detail)}</span>` : '';
+    return `<div class="vc-reveal-side${won ? ' won' : ''}" style="--school:${esc(sc)}">
+      <p class="vc-reveal-school">${esc(pl.name)}</p>
+      ${revealPlayCardsHtml(play)}
+      <p class="vc-reveal-total"><b>${tot.total}</b> total <span class="muted-sm">(${tot.str} + d6 ${tot.d6})</span></p>
+      <p class="vc-reveal-pts">${won ? `+<b>${pts}</b> this week` : '0 this week'} ${scoreDetail}</p>
+    </div>`;
+  }
+
+  function renderRoundReveal() {
+    const rev = G.state.lastRoundReveal;
+    if (!rev || !rev.bouts.length) {
+      return `<div class="board-panel"><p>No round data.</p><button type="button" class="btn" data-reveal="ack">Continue</button></div>`;
+    }
+    const sportId = E.weekSport(G.state);
+    const bouts = rev.bouts.map((bout) => {
+      const sideA = renderRevealSide(bout.a, bout.playA, bout.totA, bout, 'a');
+      const sideB = renderRevealSide(bout.b, bout.playB, bout.totB, bout, 'b');
+      const winName = G.state.players[bout.winSeat].name.split(/\s+/)[0];
+      return `<section class="vc-bout">
+        <p class="vc-bout-head"><b>${esc(G.state.players[bout.a].name.split(/\s+/)[0])}</b> vs <b>${esc(G.state.players[bout.b].name.split(/\s+/)[0])}</b> — ${esc(winName)} wins</p>
+        <div class="vc-bout-grid">${sideA}<div class="vc-bout-vs">VS</div>${sideB}</div>
+      </section>`;
+    }).join('');
+    const weekRows = G.state.players.map((pl) =>
+      `<li><span style="color:${esc(pl.color)}">●</span> ${esc(pl.name.split(/\s+/)[0])}: <b>${pl.weekScore || 0}</b> this week</li>`
+    ).join('');
+    const pending = G.state._pendingEndWeek ? '<p class="hint">That was the last round this week — continue for weekly standings.</p>' : '';
+    return `<div class="board-panel vc-round-reveal">
+      <h2 class="display">Round ${rev.round + 1} — played cards</h2>
+      <p class="vc-compete-lead">${sportLabelHtml(sportId)} See what each school played and who scored.</p>
+      ${bouts}
+      <h3 class="vc-reveal-week-h">Week scoreboard</h3>
+      <ul class="vc-reveal-week">${weekRows}</ul>
+      ${pending}
+      <div class="actions"><button type="button" class="btn big" data-reveal="ack">Continue</button></div>
+    </div>`;
+  }
+
   function renderCompete() {
+    if (G.state.competeSub === 'reveal') return renderRoundReveal();
     const seat = activeSeat();
     const p = G.state.players[seat];
     const sportId = E.weekSport(G.state);
@@ -727,6 +791,7 @@
           return;
         }
         if (G.state.phase === 'compete') {
+          if (G.state.competeSub === 'reveal') return;
           if (!d) return;
           if (d.type === 'gear') {
             playUi.gear = playUi.gear === uid ? null : uid;
@@ -772,6 +837,17 @@
     };
     const playClear = app.querySelector('[data-play="clear"]');
     if (playClear) playClear.onclick = () => { playUi = { main: null, gear: null }; render(); };
+
+    const revealAck = app.querySelector('[data-reveal="ack"]');
+    if (revealAck) revealAck.onclick = () => {
+      while (E.waitingOn(G.state).length) {
+        const who = E.waitingOn(G.state)[0];
+        const r = E.apply(G.state, who, { t: 'ackReveal' });
+        if (!r.ok) break;
+      }
+      G.moved = true;
+      tick();
+    };
 
     const home = app.querySelector('[data-act="home"]');
     if (home) home.onclick = async () => { if (await askLeaveSetup()) showSetup(); };

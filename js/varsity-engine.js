@@ -3,7 +3,7 @@
   'use strict';
 
   const Cards = root.VarsityCards;
-  const SAVE_V = 7;
+  const SAVE_V = 8;
   const WEEKS = 12;
   const HAND_SIZE = 5;
   const ROUNDS_PER_WEEK = 5;
@@ -74,6 +74,27 @@
     if (!state || state.v >= SAVE_V) return;
     state.v = SAVE_V;
     normalizeBuildFlags(state);
+    if (state.phase === 'compete' && !state.competeSub) state.competeSub = 'play';
+    if (!state._revealAck) state._revealAck = (state.players || []).map(() => false);
+  }
+
+  function snapCard(c) {
+    return c ? { defId: c.defId } : null;
+  }
+
+  function snapPlay(play) {
+    if (!play || play.forfeited) return { forfeited: true };
+    return { main: snapCard(play.main), gear: snapCard(play.gear), d6: play.d6 };
+  }
+
+  function finishRoundReveal(state) {
+    state.competeSub = 'play';
+    state._revealAck = state.players.map(() => false);
+    state.lastRoundReveal = null;
+    if (state._pendingEndWeek) {
+      state._pendingEndWeek = false;
+      endWeek(state);
+    }
   }
 
   function nextUid(state) {
@@ -413,6 +434,10 @@
 
   function startCompetePhase(state) {
     state.phase = 'compete';
+    state.competeSub = 'play';
+    state.lastRoundReveal = null;
+    state._revealAck = state.players.map(() => false);
+    state._pendingEndWeek = false;
     state.round = 0;
     state.weekResults = [];
     state.players.forEach((p) => {
@@ -428,6 +453,7 @@
     const sportId = weekSport(state);
     const round = state.round;
     const pairs = pairings(state.players.length, round);
+    const revealBouts = [];
     const plays = state._plays.map((pl, seat) => {
       if (!pl) return { seat, forfeited: true };
       const p = { ...pl, d6: rollD6(state) };
@@ -465,7 +491,20 @@
       const nameA = state.players[a].name.split(/\s+/)[0];
       const nameB = state.players[b].name.split(/\s+/)[0];
       log(state, `R${round + 1}: ${nameA} ${totA.total} vs ${nameB} ${totB.total} — ${state.players[winSeat].name.split(/\s+/)[0]} wins (+${scored.add}).`);
-      state.weekResults.push({ round, a, b, totA, totB, winSeat, scored });
+      const bout = {
+        round,
+        a,
+        b,
+        winSeat,
+        loseSeat,
+        totA,
+        totB,
+        scored,
+        playA: snapPlay(playA),
+        playB: snapPlay(playB),
+      };
+      state.weekResults.push(bout);
+      revealBouts.push(bout);
     });
 
     state.players.forEach((p, seat) => {
@@ -480,6 +519,10 @@
     state._plays = state.players.map(() => null);
     state.players.forEach((p) => { p._ready = false; });
     state.round += 1;
+    state.lastRoundReveal = { round, bouts: revealBouts };
+    state.competeSub = 'reveal';
+    state._revealAck = state.players.map(() => false);
+    state._pendingEndWeek = state.round >= ROUNDS_PER_WEEK;
   }
 
   function endWeek(state) {
@@ -576,7 +619,11 @@
       }
       return false;
     }
+    if (state.phase === 'compete' && state.competeSub === 'reveal' && a.t === 'ackReveal') {
+      return !state._revealAck[seat];
+    }
     if (state.phase === 'compete') {
+      if (state.competeSub !== 'play') return false;
       if (p._ready) return false;
       if (a.t === 'play') {
         if (!a.mainUid || !findInHand(p, a.mainUid)) return false;
@@ -690,6 +737,11 @@
   function apply(state, seat, a) {
     if (!legal(state, seat, a)) return { ok: false, error: 'Illegal move.' };
     if (state.phase === 'build') return applyBuildAction(state, seat, a);
+    if (state.phase === 'compete' && a.t === 'ackReveal') {
+      state._revealAck[seat] = true;
+      if (state._revealAck.every(Boolean)) finishRoundReveal(state);
+      return { ok: true };
+    }
     if (state.phase === 'compete' && a.t === 'play') {
       const p = state.players[seat];
       const main = removeFromHand(p, a.mainUid);
@@ -697,10 +749,7 @@
       if (a.gearUid) gear = removeFromHand(p, a.gearUid);
       state._plays[seat] = { main, gear };
       p._ready = true;
-      if (state.players.every((x) => x._ready)) {
-        resolveRound(state);
-        if (state.round >= ROUNDS_PER_WEEK) endWeek(state);
-      }
+      if (state.players.every((x) => x._ready)) resolveRound(state);
       return { ok: true };
     }
     return { ok: false };
@@ -712,6 +761,9 @@
       return state.players.map((_, i) => i).filter((i) => !state._buildLocks[i]);
     }
     if (state.phase === 'compete') {
+      if (state.competeSub === 'reveal') {
+        return state.players.map((_, i) => i).filter((i) => !state._revealAck[i]);
+      }
       return state.players.map((_, i) => i).filter((i) => !state.players[i]._ready);
     }
     return [];
@@ -724,7 +776,10 @@
       out.push({ t: 'stash', uids: [] });
       out.push({ t: 'discardDraw', discardUids: [], draws: [] });
     }
-    if (state.phase === 'compete' && !state.players[seat]._ready) {
+    if (state.phase === 'compete' && state.competeSub === 'reveal') {
+      out.push({ t: 'ackReveal' });
+    }
+    if (state.phase === 'compete' && state.competeSub === 'play' && !state.players[seat]._ready) {
       const p = state.players[seat];
       p.hand.forEach((c) => {
         const d = def(c);
@@ -790,6 +845,9 @@
       return { t: 'confirmBuild' };
     }
 
+    if (state.phase === 'compete' && state.competeSub === 'reveal') {
+      return { t: 'ackReveal' };
+    }
     if (state.phase === 'compete') {
       const plays = acts.filter((a) => a.t === 'play');
       let best = plays[0];
