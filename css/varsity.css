@@ -1218,6 +1218,33 @@ body {
 }
 .d6.spin svg { animation: dspin 0.22s linear infinite; }
 .d6.land { animation: dland 0.45s var(--vc-pop); }
+.d10 {
+  width: 104px;
+  height: 104px;
+  margin: 0.15rem auto 0.4rem;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.d10 svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+}
+.d10 svg polygon:first-child { transition: fill 0.35s ease; }
+.d10.neutral svg polygon:first-child { fill: #78858c; }
+.d10.land svg polygon:first-child { fill: #1f4d8c; }
+.d10 span {
+  position: relative;
+  font-family: "Lilita One", sans-serif, var(--ahrens-ui-font);
+  font-size: 2.35rem;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+}
+.d10.spin svg { animation: dspin 0.22s linear infinite; }
+.d10.land { animation: dland 0.45s var(--vc-pop); }
 @keyframes dspin { to { transform: rotate(360deg); } }
 @keyframes dland { from { transform: scale(1.35); } to { transform: none; } }
 

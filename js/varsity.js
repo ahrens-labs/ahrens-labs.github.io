@@ -47,6 +47,7 @@
 
   let playUi = { main: null, gear: null };
   let cardModalUid = null;
+  let diceOverlayOpen = false;
 
   function ensureBuildUiWeek() {
     if (!G || G.state.phase !== 'build') return;
@@ -403,6 +404,9 @@
       phaseLabel = rr ? `Round ${rr.round + 1} results` : 'Round results';
     } else if (s.phase === 'compete' && s.competeSub === 'roll') {
       phaseLabel = `Roll d6 · R${(s.round || 0) + 1}`;
+    } else if (s.phase === 'compete' && s.competeSub === 'score') {
+      const rr = s.lastRoundReveal;
+      phaseLabel = rr ? `Score roll · R${rr.round + 1}` : 'Score roll';
     } else if (s.phase === 'compete') {
       phaseLabel = `Competing · R${(s.round || 0) + 1}/${E.ROUNDS_PER_WEEK}`;
     }
@@ -521,6 +525,99 @@
     setTimeout(() => t.remove(), ms);
   }
 
+  const D6_SVG = (fill) =>
+    `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="8" y="8" width="84" height="84" rx="14" fill="${fill}" stroke="#fff" stroke-width="3"/></svg>`;
+  const D10_SVG = (fill) =>
+    `<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,4 90,24 90,68 72,94 28,94 10,68 10,24" fill="${fill}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`;
+
+  function d6TrackHtml(hit) {
+    return `<div class="d6-track" aria-hidden="true">${[1, 2, 3, 4, 5, 6].map((n) =>
+      `<i class="${hit === n ? 'hit' : 'ok'}">${n}</i>`).join('')}</div>`;
+  }
+
+  function d10TrackHtml(hit) {
+    return `<div class="d6-track" style="grid-template-columns:repeat(5,1fr)" aria-hidden="true">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) =>
+      `<i class="${hit === n ? 'hit' : 'ok'}" style="font-size:0.72rem">${n}</i>`).join('')}</div>`;
+  }
+
+  function closeDiceOverlay(el) {
+    if (!el) return;
+    const card = el.querySelector('.vc-roll-card');
+    if (card) card.classList.add('out');
+    setTimeout(() => el.remove(), 240);
+    diceOverlayOpen = false;
+  }
+
+  function showVcDiceRoll(opts) {
+    const sides = opts.sides === 10 ? 10 : 6;
+    const dieCls = sides === 10 ? 'd10' : 'd6';
+    const svg = sides === 10 ? D10_SVG('#78858c') : D6_SVG('#78858c');
+    diceOverlayOpen = true;
+    const wrap = document.createElement('div');
+    wrap.className = 'vc-roll-overlay';
+    wrap.innerHTML = `<div class="vc-roll-card" role="dialog" aria-modal="true">
+      <h2>${opts.title || 'Roll dice'}</h2>
+      <p class="vc-roll-sub">${opts.subtitle || ''}</p>
+      <div class="${dieCls} neutral" id="vc-die">${svg}<span>?</span></div>
+      <div id="vc-die-track"></div>
+      <p class="vc-roll-msg" id="vc-roll-msg">${opts.prompt || 'Tap Roll when you are ready.'}</p>
+      <div class="actions"><button type="button" class="btn big" id="vc-roll-go">🎲 Roll</button>
+      <button type="button" class="btn" id="vc-roll-ok" hidden>Continue</button></div>
+    </div>`;
+    document.body.appendChild(wrap);
+    const die = wrap.querySelector('#vc-die');
+    const num = die.querySelector('span');
+    const go = wrap.querySelector('#vc-roll-go');
+    const ok = wrap.querySelector('#vc-roll-ok');
+    const msg = wrap.querySelector('#vc-roll-msg');
+    const track = wrap.querySelector('#vc-die-track');
+    let spinIv;
+    let finished = false;
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearInterval(spinIv);
+      closeDiceOverlay(wrap);
+      if (opts.onDone) opts.onDone();
+    };
+
+    const land = (value, detail) => {
+      clearInterval(spinIv);
+      die.classList.remove('spin');
+      die.classList.add('land');
+      die.classList.remove('neutral');
+      num.textContent = value;
+      track.innerHTML = sides === 10 ? d10TrackHtml(value) : d6TrackHtml(value);
+      msg.innerHTML = detail || `You rolled <b>${value}</b>.`;
+      go.hidden = true;
+      ok.hidden = false;
+      ok.focus();
+      ok.onclick = finish;
+    };
+
+    const startRoll = () => {
+      if (finished) return;
+      const r = opts.onRoll();
+      if (!r || !r.ok) {
+        toast(esc(r && r.error ? r.error : 'Roll failed.'));
+        finish();
+        return;
+      }
+      go.hidden = true;
+      die.classList.add('spin');
+      const tick = sides === 10 ? 55 : 65;
+      spinIv = setInterval(() => {
+        num.textContent = String(1 + Math.floor(Math.random() * sides));
+      }, tick);
+      const wait = opts.fast ? 700 : 1150;
+      setTimeout(() => land(r.value, r.detail), wait);
+    };
+
+    go.onclick = startRoll;
+    if (opts.autoStart) startRoll();
+  }
+
   function humanSeat() {
     const i = G.state.players.findIndex((p) => !p.ai);
     return i >= 0 ? i : 0;
@@ -543,18 +640,113 @@
     return wait[0] != null ? wait[0] : humanSeat();
   }
 
-  function humanNeedingRoll() {
-    if (!G || G.state.phase !== 'compete' || G.state.competeSub !== 'roll' || !E.needsD6Roll) return -1;
-    if (setup.mode === 'local') {
-      return G.state.players.findIndex((pl, i) => !pl.ai && E.needsD6Roll(G.state, i));
+  function contestRollQueue() {
+    if (!G || G.state.competeSub !== 'roll') return [];
+    return E.waitingOn(G.state).filter((i) => E.needsD6Roll(G.state, i));
+  }
+
+  function uiContestRollSeat() {
+    const q = contestRollQueue();
+    if (!q.length) return -1;
+    if (isLocalMulti()) {
+      const seat = q[0];
+      return G.state.players[seat].ai ? -1 : seat;
     }
     const hs = humanSeat();
-    return E.needsD6Roll(G.state, hs) ? hs : -1;
+    return q.includes(hs) ? hs : -1;
+  }
+
+  function humanNeedingRoll() {
+    return uiContestRollSeat();
+  }
+
+  function uiScoreRollSeat() {
+    if (!G || G.state.competeSub !== 'score') return -1;
+    const q = E.waitingOn(G.state);
+    if (!q.length) return -1;
+    if (isLocalMulti()) {
+      const seat = q[0];
+      return G.state.players[seat].ai ? -1 : seat;
+    }
+    const hs = humanSeat();
+    return q.includes(hs) ? hs : -1;
+  }
+
+  function scoreRollDetail(seat, r) {
+    const bout = (G.state.lastRoundReveal?.bouts || []).find((b) => b.winSeat === seat);
+    if (!bout) return `You rolled <b>${r.value}</b>.`;
+    const need = bout.scoreRollsNeeded || 1;
+    const n = r.scoreRolls || bout.scoreRolls?.length || 1;
+    if (bout.scored) return `${bout.scored.detail} → <b>+${bout.scored.add}</b> this week.`;
+    if (need > 1) return `Shot ${n} of ${need}: rolled <b>${r.value}</b>. Roll again for your second die.`;
+    return `You rolled <b>${r.value}</b> — finishing score…`;
+  }
+
+  function queueDicePrompt() {
+    if (!G || diceOverlayOpen) return;
+    if (G.state.phase !== 'compete') return;
+    if (G.state.competeSub === 'roll') {
+      const seat = uiContestRollSeat();
+      if (seat < 0) return;
+      const pl = G.state.players[seat];
+      const play = G.state._plays[seat];
+      showVcDiceRoll({
+        title: 'Contest d6',
+        subtitle: `${esc(pl.name.split(/\s+/)[0])} — round ${(G.state.round || 0) + 1}`,
+        prompt: 'Roll for this matchup (strength + d6 vs your rival).',
+        onRoll: () => {
+          const res = E.apply(G.state, seat, { t: 'rollD6' });
+          if (!res.ok) return res;
+          G.moved = true;
+          return {
+            ok: true,
+            value: res.value,
+            detail: `Contest d6: <b>${res.value}</b>. Coach bonuses may adjust your final total.`,
+          };
+        },
+        onDone: () => {
+          save();
+          if (!isLocalMulti()) E.runComputers(G.state);
+          render();
+        },
+      });
+      return;
+    }
+    if (G.state.competeSub === 'score') {
+      const seat = uiScoreRollSeat();
+      if (seat < 0) return;
+      const pl = G.state.players[seat];
+      const sportId = E.weekSport(G.state);
+      const bout = (G.state.lastRoundReveal?.bouts || []).find((b) => b.winSeat === seat && !b.scored);
+      const need = bout?.scoreRollsNeeded || E.scoreRollsNeeded(sportId);
+      const already = bout?.scoreRolls?.length || 0;
+      const sides = 10;
+      showVcDiceRoll({
+        title: need > 1 ? `Scoring d10 (${already + 1}/${need})` : 'Scoring d10',
+        subtitle: `${sportLabelHtml(sportId)} — ${esc(pl.name.split(/\s+/)[0])} won the matchup`,
+        prompt: 'Roll on the scoring chart for this week\'s sport.',
+        sides: 10,
+        onRoll: () => {
+          const res = E.apply(G.state, seat, { t: 'rollScore' });
+          if (!res.ok) return res;
+          G.moved = true;
+          return { ok: true, value: res.value, detail: scoreRollDetail(seat, res) };
+        },
+        onDone: () => {
+          save();
+          if (!isLocalMulti()) E.runComputers(G.state);
+          render();
+        },
+      });
+    }
   }
 
   function canHumanAct() {
     if (G.state.phase === 'compete' && G.state.competeSub === 'roll') {
       return humanNeedingRoll() >= 0;
+    }
+    if (G.state.phase === 'compete' && G.state.competeSub === 'score') {
+      return uiScoreRollSeat() >= 0;
     }
     if (isLocalMulti()) {
       const seat = activeSeat();
@@ -712,9 +904,9 @@
   function renderRevealSide(seat, play, tot, bout, role) {
     const pl = G.state.players[seat];
     const won = bout.winSeat === seat;
-    const pts = won ? bout.scored.add : 0;
+    const pts = won && bout.scored ? bout.scored.add : 0;
     const sc = pl.color || '#1f4d8c';
-    const scoreDetail = won && bout.scored.detail ? `<span class="vc-reveal-detail">${esc(bout.scored.detail)}</span>` : '';
+    const scoreDetail = won && bout.scored && bout.scored.detail ? `<span class="vc-reveal-detail">${esc(bout.scored.detail)}</span>` : '';
     return `<div class="vc-reveal-side${won ? ' won' : ''}" style="--school:${esc(sc)}">
       <p class="vc-reveal-school">${esc(pl.name)}</p>
       ${revealPlayCardsHtml(play)}
@@ -762,31 +954,15 @@
   function renderRollPhase() {
     const round = G.state.round || 0;
     const sportId = E.weekSport(G.state);
-    const rollSeat = humanNeedingRoll();
+    const rollSeat = uiContestRollSeat();
     const status = G.state.players.map((pl, i) => {
       if (!pl._ready) return `<li>${esc(pl.name.split(/\s+/)[0])}: still choosing a card</li>`;
       if (E.needsD6Roll(G.state, i)) return `<li>${esc(pl.name.split(/\s+/)[0])}: waiting on d6 roll</li>`;
       return `<li>${esc(pl.name.split(/\s+/)[0])}: rolled ✓</li>`;
     }).join('');
-    let rollUi = '';
-    if (rollSeat >= 0) {
-      const play = G.state._plays[rollSeat];
-      const played = play ? revealPlayCardsHtml({
-        main: play.main ? { defId: play.main.defId } : null,
-        gear: play.gear ? { defId: play.gear.defId } : null,
-      }) : '';
-      const faces = [1, 2, 3, 4, 5, 6].map((n) =>
-        `<button type="button" class="die-face vc-roll-d6" data-roll-d6="${n}" aria-label="d6 roll ${n}">${n}</button>`
-      ).join('');
-      rollUi = `<div class="vc-roll-panel">
-        <h3 class="display">Your d6 roll</h3>
-        <p class="hint">Roll a real six-sided die (or tap the face you got). Coach bonuses may adjust it in the contest total.</p>
-        ${played}
-        <div class="dice-row vc-d6-pick">${faces}</div>
-      </div>`;
-    } else {
-      rollUi = '<p class="hint">Waiting for other schools to enter their d6 rolls…</p>';
-    }
+    const rollUi = rollSeat >= 0
+      ? '<p class="hint">Use the dice roller when it pops up — tap <b>Roll</b>, then <b>Continue</b>.</p>'
+      : '<p class="hint">Waiting for other schools to roll…</p>';
     return `<div class="board-panel vc-roll-phase">
       <h2 class="display">Round ${round + 1} — roll contest dice</h2>
       <p class="vc-compete-lead">${sportLabelHtml(sportId)} Everyone who played a card rolls a d6 for this matchup.</p>
@@ -795,9 +971,34 @@
     </div>`;
   }
 
+  function renderScorePhase() {
+    const rev = G.state.lastRoundReveal;
+    const sportId = E.weekSport(G.state);
+    const round = rev ? rev.round + 1 : (G.state.round || 0);
+    const bouts = (rev && rev.bouts) || [];
+    const rows = bouts.map((bout) => {
+      const win = G.state.players[bout.winSeat].name.split(/\s+/)[0];
+      const done = !!bout.scored;
+      const pending = E.needsScoreRoll(G.state, bout.winSeat);
+      const rolls = (bout.scoreRolls || []).join(', ');
+      return `<li><b>${esc(win)}</b> won — ${done ? `+${bout.scored.add} (${esc(bout.scored.detail)})` : pending ? `rolling… (${rolls || 'd10'})` : '—'}</li>`;
+    }).join('');
+    const seat = uiScoreRollSeat();
+    const lead = seat >= 0
+      ? '<p class="hint">You won a matchup — the <b>scoring d10</b> roller will appear. Basketball needs two d10 rolls.</p>'
+      : '<p class="hint">Winners are rolling on the scoring chart…</p>';
+    return `<div class="board-panel vc-score-phase">
+      <h2 class="display">Round ${round} — score the win</h2>
+      <p class="vc-compete-lead">${sportLabelHtml(sportId)} Roll on this sport's scoring table.</p>
+      <ul class="vc-roll-status">${rows || '<li>No matchups.</li>'}</ul>
+      ${lead}
+    </div>`;
+  }
+
   function renderCompete() {
     if (!isLocalMulti()) E.runComputers(G.state);
     if (G.state.competeSub === 'reveal') return renderRoundReveal();
+    if (G.state.competeSub === 'score') return renderScorePhase();
     if (G.state.competeSub === 'roll') return renderRollPhase();
     const seat = uiSeat();
     const p = G.state.players[seat];
@@ -810,7 +1011,8 @@
     const results = (G.state.weekResults || []).slice(-3).map((r) => {
       const a = G.state.players[r.a].name.split(/\s+/)[0];
       const b = G.state.players[r.b].name.split(/\s+/)[0];
-      return `<li>R${r.round + 1}: ${a} ${r.totA.total} vs ${b} ${r.totB.total} → +${r.scored.add}</li>`;
+      const pts = r.scored ? `+${r.scored.add}` : '…';
+      return `<li>R${r.round + 1}: ${a} ${r.totA.total} vs ${b} ${r.totB.total} → ${pts}</li>`;
     }).join('');
     const coaches = (p.coaches || []).map((co) => {
       const d = Cards.cardDef(co.defId);
@@ -831,7 +1033,7 @@
     return `<div class="board-panel">
       <h2 class="display">Round ${round + 1} of ${E.ROUNDS_PER_WEEK}</h2>
       <p class="vc-compete-lead">${sportLabelHtml(sportId)} Contest strength plus a d6 vs your rival; the winner scores using this week’s sport table.</p>
-      <p class="hint">This week: only <b>boys</b> or <b>girls</b> players (badge B/G) can contest — grayed cards are the wrong gender. Events and gear still work. Tap a card, then roll your d6.</p>
+      <p class="hint">This week: only <b>boys</b> or <b>girls</b> players (badge B/G) can contest. After everyone plays, you'll roll a <b>d6</b> in the dice popup; winners also roll <b>d10</b> for points.</p>
       ${coaches ? `<p>Coaches in play: ${coaches}</p>` : ''}
       <ul class="vc-mini-log">${results}</ul>
       <div class="card-grid vc-hand">${hand}</div>
@@ -991,16 +1193,7 @@
     const playClear = app.querySelector('[data-play="clear"]');
     if (playClear) playClear.onclick = () => { playUi = { main: null, gear: null }; render(); };
 
-    app.querySelectorAll('[data-roll-d6]').forEach((b) => {
-      b.onclick = () => {
-        if (!canHumanAct()) return;
-        const who = humanNeedingRoll();
-        if (who < 0) return;
-        const v = Number(b.dataset.rollD6);
-        if (v < 1 || v > 6) return;
-        act({ t: 'rollD6', value: v }, who);
-      };
-    });
+    queueDicePrompt();
 
     const revealAck = app.querySelector('[data-reveal="ack"]');
     if (revealAck) revealAck.onclick = () => {
