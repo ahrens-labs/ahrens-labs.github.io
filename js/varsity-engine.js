@@ -24,8 +24,8 @@
     softball_g: { name: 'Girls Softball', icon: '🥎', art: 'softball' },
     track_b: { name: 'Boys Track', icon: '🏃', art: 'track' },
     track_g: { name: 'Girls Track', icon: '🎽', art: 'track' },
-    xc_b: { name: 'Boys XC', icon: '🌲', art: 'xc' },
-    xc_g: { name: 'Girls XC', icon: '🥾', art: 'xc' },
+    xc_b: { name: 'Boys Cross Country', icon: '🌲', art: 'xc' },
+    xc_g: { name: 'Girls Cross Country', icon: '🥾', art: 'xc' },
     gymnastics_g: { name: 'Girls Gymnastics', icon: '🤸', art: 'gymnastics' },
     cheer_g: { name: 'Girls Cheerleading', icon: '📣', art: 'cheer' },
   };
