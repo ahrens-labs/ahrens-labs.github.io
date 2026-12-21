@@ -55,9 +55,25 @@
     return (SPORTS[sportId] && SPORTS[sportId].art) || 'football';
   }
 
+  function normalizeBuildFlags(state) {
+    if (!state || state.phase !== 'build') return;
+    (state.players || []).forEach((p, i) => {
+      if (state._buildLocks && state._buildLocks[i]) {
+        p._buildStashDone = true;
+        p._buildDiscardUsed = true;
+        return;
+      }
+      if (p._buildStashDone == null) {
+        p._buildStashDone = !!(p._buildStash && p._buildStash.length);
+      }
+      if (p._buildDiscardUsed == null) p._buildDiscardUsed = false;
+    });
+  }
+
   function migrateState(state) {
     if (!state || state.v >= SAVE_V) return;
     state.v = SAVE_V;
+    normalizeBuildFlags(state);
   }
 
   function nextUid(state) {
@@ -384,6 +400,7 @@
       }
       p._buildStash = [];
       p._buildDiscard = [];
+      p._buildStashDone = false;
       p._buildDiscardUsed = false;
     });
     refillMarket(state);
@@ -533,23 +550,29 @@
     if (state.phase === 'build') {
       if (state._buildLocks[seat]) return false;
       if (a.t === 'stash') {
+        if (p._buildStashDone) return false;
         const uids = a.uids || [];
-        const room = buildStashRoom(state, seat);
-        if (!uids.length || uids.length > room || uids.length > STASH_MAX) return false;
-        if (drawableCount(state) < uids.length) return false;
         if (p.hand.length !== HAND_SIZE) return false;
+        if (!uids.length) return true;
+        const room = buildStashRoom(state, seat);
+        if (uids.length > room || uids.length > STASH_MAX) return false;
+        if (drawableCount(state) < uids.length) return false;
         return uids.every((u) => findInHand(p, u)) && uids.length === new Set(uids).size;
       }
       if (a.t === 'discardDraw') {
         if (p._buildDiscardUsed) return false;
         const disc = a.discardUids || [];
         const draws = a.draws || [];
-        if (!disc.length || disc.length > 2 || draws.length !== disc.length) return false;
+        if (!disc.length) return !draws.length && p.hand.length === HAND_SIZE;
+        if (disc.length > 2 || draws.length !== disc.length) return false;
         if (p.hand.length - disc.length + draws.length > HAND_SIZE) return false;
         return disc.every((u) => findInHand(p, u));
       }
+      if (a.t === 'reopenDiscard') {
+        return p._buildStashDone && !state._buildLocks[seat] && p._buildDiscardUsed;
+      }
       if (a.t === 'confirmBuild') {
-        return p.hand.length === HAND_SIZE;
+        return p.hand.length === HAND_SIZE && p._buildStashDone && p._buildDiscardUsed;
       }
       return false;
     }
@@ -603,8 +626,12 @@
     const p = state.players[seat];
     if (a.t === 'stash') {
       const uids = a.uids || [];
+      if (!uids.length) {
+        p._buildStashDone = true;
+        return { ok: true };
+      }
       const room = buildStashRoom(state, seat);
-      if (!uids.length || uids.length > room) return { ok: false, error: `You can stash up to ${room} more this week.` };
+      if (uids.length > room) return { ok: false, error: `You can stash up to ${room} more this week.` };
       if (drawableCount(state) < uids.length) return { ok: false, error: 'Not enough cards in deck or market to refill your hand.' };
       const removed = [];
       for (const u of uids) {
@@ -619,10 +646,15 @@
         }
       }
       if (p.hand.length !== HAND_SIZE) return { ok: false, error: 'Hand size error after stash.' };
+      p._buildStashDone = true;
       return { ok: true };
     }
     if (a.t === 'discardDraw') {
       const disc = (a.discardUids || []).map((u) => removeFromHand(p, u)).filter(Boolean);
+      if (!disc.length) {
+        p._buildDiscardUsed = true;
+        return { ok: true };
+      }
       disc.forEach((c) => state.discard.push(c));
       (a.draws || []).forEach((dr) => {
         let card = null;
@@ -638,6 +670,10 @@
         if (card) p.hand.push(card);
       });
       p._buildDiscardUsed = true;
+      return { ok: true };
+    }
+    if (a.t === 'reopenDiscard') {
+      p._buildDiscardUsed = false;
       return { ok: true };
     }
     if (a.t === 'confirmBuild') {
@@ -726,14 +762,17 @@
 
     if (state.phase === 'build') {
       const p = state.players[seat];
-      const room = buildStashRoom(state, seat);
-      const sportCards = p.hand.filter((c) => {
-        const d = def(c);
-        return d && d.sports && d.sports.includes(sportId);
-      }).slice(0, Math.min(room, STASH_MAX));
-      if (room > 0 && sportCards.length && drawableCount(state) >= sportCards.length
-        && acts.some((a) => a.t === 'stash')) {
-        return { t: 'stash', uids: sportCards.map((c) => c.uid) };
+      if (!p._buildStashDone) {
+        const room = buildStashRoom(state, seat);
+        const sportCards = p.hand.filter((c) => {
+          const d = def(c);
+          return d && d.sports && d.sports.includes(sportId);
+        }).slice(0, Math.min(room, STASH_MAX));
+        if (room > 0 && sportCards.length && drawableCount(state) >= sportCards.length
+          && acts.some((a) => a.t === 'stash')) {
+          return { t: 'stash', uids: sportCards.map((c) => c.uid) };
+        }
+        return { t: 'stash', uids: [] };
       }
       if (!p._buildDiscardUsed) {
         const weak = p.hand.slice().sort((a, b) => cardValueForSport(a, sportId) - cardValueForSport(b, sportId));
@@ -746,6 +785,7 @@
           });
           return { t: 'discardDraw', discardUids: toDrop.map((c) => c.uid), draws };
         }
+        return { t: 'discardDraw', discardUids: [], draws: [] };
       }
       return { t: 'confirmBuild' };
     }
@@ -790,6 +830,7 @@
     SCHOOL_COLORS,
     newGame,
     migrateState,
+    normalizeBuildFlags,
     legal,
     apply,
     waitingOn,
