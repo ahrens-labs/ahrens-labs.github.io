@@ -38,7 +38,7 @@ except (AttributeError, OSError, ValueError):
 ENABLE_MULTIPROCESSING = False
 
 # Bump when HTTP contract changes (pause/resume `/sync`, etc.) so deploys are easy to verify.
-TRIFANGX_API_VERSION = '20261215-black-san-v9'
+TRIFANGX_API_VERSION = '20261215-eval-black-v10'
 
 # Noisy debug prints can dominate runtime on web servers due to log I/O.
 DEBUG_LOGS = True
@@ -2314,12 +2314,11 @@ def evaluate_black(board, from_row, from_col, to_row, to_col, good_moves, scores
     stalemate = False
     scoring_time = 0
     if piece == '0-0':
-        analyzed_move = format_debug_move(board, piece, from_row, from_col, to_row, to_col, captured_piece, 'w') if DEBUG_LOGS else None
-        # Removed print for performance in parallel processing
-        board[0][7] = '0'
-        board[0][5] = 'R'
-        board[0][6] = 'K'
-        board[0][4] = '0'
+        analyzed_move = format_debug_move(board, piece, from_row, from_col, to_row, to_col, captured_piece, 'b') if DEBUG_LOGS else None
+        board[7][7] = '0'
+        board[7][5] = 'r'
+        board[7][6] = 'k'
+        board[7][4] = '0'
         best_row, best_col, target_row, target_col, best_piece, captured, draw = best_move_player_black(board)
         if best_row == best_col == target_row == target_col == best_piece == captured == '1':
             checkmate = True
@@ -2327,36 +2326,33 @@ def evaluate_black(board, from_row, from_col, to_row, to_col, good_moves, scores
             bad_checkmate = True
             return 1000, scoring_time
         if not checkmate and not bad_checkmate:
-            predicted_move_1 = format_debug_move(board, best_piece, best_row, best_col, target_row, target_col, board[target_row][target_col], 'b') if DEBUG_LOGS else None
+            predicted_move_1 = format_debug_move(board, best_piece, best_row, best_col, target_row, target_col, board[target_row][target_col], 'w') if DEBUG_LOGS else None
             _apply_engine_reply_move(board, best_row, best_col, target_row, target_col, best_piece)
             best_row2, best_col2, target_row2, target_col2, best_piece2, captured2, draw2 = best_move2_black(board)
             if best_row2 == best_col2 == target_row2 == target_col2 == best_piece2 == captured2 == '1':
                 checkmate2 = True
             if not checkmate2:
-                predicted_move_2 = format_debug_move(board, best_piece2, best_row2, best_col2, target_row2, target_col2, board[target_row2][target_col2], 'w') if DEBUG_LOGS else None
+                predicted_move_2 = format_debug_move(board, best_piece2, best_row2, best_col2, target_row2, target_col2, board[target_row2][target_col2], 'b') if DEBUG_LOGS else None
                 _apply_engine_reply_move(board, best_row2, best_col2, target_row2, target_col2, best_piece2)
                 current_score = score(board, 'b')
                 log_move_analysis(analyzed_move, predicted_move_1, predicted_move_2, current_score, board)
                 _undo_engine_reply_move(board, best_row2, best_col2, target_row2, target_col2, best_piece2, captured2)
                 _undo_engine_reply_move(board, best_row, best_col, target_row, target_col, best_piece, captured)
                 scores['0-0'] = current_score
-                board[0][6] = '0'
-                board[0][4] = 'K'
-                board[0][7] = 'R'
-                board[0][5] = '0'
+                board[7][6] = '0'
+                board[7][4] = 'k'
+                board[7][7] = 'r'
+                board[7][5] = '0'
                 checkmate = False
                 checkmate2 = False
-                white_king_row, white_king_col = find_king(board, 'w')
         elif checkmate:
             return -10000, scoring_time
-            # #sys.exit() # Removed #sys.exit()
     elif piece == '0-0-0':
-        analyzed_move = format_debug_move(board, piece, from_row, from_col, to_row, to_col, captured_piece, 'w') if DEBUG_LOGS else None
-        # Removed print for performance in parallel processing
-        board[0][0] = '0'
-        board[0][3] = 'R'
-        board[0][2] = 'K'
-        board[0][4] = '0'
+        analyzed_move = format_debug_move(board, piece, from_row, from_col, to_row, to_col, captured_piece, 'b') if DEBUG_LOGS else None
+        board[7][0] = '0'
+        board[7][3] = 'r'
+        board[7][2] = 'k'
+        board[7][4] = '0'
         best_row, best_col, target_row, target_col, best_piece, captured, draw = best_move_player_black(board)
         if best_row == best_col == target_row == target_col == best_piece == captured == '1':
             checkmate = True
@@ -2364,85 +2360,74 @@ def evaluate_black(board, from_row, from_col, to_row, to_col, good_moves, scores
             bad_checkmate = True
             return 1000, scoring_time
         if not checkmate and not bad_checkmate:
-            predicted_move_1 = format_debug_move(board, best_piece, best_row, best_col, target_row, target_col, board[target_row][target_col], 'b') if DEBUG_LOGS else None
+            predicted_move_1 = format_debug_move(board, best_piece, best_row, best_col, target_row, target_col, board[target_row][target_col], 'w') if DEBUG_LOGS else None
             _apply_engine_reply_move(board, best_row, best_col, target_row, target_col, best_piece)
             best_row2, best_col2, target_row2, target_col2, best_piece2, captured2, draw2 = best_move2_black(board)
             if best_row2 == best_col2 == target_row2 == target_col2 == best_piece2 == captured2 == '1':
                 checkmate2 = True
             if not checkmate2:
-                predicted_move_2 = format_debug_move(board, best_piece2, best_row2, best_col2, target_row2, target_col2, board[target_row2][target_col2], 'w') if DEBUG_LOGS else None
+                predicted_move_2 = format_debug_move(board, best_piece2, best_row2, best_col2, target_row2, target_col2, board[target_row2][target_col2], 'b') if DEBUG_LOGS else None
                 _apply_engine_reply_move(board, best_row2, best_col2, target_row2, target_col2, best_piece2)
                 current_score = score(board, 'b')
                 log_move_analysis(analyzed_move, predicted_move_1, predicted_move_2, current_score, board)
                 _undo_engine_reply_move(board, best_row2, best_col2, target_row2, target_col2, best_piece2, captured2)
                 _undo_engine_reply_move(board, best_row, best_col, target_row, target_col, best_piece, captured)
                 scores['0-0-0'] = current_score
-                board[0][4] = 'K'
-                board[0][2] = '0'
-                board[0][0] = 'R'
-                board[0][3] = '0'
+                board[7][4] = 'k'
+                board[7][2] = '0'
+                board[7][0] = 'r'
+                board[7][3] = '0'
                 checkmate = False
                 checkmate2 = False
-                white_king_row, white_king_col = find_king(board, 'w')
         elif checkmate:
             return -10000, scoring_time
-            # #sys.exit() # Removed #sys.exit()
 
     else:
-        if piece in WHITE_PROMOTION_PIECES and to_row == 7:
-            placed = piece
-        elif piece == 'P' and to_row == 7:
-            placed = 'Q'
-        elif piece in BLACK_PROMOTION_PIECES and to_row == 0:
+        if piece in BLACK_PROMOTION_PIECES and to_row == 0:
             placed = piece
         elif piece == 'p' and to_row == 0:
             placed = 'q'
+        elif piece in WHITE_PROMOTION_PIECES and to_row == 7:
+            placed = piece
+        elif piece == 'P' and to_row == 7:
+            placed = 'Q'
         else:
             placed = piece
-        analyzed_move = format_debug_move(board, placed, from_row, from_col, to_row, to_col, captured_piece, 'w') if DEBUG_LOGS else None
+        analyzed_move = format_debug_move(board, placed, from_row, from_col, to_row, to_col, captured_piece, 'b') if DEBUG_LOGS else None
         board[from_row][from_col] = '0'
         board[to_row][to_col] = placed
-        # Removed print_piece_move for performance in parallel processing
-        # OPTIMIZATION: Use tuple for faster hashing instead of string concatenation
         pos_hash = board_to_hash(board)
         position_history[pos_hash] += 1
         if position_history[pos_hash] >= 3:
             current_score = 0.25
-            # Removed print for performance
             scores[(from_row, from_col, to_row, to_col, piece)] = current_score
         else:
-            if piece == 'K':
-                white_king_row, white_king_col = find_king(board, 'w')
-            else:
-                white_king_row, white_king_col = find_king(board, 'w')
-            if not is_king_in_check(board, white_king_row, white_king_col, 'w'):
-
+            black_king_row, black_king_col = find_king(board, 'b')
+            if not is_king_in_check(board, black_king_row, black_king_col, 'b'):
                 best_row, best_col, target_row, target_col, best_piece, captured, draw = best_move_player_black(board)
                 if draw:
                     current_score = 0.25
-                    # Removed print for performance
                     scores[(from_row, from_col, to_row, to_col, piece)] = current_score
                 else:
                     if best_row == best_col == target_row == target_col == best_piece == captured == '1':
-                        black_king_row, black_king_col = find_king(board, 'b')
-                        if is_king_in_check(board, black_king_row, black_king_col, 'b'):
+                        white_king_row, white_king_col = find_king(board, 'w')
+                        if is_king_in_check(board, white_king_row, white_king_col, 'w'):
                             checkmate = True
                         else:
                             stalemate = True
                             current_score = 0.25
-                            # Removed print for performance
                             scores[(from_row, from_col, to_row, to_col, piece)] = current_score
                     elif best_row == best_col == target_row == target_col == best_piece == captured == '2':
                         bad_checkmate = True
                         return 1000, scoring_time
                     if not checkmate and not bad_checkmate and not stalemate:
-                        predicted_move_1 = format_debug_move(board, best_piece, best_row, best_col, target_row, target_col, board[target_row][target_col], 'b') if DEBUG_LOGS else None
+                        predicted_move_1 = format_debug_move(board, best_piece, best_row, best_col, target_row, target_col, board[target_row][target_col], 'w') if DEBUG_LOGS else None
                         _apply_engine_reply_move(board, best_row, best_col, target_row, target_col, best_piece)
                         best_row2, best_col2, target_row2, target_col2, best_piece2, captured2, draw2 = best_move2_black(board)
                         if best_row2 == best_col2 == target_row2 == target_col2 == best_piece2 == captured2 == '1':
                             checkmate2 = True
                         if not checkmate2:
-                            predicted_move_2 = format_debug_move(board, best_piece2, best_row2, best_col2, target_row2, target_col2, board[target_row2][target_col2], 'w') if DEBUG_LOGS else None
+                            predicted_move_2 = format_debug_move(board, best_piece2, best_row2, best_col2, target_row2, target_col2, board[target_row2][target_col2], 'b') if DEBUG_LOGS else None
                             _apply_engine_reply_move(board, best_row2, best_col2, target_row2, target_col2, best_piece2)
                             current_score = score(board, 'b')
                             current_score = _apply_recapture_search_adjustment(
@@ -2457,17 +2442,16 @@ def evaluate_black(board, from_row, from_col, to_row, to_col, good_moves, scores
                             scores[(from_row, from_col, to_row, to_col, piece)] = current_score
                     elif checkmate:
                         return -10000, scoring_time
-                        # #sys.exit() # Removed #sys.exit()
                     elif bad_checkmate:
                         current_score = 1000
                         scores[(from_row, from_col, to_row, to_col, piece)] = current_score
             else:
-                return None, None
+                return None, scoring_time
         board[from_row][from_col] = piece
         board[to_row][to_col] = captured_piece
         position_history[pos_hash] -= 1
-        if piece == 'K':
-            white_king_row, white_king_col = find_king(board, 'w')
+        if piece == 'k':
+            black_king_row, black_king_col = find_king(board, 'b')
     return current_score, scoring_time
 
 def evaluate_for_modifiers(board, SCORING_MODIFIERS):
