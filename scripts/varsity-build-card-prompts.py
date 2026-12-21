@@ -66,6 +66,59 @@ def parse_cards() -> list[dict]:
     return deduped
 
 
+def player_gender(cid: str, sports: list[str] | None) -> str:
+    """Every player card gets an explicit boy or girl athlete; ~balanced across the roster."""
+    fixed = {
+        "pl_util_a": "boy",
+        "pl_util_b": "girl",
+        "pl_util_c": "girl",
+        "pl_util_d": "boy",
+        "pl_util_e": "girl",
+        "pl_bbb_pg": "boy",
+        "pl_bbb_sg": "girl",
+        "pl_bbb_c": "boy",
+        "pl_bbg_f": "girl",
+        "pl_soc_fw": "boy",
+        "pl_soc_mid": "girl",
+        "pl_soc_gk": "boy",
+        "pl_soc_wing": "girl",
+        "pl_trk_spr": "boy",
+        "pl_trk_hur": "girl",
+        "pl_xc_cap": "girl",
+        "pl_bb_1b": "girl",
+        "pl_fb_qb": "boy",
+        "pl_fb_rb": "boy",
+        "pl_fb_wr": "boy",
+        "pl_fb_lb": "boy",
+        "pl_fb_ol": "boy",
+        "pl_flag_qb": "girl",
+        "pl_wres_hw": "boy",
+        "pl_wres_tech": "boy",
+        "pl_bb_pitch": "boy",
+        "pl_bb_bat": "boy",
+        "pl_vb_set": "girl",
+        "pl_vb_ace": "girl",
+        "pl_vb_lib": "girl",
+        "pl_sb_slap": "girl",
+        "pl_sb_catch": "girl",
+        "pl_gym_vault": "girl",
+        "pl_gym_beam": "girl",
+        "pl_chr_cap": "girl",
+        "pl_chr_fly": "girl",
+        "pl_chr_base": "girl",
+        "pl_chr_dance": "girl",
+    }
+    if cid in fixed:
+        return fixed[cid]
+    if not sports:
+        return "boy"
+    if all(s.endswith("_g") for s in sports):
+        return "girl"
+    if all(s.endswith("_b") for s in sports):
+        return "boy"
+    return "girl" if sports[0].endswith("_g") else "boy"
+
+
 def sport_phrase(sports: list[str] | None) -> str:
     if not sports:
         return "any high school sport"
@@ -83,9 +136,12 @@ def scene_for(card: dict) -> str:
 
     if t == "player":
         role = name.replace("'", "")
+        gender = player_gender(card["id"], card.get("sports"))
+        athlete = "boy varsity athlete" if gender == "boy" else "girl varsity athlete"
         return (
-            f"Portrait of a teenage {sports} player nicknamed {role}, uniform and gear clearly matching their position, "
-            f"dynamic confident game-day pose, chest-up to waist, expressive face, sharp details"
+            f"Portrait of a teenage high school {athlete}, {sports}, role {role}, "
+            f"uniform and gear clearly matching their position, dynamic confident game-day pose, "
+            f"chest-up to waist, expressive face, unique character design, sharp details"
         )
 
     if t == "gear":
@@ -117,6 +173,7 @@ def main() -> None:
                 "id": c["id"],
                 "name": c["name"],
                 "type": c["type"],
+                **({"gender": player_gender(c["id"], c.get("sports"))} if c["type"] == "player" else {}),
                 "prompt": f"{scene_for(c)}. {STYLE}",
             }
             for c in cards
