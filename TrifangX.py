@@ -38,7 +38,7 @@ except (AttributeError, OSError, ValueError):
 ENABLE_MULTIPROCESSING = False
 
 # Bump when HTTP contract changes (pause/resume `/sync`, etc.) so deploys are easy to verify.
-TRIFANGX_API_VERSION = '20261215-black-reply-v8'
+TRIFANGX_API_VERSION = '20261215-black-san-v9'
 
 # Noisy debug prints can dominate runtime on web servers due to log I/O.
 DEBUG_LOGS = True
@@ -1656,12 +1656,14 @@ def _resolve_san_on_board(san):
     if not san:
         return None, None, None, None
     s = str(san).strip()
+    # len(game_moves) parity = side that played this SAN (last ply), not side to move next.
+    last_side = 'b' if (len(game_moves) % 2 == 0) else 'w'
     if s in ('O-O', '0-0'):
-        if len(game_moves) % 2 == 0:
+        if last_side == 'w':
             return 0, 4, 0, 6
         return 7, 4, 7, 6
     if s in ('O-O-O', '0-0-0'):
-        if len(game_moves) % 2 == 0:
+        if last_side == 'w':
             return 0, 4, 0, 2
         return 7, 4, 7, 2
     if len(clean_move(s)) == 5 and s not in ('0-0-0', '0-0'):
@@ -1675,16 +1677,18 @@ def _resolve_san_on_board(san):
     if is_pawn_capture(s):
         from_col = pos_to_indices_col(s[0])
         tr, tc = pos_to_indices(s[2:4])
-        side = 'w' if len(game_moves) % 2 == 0 else 'b'
-        if side == 'w':
+        if last_side == 'w':
             return tr + 1, from_col, tr, tc
         return tr - 1, from_col, tr, tc
     cleaned = clean_move(s)
-    piece, to_col, to_row, disambig = parse_move(cleaned)
+    parsed = parse_move(cleaned)
+    if not parsed:
+        return None, None, None, None
+    piece, to_col, to_row, disambig = parsed
     if not piece or to_col is None or to_row is None:
         return None, None, None, None
     tr, tc = pos_to_indices(str(to_col) + str(to_row))
-    side = 'w' if (len(game_moves) % 2 == 0) else 'b'
+    side = last_side
     fr, fc = convert_move(board, tr, tc, piece.lower(), side)
     if fr is None:
         fr, fc = _find_san_from_square(board, piece, tr, tc, side, disambig)
@@ -5051,6 +5055,7 @@ def parse_move(move):
             row = int(match_2.group(4))  # Destination rank
             disambig = match_2.group(2)
             return piece.upper(), col, row, disambig
+    return None, None, None, None
 
 def extract_long_algebraic(move):
     if len(move) != 5:
@@ -7514,8 +7519,11 @@ def best_move_black(board, bots, en_passant):
     if normalized_opening == '1. e4':
         # Black replies (rank-1 row indices): e5, c5, d5, e6, c6
         best_options = [
-            (6, 4, 4, 4, 'p'), (6, 2, 4, 2, 'p'), (6, 3, 3, 3, 'p'),
-            (6, 4, 3, 4, 'p'), (6, 2, 3, 2, 'p'),
+            (6, 4, 4, 4, 'p'),  # e5
+            (6, 2, 4, 2, 'p'),  # c5
+            (6, 3, 4, 3, 'p'),  # d5
+            (6, 4, 5, 4, 'p'),  # e6
+            (6, 2, 5, 2, 'p'),  # c6
         ]
         best_option = random.choice(best_options)
         previous_score = score(board, 'b')
@@ -7663,11 +7671,6 @@ def best_move_black(board, bots, en_passant):
                     for key, scoring in chunk_result:
                         if key:
                             result_scores[key] = scoring
-    if result_scores:
-        best_move = _pick_best_move_from_scores(result_scores, pick_lowest_score=True)
-        previous_score = min(result_scores.values())
-        if best_move != '0-0' and best_move != '0-0-0':
-            best_row, best_col, target_row, target_col, best_piece = best_move
     if not result_scores:
         for row in rows:
             for col in cols:
@@ -8910,28 +8913,26 @@ def best_move_black(board, bots, en_passant):
     if result_scores:
         best_move = _pick_best_move_from_scores(result_scores, pick_lowest_score=True)
         previous_score = min(result_scores.values())
-        if best_move != '0-0' and best_move != '0-0-0':
+        if best_move and best_move not in {'0-0', '0-0-0'} and isinstance(best_move, tuple) and len(best_move) == 5:
             best_row, best_col, target_row, target_col, best_piece = best_move
             if best_piece == 'en_passant_minus':
                 en_passant = 'false'
-                board[target_row][target_col] = 'P'
+                board[target_row][target_col] = 'p'
                 board[best_row][best_col] = '0'
-                board[best_row][best_col-1] = '0'
+                board[best_row][best_col - 1] = '0'
                 if blind != 'y':
                     print_board(board)
                     print()
-                    print(str(white_move_count+1) + '. ', end='')
                 move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col)
                 print(move_played)
             elif best_piece == 'en_passant_plus':
                 en_passant = 'false'
-                board[target_row][target_col] = 'P'
+                board[target_row][target_col] = 'p'
                 board[best_row][best_col] = '0'
-                board[best_row][best_col+1] = '0'
+                board[best_row][best_col + 1] = '0'
                 if blind != 'y':
                     print_board(board)
                     print()
-                    print(str(white_move_count+1) + '. ', end='')
                 move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col)
                 print(move_played)
             else:
@@ -8944,124 +8945,117 @@ def best_move_black(board, bots, en_passant):
                 if blind != 'y':
                     print_board(board)
                     print()
-                    print(str(white_move_count+1) + '. ', end='')
-                if best_piece == 'K':
-                    king_move_white = 1
-                black_king_row, black_king_col = find_king(board, 'b')
-                if _is_white_pawn_promotion_move(best_row, source_piece, target_row):
-                    promotion_piece = best_piece if best_piece in WHITE_PROMOTION_PIECES else 'Q'
+                if best_piece == 'k':
+                    king_move = 1
+                white_king_row, white_king_col = find_king(board, 'w')
+                if _is_black_pawn_promotion_move(best_row, source_piece, target_row):
+                    promotion_piece = best_piece if best_piece in BLACK_PROMOTION_PIECES else 'q'
                     board[target_row][target_col] = promotion_piece
                     if blind != 'y':
                         print_board(board)
                         print()
-                        print(str(white_move_count+1) + '. ', end='')
-                    if is_king_in_check(board, black_king_row, black_king_col, 'b'):
-                        if piece in BLACK_PIECES:
-                            move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col) + '=' + promotion_piece + '+'
+                    if is_king_in_check(board, white_king_row, white_king_col, 'w'):
+                        if piece in WHITE_PIECES:
+                            move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col) + '=' + promotion_piece.upper() + '+'
                             print(move_played)
                         else:
-                            move_played = indices_to_pos(target_row, target_col) + '=' + promotion_piece + '+'
+                            move_played = indices_to_pos(target_row, target_col) + '=' + promotion_piece.upper() + '+'
                             print(move_played)
                     else:
-                        if piece in BLACK_PIECES:
-                            move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col) + '=' + promotion_piece
+                        if piece in WHITE_PIECES:
+                            move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col) + '=' + promotion_piece.upper()
                             print(move_played)
                         else:
-                            move_played = indices_to_pos(target_row, target_col) + '=' + promotion_piece
+                            move_played = indices_to_pos(target_row, target_col) + '=' + promotion_piece.upper()
                             print(move_played)
                     en_passant = 'false'
                 else:
                     if is_protected_piece(board, target_row, target_col, best_piece):
                         disambiguation = get_move_disambiguation(board_before, best_piece, best_row, best_col, target_row, target_col)
-                        if piece in BLACK_PIECES:
+                        if piece in WHITE_PIECES:
                             move_played = best_piece.upper() + disambiguation + 'x' + indices_to_pos(target_row, target_col)
                         else:
                             move_played = best_piece.upper() + disambiguation + indices_to_pos(target_row, target_col)
-                        if is_king_in_check(board, black_king_row, black_king_col, 'b'):
+                        if is_king_in_check(board, white_king_row, white_king_col, 'w'):
                             move_played += '+'
                         print(move_played)
                         en_passant = 'false'
                     else:
-                        if is_king_in_check(board, black_king_row, black_king_col, 'b'):
-                            if best_piece != 'P':
-                                  if piece in BLACK_PIECES:
+                        if is_king_in_check(board, white_king_row, white_king_col, 'w'):
+                            if best_piece != 'p':
+                                if piece in WHITE_PIECES:
                                     move_played = best_piece.upper() + 'x' + indices_to_pos(target_row, target_col) + '+'
                                     print(move_played)
-                                  else:
+                                else:
                                     move_played = best_piece.upper() + indices_to_pos(target_row, target_col) + '+'
                                     print(move_played)
                             else:
-                                  if piece in BLACK_PIECES:
+                                if piece in WHITE_PIECES:
                                     move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col) + '+'
                                     print(move_played)
-                                  else:
+                                else:
                                     move_played = indices_to_pos(target_row, target_col) + '+'
                                     print(move_played)
                         else:
-                            if best_piece != 'P':
-                                  if piece in BLACK_PIECES:
+                            if best_piece != 'p':
+                                if piece in WHITE_PIECES:
                                     move_played = best_piece.upper() + 'x' + indices_to_pos(target_row, target_col)
                                     print(move_played)
-                                  else:
+                                else:
                                     move_played = best_piece.upper() + indices_to_pos(target_row, target_col)
                                     print(move_played)
                             else:
-                                  if piece in BLACK_PIECES:
+                                if piece in WHITE_PIECES:
                                     move_played = indices_to_pos_col(best_col) + 'x' + indices_to_pos(target_row, target_col)
                                     print(move_played)
-                                  else:
+                                else:
                                     move_played = indices_to_pos(target_row, target_col)
                                     print(move_played)
-                        if best_piece == 'P' and best_row == 1 and target_row == 3:
+                        if best_piece == 'p' and best_row == 6 and target_row == 4:
                             en_passant = best_col
                         else:
                             en_passant = 'false'
         if best_move == '0-0':
             en_passant = 'false'
-            castled_white = True
             move_played = '0-0'
-            king_move_white = 1
-            board[0][4] = '0'
-            board[0][7] = '0'
-            board[0][6] = 'K'
-            board[0][5] = 'R'
+            king_move = 1
+            board[7][4] = '0'
+            board[7][7] = '0'
+            board[7][6] = 'k'
+            board[7][5] = 'r'
             if blind != 'y':
                 print_board(board)
                 print()
-                print(str(white_move_count + 1) + '. ', end='')
             print('0-0')
         elif best_move == '0-0-0':
             en_passant = 'false'
-            castled_white = True
-            king_move_white = 1
+            king_move = 1
             move_played = '0-0-0'
-            board[0][4] = '0'
-            board[0][0] = '0'
-            board[0][2] = 'K'
-            board[0][3] = 'R'
+            board[7][4] = '0'
+            board[7][0] = '0'
+            board[7][2] = 'k'
+            board[7][3] = 'r'
             if blind != 'y':
                 print_board(board)
                 print()
-                print(str(white_move_count + 1) + '. ', end='')
             print('0-0-0')
         if blind != 'y':
             print(previous_score)
             print()
-        game_moves.append(move_played)
-        number_of_moves += 1
-        white_move_count += 1  # Increment white's move count
-        output = print_moves('b', number_of_moves, game_moves)
-        if blind != 'y':
-            print(output)
-        is_draw(board)
-        # OPTIMIZATION: Use tuple for faster hashing instead of string concatenation
-        pos_hash = board_to_hash(board)
-        position_history[pos_hash] += 1
-        if position_history[pos_hash] >= 3:
-            print('Draw by Repetition')
-        if best_move and best_move not in {'0-0-0', '0-0'}:
-            if best_piece in {'P', 'en_passant_minus', 'en_passant_plus'} or best_piece in WHITE_PROMOTION_PIECES or (move_played and 'x' in move_played):
-                fifty_move_rule = 0
+        if move_played:
+            game_moves.append(move_played)
+            number_of_moves += 1
+            output = print_moves('b', number_of_moves, game_moves)
+            if blind != 'y':
+                print(output)
+            is_draw(board)
+            pos_hash = board_to_hash(board)
+            position_history[pos_hash] += 1
+            if position_history[pos_hash] >= 3:
+                print('Draw by Repetition')
+            if best_move and best_move not in {'0-0-0', '0-0'}:
+                if best_piece in {'p', 'en_passant_minus', 'en_passant_plus'} or best_piece in BLACK_PROMOTION_PIECES or (move_played and 'x' in move_played):
+                    fifty_move_rule = 0
         if move_played is None:
             # This should never happen, but provides a fallback
             print("ERROR: move_played was None in best_move_black")
