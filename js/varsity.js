@@ -280,7 +280,8 @@
     }
     if (d.sports && d.sports.length && d.type === 'player') {
       out.push(`Specialist bonus when this week's sport is: ${sportNamesPhrase(d)}.`);
-    } else if (d.type === 'player') out.push('No sport tags — eligible in any boys or girls week (by athlete gender).');
+    } else if (d.type === 'player') out.push('No sport tags — can play in any boys or girls week that matches athlete gender. Stashing is always allowed.');
+    if (d.person && d.type !== 'player') out.push(`Card identity: ${d.person}.`);
     if (d.type === 'gear' && d.sports && d.sports.length) {
       out.push(`Gear bonus is full ${whenWeekIs(d)} (otherwise reduced or zero depending on gear).`);
     }
@@ -359,19 +360,21 @@
     const weekSport = G && G.state ? E.weekSport(G.state) : null;
     const specialist = d.sports && weekSport && d.sports.includes(weekSport);
     const weekOk = d.type !== 'player' || playerWeekEligible(d);
-    const ineligible = d.type === 'player' && weekSport && !weekOk;
+    const competePlay = G && G.state.phase === 'compete' && G.state.competeSub === 'play';
+    const ineligible = competePlay && d.type === 'player' && !weekOk;
     const genderCls = d.type === 'player' && d.gender ? ` g-${d.gender}` : '';
     const look = d.type === 'player' && d.look ? d.look : null;
-    const lookStyle = look
-      ? `--pl-hue:${look.hue}deg;--pl-sat:${look.sat};--pl-pos:${look.posY}%;`
-      : '';
+    const lookStyle = look && look.posY != null ? `--pl-pos:${look.posY}%;` : '';
     const genderBadge = d.type === 'player' && d.gender
       ? `<span class="dc-gender" title="${d.gender === 'g' ? 'Girls athlete' : 'Boys athlete'}">${d.gender === 'g' ? 'G' : 'B'}</span>`
       : '';
     const pts = d.type === 'player' && d.strength != null
       ? `<div class="dc-pts" title="Contest strength"><small>STR</small><b>${d.strength}</b></div>`
       : '';
-    const roleLine = d.type === 'player' && d.title ? `<div class="dc-role">${esc(d.title)}</div>` : '';
+    const sub = (d.type === 'player' || d.type === 'coach') && d.title
+      ? d.title
+      : (d.person ? d.person : null);
+    const roleLine = sub ? `<div class="dc-role">${esc(sub)}</div>` : '';
     const heldExtra = opts.heldRole === 'stash' ? ' held-stash' : opts.heldRole === 'discard' ? ' held-discard' : '';
     const heldExtraMain = opts.heldRole === 'main' ? ' held-main' : opts.heldRole === 'gear' ? ' held-gear' : '';
     const ab = esc(abilityCardLine(d));
@@ -866,7 +869,7 @@
     let stepActions = '';
     if (step === 'stash') {
       const stashN = buildUi.stash.size;
-      stepCopy = `<p class="vc-build-step-lead"><b>Step 1 — Stash (optional, 0–${stashLeft}).</b> Tap cards to save for next week (${stashCap} max per week), or continue without stashing.</p>`;
+      stepCopy = `<p class="vc-build-step-lead"><b>Step 1 — Stash (optional, 0–${stashLeft}).</b> Stash any card for a future week (${stashCap} max) — boys and girls athletes can both be saved. Tap cards to select, or continue without stashing.</p>`;
       stepActions = `<button type="button" class="btn" data-build="stash">${stashN ? `Stash ${stashN} &amp; draw replacements` : 'Continue (stash 0)'}</button>`;
     } else if (step === 'discard') {
       const discN = buildUi.discard.size;

@@ -219,7 +219,6 @@ body {
 .vc-app .dcard.ineligible-week { opacity: 0.62; filter: grayscale(0.45); }
 .vc-app .dcard-slot.ineligible .dcard-wrap { cursor: not-allowed; }
 .vc-app .pl-portrait {
-  filter: hue-rotate(var(--pl-hue, 0deg)) saturate(var(--pl-sat, 1));
   object-position: center var(--pl-pos, 42%);
 }
 .vc-app .dcard.t-event { --tc: #c62828; }
