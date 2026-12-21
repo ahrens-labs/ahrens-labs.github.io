@@ -341,7 +341,7 @@
       out.push('Events have no printed strength — contest total is effect bonuses plus your d6 only.');
     }
     if (d.type === 'coach') {
-      out.push('Playing this hires the coach to your sideline (no printed strength; your d6 still counts for the round).');
+      out.push('Playing this hires the coach to your sideline. Your contest d6 for this round is rolled automatically (strength 0 + d6 vs your rival).');
     }
     if (d.type === 'player') {
       const g = d.gender === 'g' ? 'Girls' : 'Boys';
@@ -1148,7 +1148,7 @@
     return `<div class="board-panel">
       <h2 class="display">Round ${round + 1} of ${E.ROUNDS_PER_WEEK}</h2>
       <p class="vc-compete-lead">${sportLabelHtml(sportId)} Contest strength plus a d6 vs your rival; the winner scores using this week’s sport table.</p>
-      <p class="hint">This week: only <b>boys</b> or <b>girls</b> athletes can be played in contests (grayed cards are ineligible). After everyone plays, you'll roll a <b>d6</b> in the dice popup; winners also roll <b>d10</b> for points.</p>
+      <p class="hint">This week: only <b>boys</b> or <b>girls</b> athletes can be played in contests (grayed cards are ineligible). After everyone plays, you roll a <b>d6</b> for player/event cards; <b>coaches</b> auto-roll their d6. Winners roll <b>d10</b> for points.</p>
       ${coaches ? `<p>Coaches in play: ${coaches}</p>` : ''}
       <ul class="vc-mini-log">${results}</ul>
       <div class="card-grid vc-hand">${hand}</div>
@@ -1324,7 +1324,7 @@
         return;
       }
       const a = { t: 'play', mainUid: playUi.main };
-      if (playUi.gear) a.gearUid = playUi.gear;
+      if (mainD && mainD.type === 'player' && playUi.gear) a.gearUid = playUi.gear;
       act(a);
     };
     const playClear = app.querySelector('[data-play="clear"]');

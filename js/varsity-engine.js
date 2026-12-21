@@ -101,16 +101,35 @@
     return { main: snapCard(play.main), gear: snapCard(play.gear), d6: play.d6 };
   }
 
+  function isCoachPlay(play) {
+    const d = play && play.main ? def(play.main) : null;
+    return !!(d && d.type === 'coach');
+  }
+
+  /** Coach hires skip the manual d6 popup; contest die is rolled when the coach is played. */
+  function ensureCoachContestD6(state, seat) {
+    const pl = state._plays && state._plays[seat];
+    if (!pl || !isCoachPlay(pl)) return;
+    if (pl.d6 == null || pl.d6 < 1 || pl.d6 > 6) pl.d6 = rollD6(state);
+  }
+
   function needsD6Roll(state, seat) {
     const pl = state._plays && state._plays[seat];
-    return !!(state.players[seat] && state.players[seat]._ready && pl && (pl.d6 == null || pl.d6 < 1 || pl.d6 > 6));
+    if (!(state.players[seat] && state.players[seat]._ready && pl)) return false;
+    if (isCoachPlay(pl)) {
+      ensureCoachContestD6(state, seat);
+      return false;
+    }
+    return pl.d6 == null || pl.d6 < 1 || pl.d6 > 6;
   }
 
   function allContestDiceRolled(state) {
     return state.players.every((p, i) => {
       if (!p._ready) return false;
+      ensureCoachContestD6(state, i);
       const pl = state._plays[i];
       if (!pl) return true;
+      if (isCoachPlay(pl)) return true;
       return pl.d6 != null && pl.d6 >= 1 && pl.d6 <= 6;
     });
   }
@@ -900,7 +919,9 @@
       const main = removeFromHand(p, a.mainUid);
       let gear = null;
       if (a.gearUid) gear = removeFromHand(p, a.gearUid);
-      state._plays[seat] = { main, gear, d6: null };
+      const mainD = def(main);
+      const d6 = mainD && mainD.type === 'coach' ? rollD6(state) : null;
+      state._plays[seat] = { main, gear, d6 };
       p._ready = true;
       if (state.players.every((x) => x._ready)) {
         state.competeSub = 'roll';
