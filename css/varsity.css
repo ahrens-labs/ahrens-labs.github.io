@@ -199,23 +199,6 @@ body {
 .vc-app .dcard.t-player { --tc: #1f4d8c; }
 .vc-app .dcard.t-player.g-b { --tc: #1f4d8c; }
 .vc-app .dcard.t-player.g-g { --tc: #ad1457; }
-.vc-app .dc-gender {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 2;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  font-size: 0.72rem;
-  font-weight: 800;
-  line-height: 22px;
-  text-align: center;
-  color: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-}
-.vc-app .dcard.g-b .dc-gender { background: #1565c0; }
-.vc-app .dcard.g-g .dc-gender { background: #c2185b; }
 .vc-app .dcard.ineligible-week { opacity: 0.62; filter: grayscale(0.45); }
 .vc-app .dcard-slot.ineligible .dcard-wrap { cursor: not-allowed; }
 .vc-app .pl-portrait {

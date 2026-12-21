@@ -365,9 +365,6 @@
     const genderCls = d.type === 'player' && d.gender ? ` g-${d.gender}` : '';
     const look = d.type === 'player' && d.look ? d.look : null;
     const lookStyle = look && look.posY != null ? `--pl-pos:${look.posY}%;` : '';
-    const genderBadge = d.type === 'player' && d.gender
-      ? `<span class="dc-gender" title="${d.gender === 'g' ? 'Girls athlete' : 'Boys athlete'}">${d.gender === 'g' ? 'G' : 'B'}</span>`
-      : '';
     const pts = d.type === 'player' && d.strength != null
       ? `<div class="dc-pts" title="Contest strength"><small>STR</small><b>${d.strength}</b></div>`
       : '';
@@ -383,7 +380,7 @@
       ? `<div class="dc-sports"><span class="dc-sports-lbl">Sport</span><span class="spec-line">${sportScopeHtml(d)}</span></div>`
       : '';
     const inner = `<div class="dcard ${ts.cls}${genderCls} pick${sel ? ' held' : ''}${heldExtra}${heldExtraMain}${specialist ? ' specialist' : ''}${ineligible ? ' ineligible-week' : ''}" title="${esc(d.name)}">
-      <span class="dc-tag">${ts.label}</span>${genderBadge}
+      <span class="dc-tag">${ts.label}</span>
       <div class="dc-head"><div class="dc-name-block"><div class="dc-name ${nameCls}">${esc(d.name)}</div>${roleLine}</div>${pts}</div>
       <div class="dc-art" style="--sc:${sc};${lookStyle}"><img class="pl-portrait" src="${art}" alt="" loading="lazy" draggable="false"></div>
       ${sportsRow}
@@ -1036,7 +1033,7 @@
     return `<div class="board-panel">
       <h2 class="display">Round ${round + 1} of ${E.ROUNDS_PER_WEEK}</h2>
       <p class="vc-compete-lead">${sportLabelHtml(sportId)} Contest strength plus a d6 vs your rival; the winner scores using this week’s sport table.</p>
-      <p class="hint">This week: only <b>boys</b> or <b>girls</b> players (badge B/G) can contest. After everyone plays, you'll roll a <b>d6</b> in the dice popup; winners also roll <b>d10</b> for points.</p>
+      <p class="hint">This week: only <b>boys</b> or <b>girls</b> athletes can be played in contests (grayed cards are ineligible). After everyone plays, you'll roll a <b>d6</b> in the dice popup; winners also roll <b>d10</b> for points.</p>
       ${coaches ? `<p>Coaches in play: ${coaches}</p>` : ''}
       <ul class="vc-mini-log">${results}</ul>
       <div class="card-grid vc-hand">${hand}</div>
