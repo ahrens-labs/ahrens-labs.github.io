@@ -380,6 +380,8 @@
     else if (s.phase === 'compete' && s.competeSub === 'reveal') {
       const rr = s.lastRoundReveal;
       phaseLabel = rr ? `Round ${rr.round + 1} results` : 'Round results';
+    } else if (s.phase === 'compete' && s.competeSub === 'roll') {
+      phaseLabel = `Roll d6 · R${(s.round || 0) + 1}`;
     } else if (s.phase === 'compete') {
       phaseLabel = `Competing · R${(s.round || 0) + 1}/${E.ROUNDS_PER_WEEK}`;
     }
@@ -510,7 +512,19 @@
     return wait[0] != null ? wait[0] : humanSeat();
   }
 
+  function humanNeedingRoll() {
+    if (!G || G.state.phase !== 'compete' || G.state.competeSub !== 'roll' || !E.needsD6Roll) return -1;
+    if (setup.mode === 'local') {
+      return G.state.players.findIndex((pl, i) => !pl.ai && E.needsD6Roll(G.state, i));
+    }
+    const hs = humanSeat();
+    return E.needsD6Roll(G.state, hs) ? hs : -1;
+  }
+
   function canHumanAct() {
+    if (G.state.phase === 'compete' && G.state.competeSub === 'roll') {
+      return humanNeedingRoll() >= 0;
+    }
     const seat = activeSeat();
     const p = G.state.players[seat];
     if (p.ai && setup.mode !== 'local') return false;
@@ -707,8 +721,45 @@
     </div>`;
   }
 
+  function renderRollPhase() {
+    const round = G.state.round || 0;
+    const sportId = E.weekSport(G.state);
+    const rollSeat = humanNeedingRoll();
+    const status = G.state.players.map((pl, i) => {
+      if (!pl._ready) return `<li>${esc(pl.name.split(/\s+/)[0])}: still choosing a card</li>`;
+      if (E.needsD6Roll(G.state, i)) return `<li>${esc(pl.name.split(/\s+/)[0])}: waiting on d6 roll</li>`;
+      return `<li>${esc(pl.name.split(/\s+/)[0])}: rolled ✓</li>`;
+    }).join('');
+    let rollUi = '';
+    if (rollSeat >= 0) {
+      const play = G.state._plays[rollSeat];
+      const played = play ? revealPlayCardsHtml({
+        main: play.main ? { defId: play.main.defId } : null,
+        gear: play.gear ? { defId: play.gear.defId } : null,
+      }) : '';
+      const faces = [1, 2, 3, 4, 5, 6].map((n) =>
+        `<button type="button" class="die-face vc-roll-d6" data-roll-d6="${n}" aria-label="d6 roll ${n}">${n}</button>`
+      ).join('');
+      rollUi = `<div class="vc-roll-panel">
+        <h3 class="display">Your d6 roll</h3>
+        <p class="hint">Roll a real six-sided die (or tap the face you got). Coach bonuses may adjust it in the contest total.</p>
+        ${played}
+        <div class="dice-row vc-d6-pick">${faces}</div>
+      </div>`;
+    } else {
+      rollUi = '<p class="hint">Waiting for other schools to enter their d6 rolls…</p>';
+    }
+    return `<div class="board-panel vc-roll-phase">
+      <h2 class="display">Round ${round + 1} — roll contest dice</h2>
+      <p class="vc-compete-lead">${sportLabelHtml(sportId)} Everyone who played a card rolls a d6 for this matchup.</p>
+      <ul class="vc-roll-status">${status}</ul>
+      ${rollUi}
+    </div>`;
+  }
+
   function renderCompete() {
     if (G.state.competeSub === 'reveal') return renderRoundReveal();
+    if (G.state.competeSub === 'roll') return renderRollPhase();
     const seat = activeSeat();
     const p = G.state.players[seat];
     const sportId = E.weekSport(G.state);
@@ -737,7 +788,7 @@
     return `<div class="board-panel">
       <h2 class="display">Round ${round + 1} of ${E.ROUNDS_PER_WEEK}</h2>
       <p class="vc-compete-lead">${sportLabelHtml(sportId)} Contest strength plus a d6 vs your rival; the winner scores using this week’s sport table.</p>
-      <p class="hint">Tap a card to select your play. Use <b>?</b> for a full explanation. Attach one <b>Gear</b> to a <b>Player</b> if you want.</p>
+      <p class="hint">Tap a card to select your play, then you will roll your own d6. Use <b>?</b> for details. Attach one <b>Gear</b> to a <b>Player</b> if you want.</p>
       ${coaches ? `<p>Coaches in play: ${coaches}</p>` : ''}
       <ul class="vc-mini-log">${results}</ul>
       <div class="card-grid vc-hand">${hand}</div>
@@ -881,6 +932,17 @@
     };
     const playClear = app.querySelector('[data-play="clear"]');
     if (playClear) playClear.onclick = () => { playUi = { main: null, gear: null }; render(); };
+
+    app.querySelectorAll('[data-roll-d6]').forEach((b) => {
+      b.onclick = () => {
+        if (!canHumanAct()) return;
+        const who = humanNeedingRoll();
+        if (who < 0) return;
+        const v = Number(b.dataset.rollD6);
+        if (v < 1 || v > 6) return;
+        act({ t: 'rollD6', value: v }, who);
+      };
+    });
 
     const revealAck = app.querySelector('[data-reveal="ack"]');
     if (revealAck) revealAck.onclick = () => {

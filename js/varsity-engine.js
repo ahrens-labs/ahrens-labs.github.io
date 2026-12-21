@@ -3,7 +3,7 @@
   'use strict';
 
   const Cards = root.VarsityCards;
-  const SAVE_V = 8;
+  const SAVE_V = 9;
   const WEEKS = 12;
   const HAND_SIZE = 5;
   const ROUNDS_PER_WEEK = 5;
@@ -85,6 +85,27 @@
   function snapPlay(play) {
     if (!play || play.forfeited) return { forfeited: true };
     return { main: snapCard(play.main), gear: snapCard(play.gear), d6: play.d6 };
+  }
+
+  function needsD6Roll(state, seat) {
+    const pl = state._plays && state._plays[seat];
+    return !!(state.players[seat] && state.players[seat]._ready && pl && (pl.d6 == null || pl.d6 < 1 || pl.d6 > 6));
+  }
+
+  function allContestDiceRolled(state) {
+    return state.players.every((p, i) => {
+      if (!p._ready) return false;
+      const pl = state._plays[i];
+      if (!pl) return true;
+      return pl.d6 != null && pl.d6 >= 1 && pl.d6 <= 6;
+    });
+  }
+
+  function tryFinishRollPhase(state) {
+    if (state.competeSub === 'roll' && allContestDiceRolled(state)) {
+      state.competeSub = 'play';
+      resolveRound(state);
+    }
   }
 
   function finishRoundReveal(state) {
@@ -456,7 +477,8 @@
     const revealBouts = [];
     const plays = state._plays.map((pl, seat) => {
       if (!pl) return { seat, forfeited: true };
-      const p = { ...pl, d6: rollD6(state) };
+      const base = pl.d6 != null ? pl.d6 : rollD6(state);
+      const p = { ...pl, d6: base };
       const week = state.players[seat].weekScore;
       if (pl.main) {
         const d = def(pl.main);
@@ -634,6 +656,11 @@
     if (state.phase === 'compete' && state.competeSub === 'reveal' && a.t === 'ackReveal') {
       return !state._revealAck[seat];
     }
+    if (state.phase === 'compete' && state.competeSub === 'roll' && a.t === 'rollD6') {
+      const v = a.value | 0;
+      if (v < 1 || v > 6) return false;
+      return needsD6Roll(state, seat);
+    }
     if (state.phase === 'compete') {
       if (state.competeSub !== 'play') return false;
       if (p._ready) return false;
@@ -751,14 +778,24 @@
       if (state._revealAck.every(Boolean)) finishRoundReveal(state);
       return { ok: true };
     }
+    if (state.phase === 'compete' && a.t === 'rollD6') {
+      const pl = state._plays[seat];
+      if (!pl) return { ok: false, error: 'No play for this round.' };
+      pl.d6 = a.value | 0;
+      tryFinishRollPhase(state);
+      return { ok: true };
+    }
     if (state.phase === 'compete' && a.t === 'play') {
       const p = state.players[seat];
       const main = removeFromHand(p, a.mainUid);
       let gear = null;
       if (a.gearUid) gear = removeFromHand(p, a.gearUid);
-      state._plays[seat] = { main, gear };
+      state._plays[seat] = { main, gear, d6: null };
       p._ready = true;
-      if (state.players.every((x) => x._ready)) resolveRound(state);
+      if (state.players.every((x) => x._ready)) {
+        state.competeSub = 'roll';
+        tryFinishRollPhase(state);
+      }
       return { ok: true };
     }
     return { ok: false };
@@ -772,6 +809,9 @@
     if (state.phase === 'compete') {
       if (state.competeSub === 'reveal') {
         return state.players.map((_, i) => i).filter((i) => !state._revealAck[i]);
+      }
+      if (state.competeSub === 'roll') {
+        return state.players.map((_, i) => i).filter((i) => needsD6Roll(state, i));
       }
       return state.players.map((_, i) => i).filter((i) => !state.players[i]._ready);
     }
@@ -787,6 +827,9 @@
     }
     if (state.phase === 'compete' && state.competeSub === 'reveal') {
       out.push({ t: 'ackReveal' });
+    }
+    if (state.phase === 'compete' && state.competeSub === 'roll' && needsD6Roll(state, seat)) {
+      for (let v = 1; v <= 6; v++) out.push({ t: 'rollD6', value: v });
     }
     if (state.phase === 'compete' && state.competeSub === 'play' && !state.players[seat]._ready) {
       const p = state.players[seat];
@@ -857,6 +900,9 @@
     if (state.phase === 'compete' && state.competeSub === 'reveal') {
       return { t: 'ackReveal' };
     }
+    if (state.phase === 'compete' && state.competeSub === 'roll') {
+      return { t: 'rollD6', value: rollD6(state) };
+    }
     if (state.phase === 'compete') {
       const plays = acts.filter((a) => a.t === 'play');
       let best = plays[0];
@@ -898,6 +944,7 @@
     newGame,
     migrateState,
     normalizeBuildFlags,
+    needsD6Roll,
     legal,
     apply,
     waitingOn,
