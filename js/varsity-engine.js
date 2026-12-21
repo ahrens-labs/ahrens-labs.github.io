@@ -609,7 +609,19 @@
         if (!disc.length) return !draws.length && p.hand.length === HAND_SIZE;
         if (disc.length > 2 || draws.length !== disc.length) return false;
         if (p.hand.length - disc.length + draws.length > HAND_SIZE) return false;
-        return disc.every((u) => findInHand(p, u));
+        if (!disc.every((u) => findInHand(p, u))) return false;
+        if (drawableCount(state) < disc.length) return false;
+        const usedMarket = new Set();
+        for (const dr of draws) {
+          if (!dr || dr.source === 'deck') continue;
+          if (dr.source !== 'market') return false;
+          const slot = dr.slot;
+          if (slot == null || slot < 0 || slot >= MARKET_SIZE) return false;
+          if (usedMarket.has(slot)) return false;
+          if (!state.market[slot]) return false;
+          usedMarket.add(slot);
+        }
+        return true;
       }
       if (a.t === 'reopenDiscard') {
         return p._buildStashDone && !state._buildLocks[seat] && p._buildDiscardUsed;
@@ -705,12 +717,9 @@
       disc.forEach((c) => state.discard.push(c));
       (a.draws || []).forEach((dr) => {
         let card = null;
-        if (dr.source === 'market') {
-          const slot = dr.slot != null ? dr.slot : state.market.findIndex(Boolean);
-          if (slot >= 0 && state.market[slot]) {
-            card = state.market.splice(slot, 1)[0];
-            refillMarket(state);
-          } else card = drawFromDeck(state);
+        if (dr && dr.source === 'market' && dr.slot != null && state.market[dr.slot]) {
+          card = state.market.splice(dr.slot, 1)[0];
+          refillMarket(state);
         } else {
           card = drawFromDeck(state);
         }
