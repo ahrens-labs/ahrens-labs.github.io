@@ -38,25 +38,80 @@
     coach: { label: 'Coach', cls: 't-coach' },
   };
 
-  let buildUi = { week: 0, step: 'discard', stash: new Set(), discard: new Set(), drawPicks: [] };
+  let buildUi = {
+    week: 0,
+    step: 'discard',
+    stash: new Set(),
+    discard: new Set(),
+    drawPicks: [],
+    choosingDraws: false,
+    drawCount: 0,
+  };
 
-  function drawPickCount() {
-    if (buildUi.step === 'stash') return buildUi.stash.size;
-    if (buildUi.step === 'discard') return buildUi.discard.size;
-    return 0;
+  function resetBuildUiWeek(week) {
+    buildUi = {
+      week,
+      step: 'discard',
+      stash: new Set(),
+      discard: new Set(),
+      drawPicks: [],
+      choosingDraws: false,
+      drawCount: 0,
+    };
   }
 
-  function syncDrawPicks() {
-    const n = drawPickCount();
-    while (buildUi.drawPicks.length < n) buildUi.drawPicks.push({ source: 'deck' });
-    while (buildUi.drawPicks.length > n) buildUi.drawPicks.pop();
+  function beginDrawChoice(count) {
+    buildUi.choosingDraws = true;
+    buildUi.drawCount = count;
+    buildUi.drawPicks = Array.from({ length: count }, () => ({ source: null, slot: null }));
+  }
+
+  function cancelDrawChoice() {
+    buildUi.choosingDraws = false;
+    buildUi.drawCount = 0;
+    buildUi.drawPicks = [];
   }
 
   function drawsPayload() {
     return buildUi.drawPicks.map((p) => {
-      if (p.source === 'market' && p.slot != null) return { source: 'market', slot: p.slot };
+      if (p && p.source === 'market' && p.slot != null) return { source: 'market', slot: p.slot };
       return { source: 'deck' };
     });
+  }
+
+  function nextDrawPickIndex() {
+    return buildUi.drawPicks.findIndex((p) => !p || !p.source);
+  }
+
+  function assignDrawPick(source, slot) {
+    if (!buildUi.choosingDraws) return false;
+    const idx = nextDrawPickIndex();
+    if (idx < 0) return false;
+    if (source === 'market') {
+      if (slot == null || !G.state.market[slot]) return false;
+      const taken = buildUi.drawPicks.some((p, j) => j !== idx && p && p.source === 'market' && p.slot === slot);
+      if (taken) {
+        toast('That market card is already chosen for another draw.');
+        return false;
+      }
+      buildUi.drawPicks[idx] = { source: 'market', slot };
+    } else {
+      buildUi.drawPicks[idx] = { source: 'deck' };
+    }
+    if (nextDrawPickIndex() < 0) finishPendingBuildDraws();
+    else render();
+    return true;
+  }
+
+  function finishPendingBuildDraws() {
+    if (!buildUi.choosingDraws) return;
+    const draws = drawsPayload();
+    if (buildUi.step === 'discard') {
+      act({ t: 'discardDraw', discardUids: [...buildUi.discard], draws });
+    } else if (buildUi.step === 'stash') {
+      act({ t: 'stash', uids: [...buildUi.stash], draws });
+    }
+    cancelDrawChoice();
   }
 
   let playUi = { main: null, gear: null };
@@ -66,7 +121,7 @@
   function ensureBuildUiWeek() {
     if (!G || G.state.phase !== 'build') return;
     if (buildUi.week !== G.state.week) {
-      buildUi = { week: G.state.week, step: 'discard', stash: new Set(), discard: new Set(), drawPicks: [] };
+      resetBuildUiWeek(G.state.week);
     }
   }
 
@@ -775,6 +830,18 @@
     render();
   }
 
+  function buildUiAfterAction(week, step) {
+    buildUi = {
+      week,
+      step,
+      stash: new Set(),
+      discard: new Set(),
+      drawPicks: [],
+      choosingDraws: false,
+      drawCount: 0,
+    };
+  }
+
   function act(a, seat) {
     const who = seat != null ? seat : uiSeat();
     const r = E.apply(G.state, who, a);
@@ -783,17 +850,17 @@
     const step = buildUi.step;
     const week = buildUi.week;
     if (G.state.phase === 'build' && a.t === 'discardDraw') {
-      buildUi = { week, step: 'stash', stash: new Set(), discard: new Set(), drawPicks: [] };
+      buildUiAfterAction(week, 'stash');
     } else if (G.state.phase === 'build' && a.t === 'stash') {
-      buildUi = { week, step: 'lock', stash: new Set(), discard: new Set(), drawPicks: [] };
+      buildUiAfterAction(week, 'lock');
     } else if (G.state.phase === 'build' && a.t === 'reopenDiscard') {
-      buildUi = { week, step: 'discard', stash: new Set(), discard: new Set(), drawPicks: [] };
+      buildUiAfterAction(week, 'discard');
     } else if (G.state.phase === 'build' && a.t === 'reopenStash') {
-      buildUi = { week, step: 'stash', stash: new Set(), discard: new Set(), drawPicks: [] };
+      buildUiAfterAction(week, 'stash');
     } else if (a.t === 'confirmBuild') {
-      buildUi = { week: G.state.week, step: 'discard', stash: new Set(), discard: new Set(), drawPicks: [] };
+      resetBuildUiWeek(G.state.week);
     } else {
-      buildUi = { week, step, stash: new Set(), discard: new Set(), drawPicks: [] };
+      buildUiAfterAction(week, step);
     }
     playUi = { main: null, gear: null };
     tick();
@@ -817,40 +884,43 @@
     }).join('')}<div class="vc-now-sport">${sportLabelHtml(sportId)}</div></div>`;
   }
 
+  function drawPickLabel(pick) {
+    if (!pick || !pick.source) return '—';
+    if (pick.source === 'deck') return 'Deck top';
+    const c = G.state.market?.[pick.slot];
+    const d = c ? Cards.cardDef(c.defId) : null;
+    return d?.name ? esc(d.name) : `Market ${pick.slot + 1}`;
+  }
+
   function marketDrawPicksHtml() {
-    const n = drawPickCount();
-    if (!n || (buildUi.step !== 'stash' && buildUi.step !== 'discard')) return '';
+    if (!buildUi.choosingDraws || !buildUi.drawCount) return '';
+    const next = nextDrawPickIndex();
     const rows = buildUi.drawPicks.map((pick, idx) => {
-      const mkt = G.state.market || [];
-      let opts = `<button type="button" class="btn sm ghost${pick.source === 'deck' ? ' on' : ''}" data-draw-pick="${idx}" data-src="deck">Deck top</button>`;
-      mkt.forEach((c, si) => {
-        if (!c) return;
-        const d = Cards.cardDef(c.defId);
-        const on = pick.source === 'market' && pick.slot === si;
-        const taken = buildUi.drawPicks.some((p, j) => j !== idx && p.source === 'market' && p.slot === si);
-        opts += `<button type="button" class="btn sm ghost${on ? ' on' : ''}" data-draw-pick="${idx}" data-src="market" data-slot="${si}" ${taken && !on ? 'disabled' : ''}>${esc(d?.name || `Slot ${si + 1}`)}</button>`;
-      });
-      return `<div class="vc-draw-pick-row"><span class="vc-draw-pick-lbl">Replacement ${idx + 1}</span><span class="vc-draw-pick-opts">${opts}</span></div>`;
+      const cls = !pick?.source ? (idx === next ? ' next' : '') : ' done';
+      return `<div class="vc-draw-pick-row${cls}"><span class="vc-draw-pick-lbl">Replacement ${idx + 1}</span><span class="vc-draw-pick-val">${drawPickLabel(pick)}</span></div>`;
     }).join('');
-    return `<div class="vc-draw-picks"><p class="vc-draw-picks-lead"><b>Draw each replacement from:</b> deck top or a face-up market card (each market card once).</p>${rows}</div>`;
+    const lead = next >= 0
+      ? `<b>Replacement ${next + 1} of ${buildUi.drawCount}:</b> tap the <b>deck</b> or one of the <b>three market cards</b> (<span class="hint">?</span> still opens details).`
+      : 'All replacements chosen — applying…';
+    return `<div class="vc-draw-picks"><p class="vc-draw-picks-lead">${lead}</p>${rows}</div>`;
   }
 
   function marketHtml() {
-    const pickDraw = buildUi.step === 'stash' || buildUi.step === 'discard';
-    const showDeckPick = pickDraw && drawPickCount() > 0;
+    const choosing = buildUi.choosingDraws;
     const slots = (G.state.market || []).map((c, i) => {
-      const picked = pickDraw && buildUi.drawPicks.some((p) => p.source === 'market' && p.slot === i);
+      const picked = choosing && buildUi.drawPicks.some((p) => p && p.source === 'market' && p.slot === i);
       if (!c) return `<div class="vc-market-slot empty">Open slot</div>`;
-      const pickBtn = showDeckPick
-        ? `<button type="button" class="btn sm ghost vc-market-pick-btn${picked ? ' on' : ''}" data-draw-market="${i}">Draw this card</button>`
+      const slotCls = `vc-market-slot${picked ? ' picked' : ''}${choosing ? ' draw-choose' : ''}`;
+      const slotTap = choosing
+        ? ` data-draw-market-slot="${i}" role="button" tabindex="0" aria-label="Draw replacement from market card ${i + 1}"`
         : '';
-      return `<div class="vc-market-slot${picked ? ' picked' : ''}"><button type="button" class="dcard-wrap view vc-market-view" data-card-info="${c.uid}" aria-label="View market card">${cardHtml(c, { noBtn: true, noInfo: true })}</button>${pickBtn}<small class="vc-slot-lbl">Market ${i + 1}${picked ? ' · selected draw' : ''}</small></div>`;
+      return `<div class="${slotCls}"${slotTap}><button type="button" class="dcard-wrap view vc-market-view" data-card-info="${c.uid}" aria-label="View market card">${cardHtml(c, { noBtn: true, noInfo: true })}</button><small class="vc-slot-lbl">Market ${i + 1}${picked ? ' · chosen' : choosing ? ' · tap to draw' : ''}</small></div>`;
     }).join('');
-    const deckPick = pickDraw && buildUi.drawPicks.some((p) => p.source === 'deck');
-    const deckCls = `deck-back${deckPick ? ' picked' : ''}${showDeckPick ? ' deck-pick-btn' : ''}`;
+    const deckPick = choosing && buildUi.drawPicks.some((p) => p && p.source === 'deck');
+    const deckCls = `deck-back${deckPick ? ' picked' : ''}${choosing ? ' deck-pick-btn' : ''}`;
   const deckInner = `<span class="deck-lbl">Deck</span><small>${G.state.deck.length} left</small>`;
-  const deckEl = showDeckPick
-    ? `<button type="button" class="${deckCls}" data-draw-deck="1" style="--stack:${Math.min(6, G.state.deck.length)}" title="${G.state.deck.length} cards in deck — tap to draw replacements from deck top">${deckInner}</button>`
+  const deckEl = choosing
+    ? `<button type="button" class="${deckCls}" data-draw-deck="1" style="--stack:${Math.min(6, G.state.deck.length)}" title="Tap to draw your next replacement from the deck top">${deckInner}</button>`
     : `<div class="${deckCls}" style="--stack:${Math.min(6, G.state.deck.length)}" title="${G.state.deck.length} cards in deck">${deckInner}</div>`;
     return `<div class="market vc-market-dino"><div class="m-title">Build market</div>
       <div class="m-row vc-m-row">
@@ -897,14 +967,16 @@
     }
     let stepCopy = '';
     let stepActions = '';
-    if (step === 'discard') {
+    if (buildUi.choosingDraws) {
+      stepCopy = `<p class="vc-build-step-lead vc-build-choosing">Choose where each replacement comes from — deck or market — using the row below.</p>`;
+    } else if (step === 'discard') {
       const discN = buildUi.discard.size;
-      stepCopy = `<p class="vc-build-step-lead"><b>Step 1 — Discard (optional, 0–2).</b> Tap hand cards to discard, then choose for each replacement whether to draw from the <b>deck top</b> or a <b>face-up market</b> card.</p>`;
+      stepCopy = `<p class="vc-build-step-lead"><b>Step 1 — Discard (optional, 0–2).</b> Tap hand cards to mark discards, then press <b>Discard &amp; draw</b>. You will pick deck vs market for each replacement next.</p>`;
       stepActions = `<button type="button" class="btn" data-build="discard">${discN ? `Discard ${discN} &amp; draw` : 'Continue (discard 0)'}</button>`;
     } else if (step === 'stash') {
       const stashN = buildUi.stash.size;
-      stepCopy = `<p class="vc-build-step-lead"><b>Step 2 — Stash (optional, 0–${stashLeft}).</b> Stash any card for a future week (${stashCap} max). For each card stashed, pick whether the replacement comes from the <b>deck top</b> or a <b>market</b> card below.</p>`;
-      stepActions = `<button type="button" class="btn" data-build="stash">${stashN ? `Stash ${stashN} &amp; draw replacements` : 'Continue (stash 0)'}</button>
+      stepCopy = `<p class="vc-build-step-lead"><b>Step 2 — Stash (optional, 0–${stashLeft}).</b> Tap hand cards to stash (${stashCap} max per week), then press <b>Stash &amp; draw</b>. You will pick deck vs market for each replacement next.</p>`;
+      stepActions = `<button type="button" class="btn" data-build="stash">${stashN ? `Stash ${stashN} &amp; draw` : 'Continue (stash 0)'}</button>
         <button type="button" class="btn ghost sm" data-build="back-discard">Back to discard step</button>`;
     } else {
       stepCopy = `<p class="vc-build-step-lead"><b>Step 3 — Lock your hand.</b> You have 5 cards. Start this week's contests when ready.${stashedNow ? ` <b>${stashedNow}</b> card(s) set aside for next week.` : ''}</p>`;
@@ -919,7 +991,7 @@
       ${marketHtml()}
       <div class="vc-hand-head"><h3>Your hand (${p.hand.length}/5)</h3><span class="hint">? = card details</span></div>
       <div class="card-grid vc-hand">${hand}</div>
-      <div class="actions vc-build-actions">${stepActions}</div>
+      <div class="actions vc-build-actions">${buildUi.choosingDraws ? '<button type="button" class="btn ghost" data-build="cancel-draws">Cancel draw choices</button>' : stepActions}</div>
     </div>`;
   }
 
@@ -1131,6 +1203,10 @@
         const d = E.cardDef(card);
         if (G.state.phase === 'build') {
           ensureBuildUiWeek();
+          if (buildUi.choosingDraws) {
+            toast('Finish choosing deck vs market for each replacement, or cancel.');
+            return;
+          }
           if (buildUi.step === 'stash') {
             if (buildUi.stash.has(uid)) buildUi.stash.delete(uid);
             else {
@@ -1138,12 +1214,10 @@
               if (room > 0) buildUi.stash.add(uid);
               else toast(`You can stash at most ${E.buildStashCap(G.state, seat)} per week.`);
             }
-            syncDrawPicks();
           } else if (buildUi.step === 'discard') {
             if (buildUi.discard.has(uid)) buildUi.discard.delete(uid);
             else if (buildUi.discard.size < 2) buildUi.discard.add(uid);
             else toast('Select at most 2 cards to discard.');
-            syncDrawPicks();
           } else {
             openModal(uid);
           }
@@ -1176,8 +1250,8 @@
         act({ t: 'stash', uids: [] });
         return;
       }
-      syncDrawPicks();
-      act({ t: 'stash', uids, draws: drawsPayload() });
+      beginDrawChoice(uids.length);
+      render();
     };
     app.querySelectorAll('[data-build="back-discard"]').forEach((b) => {
       b.onclick = () => act({ t: 'reopenDiscard' });
@@ -1193,57 +1267,36 @@
         act({ t: 'discardDraw', discardUids: [], draws: [] });
         return;
       }
-      syncDrawPicks();
-      act({ t: 'discardDraw', discardUids: [...buildUi.discard], draws: drawsPayload() });
+      beginDrawChoice(n);
+      render();
+    };
+
+    const cancelDrawBtn = app.querySelector('[data-build="cancel-draws"]');
+    if (cancelDrawBtn) cancelDrawBtn.onclick = () => {
+      cancelDrawChoice();
+      render();
     };
 
     const deckPickBtn = app.querySelector('[data-draw-deck]');
     if (deckPickBtn) deckPickBtn.onclick = () => {
-      if (!canHumanAct() || G.state.phase !== 'build') return;
-      syncDrawPicks();
-      if (!buildUi.drawPicks.length) return;
-      const i = buildUi.drawPicks.findIndex((p) => p.source !== 'deck');
-      const idx = i >= 0 ? i : 0;
-      buildUi.drawPicks[idx] = { source: 'deck' };
-      render();
+      if (!canHumanAct() || G.state.phase !== 'build' || !buildUi.choosingDraws) return;
+      assignDrawPick('deck');
     };
 
-    app.querySelectorAll('[data-draw-market]').forEach((b) => {
-      b.onclick = (ev) => {
-        ev.stopPropagation();
-        if (!canHumanAct() || G.state.phase !== 'build') return;
-        const slot = Number(b.dataset.drawMarket);
-        if (!Number.isFinite(slot) || !G.state.market[slot]) return;
-        syncDrawPicks();
-        const takenBy = buildUi.drawPicks.findIndex((p, j) => p.source === 'market' && p.slot === slot);
-        if (takenBy >= 0) {
-          buildUi.drawPicks[takenBy] = { source: 'deck' };
-        }
-        const idx = buildUi.drawPicks.findIndex((p) => p.source !== 'market' || p.slot == null);
-        const assign = idx >= 0 ? idx : 0;
-        const other = buildUi.drawPicks.findIndex((p, j) => j !== assign && p.source === 'market' && p.slot === slot);
-        if (other >= 0) { toast('That market card is already chosen for another draw.'); return; }
-        buildUi.drawPicks[assign] = { source: 'market', slot };
-        render();
+    app.querySelectorAll('[data-draw-market-slot]').forEach((el) => {
+      const pickFromSlot = (ev) => {
+        if (ev?.target?.closest?.('[data-card-info]')) return;
+        if (!canHumanAct() || G.state.phase !== 'build' || !buildUi.choosingDraws) return;
+        const slot = Number(el.dataset.drawMarketSlot);
+        if (!Number.isFinite(slot)) return;
+        assignDrawPick('market', slot);
       };
-    });
-
-    app.querySelectorAll('[data-draw-pick]').forEach((b) => {
-      b.onclick = () => {
-        if (!canHumanAct() || G.state.phase !== 'build') return;
-        const idx = Number(b.dataset.drawPick);
-        if (!Number.isFinite(idx) || idx < 0 || idx >= buildUi.drawPicks.length) return;
-        const src = b.dataset.src;
-        if (src === 'market') {
-          const slot = Number(b.dataset.slot);
-          if (!Number.isFinite(slot) || !G.state.market[slot]) return;
-          const taken = buildUi.drawPicks.some((p, j) => j !== idx && p.source === 'market' && p.slot === slot);
-          if (taken) { toast('That market card is already chosen for another draw.'); return; }
-          buildUi.drawPicks[idx] = { source: 'market', slot };
-        } else {
-          buildUi.drawPicks[idx] = { source: 'deck' };
+      el.onclick = pickFromSlot;
+      el.onkeydown = (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          pickFromSlot(ev);
         }
-        render();
       };
     });
     const confirmBtn = app.querySelector('[data-build="confirm"]');
