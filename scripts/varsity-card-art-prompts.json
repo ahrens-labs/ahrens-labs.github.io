@@ -1,0 +1,714 @@
+{
+  "style": "High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border",
+  "size": "1:1",
+  "cards": [
+    {
+      "id": "pl_fb_qb",
+      "name": "Ace Quarterback",
+      "type": "player",
+      "prompt": "Portrait of a teenage American tackle football (also girls touch football with flag belt) player nicknamed Ace Quarterback, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_fb_rb",
+      "name": "Iron Running Back",
+      "type": "player",
+      "prompt": "Portrait of a teenage American tackle football player nicknamed Iron Running Back, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_fb_wr",
+      "name": "Deep Threat WR",
+      "type": "player",
+      "prompt": "Portrait of a teenage American tackle football (also girls touch football with flag belt) player nicknamed Deep Threat WR, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_fb_lb",
+      "name": "Sideline Wrecker",
+      "type": "player",
+      "prompt": "Portrait of a teenage American tackle football player nicknamed Sideline Wrecker, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_bbb_pg",
+      "name": "Court General",
+      "type": "player",
+      "prompt": "Portrait of a teenage boys basketball (also girls basketball) player nicknamed Court General, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_bbb_sg",
+      "name": "Catch & Shoot",
+      "type": "player",
+      "prompt": "Portrait of a teenage boys basketball (also girls basketball) player nicknamed Catch & Shoot, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_bbb_c",
+      "name": "Rim Protector",
+      "type": "player",
+      "prompt": "Portrait of a teenage boys basketball (also girls basketball) player nicknamed Rim Protector, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_bbg_f",
+      "name": "Triple Threat",
+      "type": "player",
+      "prompt": "Portrait of a teenage girls basketball player nicknamed Triple Threat, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_soc_fw",
+      "name": "Striker Prime",
+      "type": "player",
+      "prompt": "Portrait of a teenage boys soccer (also girls soccer) player nicknamed Striker Prime, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_soc_mid",
+      "name": "Maestro Midfielder",
+      "type": "player",
+      "prompt": "Portrait of a teenage boys soccer (also girls soccer) player nicknamed Maestro Midfielder, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_soc_gk",
+      "name": "Wall Keeper",
+      "type": "player",
+      "prompt": "Portrait of a teenage boys soccer (also girls soccer) player nicknamed Wall Keeper, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_vb_set",
+      "name": "Set Machine",
+      "type": "player",
+      "prompt": "Portrait of a teenage girls volleyball player nicknamed Set Machine, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_vb_ace",
+      "name": "Serve Fiend",
+      "type": "player",
+      "prompt": "Portrait of a teenage girls volleyball player nicknamed Serve Fiend, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_flag_qb",
+      "name": "Flag Wizard",
+      "type": "player",
+      "prompt": "Portrait of a teenage girls touch football with flag belt player nicknamed Flag Wizard, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_wres_hw",
+      "name": "Heavyweight",
+      "type": "player",
+      "prompt": "Portrait of a teenage boys wrestling player nicknamed Heavyweight, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_wres_tech",
+      "name": "Technical Fall",
+      "type": "player",
+      "prompt": "Portrait of a teenage boys wrestling player nicknamed Technical Fall, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_bb_pitch",
+      "name": "Closing Pitcher",
+      "type": "player",
+      "prompt": "Portrait of a teenage boys baseball player nicknamed Closing Pitcher, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_bb_bat",
+      "name": "Cleanup Hitter",
+      "type": "player",
+      "prompt": "Portrait of a teenage boys baseball player nicknamed Cleanup Hitter, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_sb_slap",
+      "name": "Slap Slapper",
+      "type": "player",
+      "prompt": "Portrait of a teenage girls softball player nicknamed Slap Slapper, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_sb_catch",
+      "name": "Laser Arm Catcher",
+      "type": "player",
+      "prompt": "Portrait of a teenage girls softball player nicknamed Laser Arm Catcher, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_trk_spr",
+      "name": "State Sprinter",
+      "type": "player",
+      "prompt": "Portrait of a teenage boys track and field (also girls track) player nicknamed State Sprinter, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_trk_hur",
+      "name": "Hurdle Ace",
+      "type": "player",
+      "prompt": "Portrait of a teenage boys track and field (also girls track) player nicknamed Hurdle Ace, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_xc_cap",
+      "name": "Pack Captain",
+      "type": "player",
+      "prompt": "Portrait of a teenage boys cross country (also girls cross country) player nicknamed Pack Captain, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_gym_vault",
+      "name": "Vault Star",
+      "type": "player",
+      "prompt": "Portrait of a teenage girls gymnastics player nicknamed Vault Star, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_gym_beam",
+      "name": "Beam Queen",
+      "type": "player",
+      "prompt": "Portrait of a teenage girls gymnastics player nicknamed Beam Queen, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_chr_cap",
+      "name": "Cheer Captain",
+      "type": "player",
+      "prompt": "Portrait of a teenage high school cheerleading player nicknamed Cheer Captain, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_chr_fly",
+      "name": "Flyer Ace",
+      "type": "player",
+      "prompt": "Portrait of a teenage high school cheerleading player nicknamed Flyer Ace, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_chr_base",
+      "name": "Base Anchor",
+      "type": "player",
+      "prompt": "Portrait of a teenage high school cheerleading player nicknamed Base Anchor, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_util_a",
+      "name": "Walk-On Grinder",
+      "type": "player",
+      "prompt": "Portrait of a teenage any high school sport player nicknamed Walk-On Grinder, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_util_b",
+      "name": "JV Standout",
+      "type": "player",
+      "prompt": "Portrait of a teenage any high school sport player nicknamed JV Standout, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_util_c",
+      "name": "Senior Leader",
+      "type": "player",
+      "prompt": "Portrait of a teenage any high school sport player nicknamed Senior Leader, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_util_d",
+      "name": "Rookie Spark",
+      "type": "player",
+      "prompt": "Portrait of a teenage any high school sport player nicknamed Rookie Spark, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_util_e",
+      "name": "Bench Surprise",
+      "type": "player",
+      "prompt": "Portrait of a teenage any high school sport player nicknamed Bench Surprise, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_soc_wing",
+      "name": "Wing Speedster",
+      "type": "player",
+      "prompt": "Portrait of a teenage boys soccer (also girls soccer) player nicknamed Wing Speedster, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_bb_1b",
+      "name": "Gold Glove 1B",
+      "type": "player",
+      "prompt": "Portrait of a teenage boys baseball (also girls softball) player nicknamed Gold Glove 1B, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_vb_lib",
+      "name": "Libero Flash",
+      "type": "player",
+      "prompt": "Portrait of a teenage girls volleyball player nicknamed Libero Flash, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_fb_ol",
+      "name": "Anchor Lineman",
+      "type": "player",
+      "prompt": "Portrait of a teenage American tackle football player nicknamed Anchor Lineman, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "pl_chr_dance",
+      "name": "Choreo Captain",
+      "type": "player",
+      "prompt": "Portrait of a teenage high school cheerleading player nicknamed Choreo Captain, uniform and gear clearly matching their position, dynamic confident game-day pose, chest-up to waist, expressive face, sharp details. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_injury",
+      "name": "Trainer Rush",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Trainer Rush during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_hype",
+      "name": "Pep Rally Wave",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Pep Rally Wave during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_rain",
+      "name": "Weather Delay",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Weather Delay during boys soccer (also girls soccer), crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_tech",
+      "name": "Film Study",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Film Study during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_protest",
+      "name": "Coach\\",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Coach\\ during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_band",
+      "name": "Marching Band",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Marching Band during American tackle football (also girls touch football with flag belt), crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_rival",
+      "name": "Buzzer Beater",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Buzzer Beater during boys basketball (also girls basketball), crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_steal",
+      "name": "Pickpocket Play",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Pickpocket Play during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_substitute",
+      "name": "Fresh Legs",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Fresh Legs during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_lockdown",
+      "name": "Full-Court Press",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Full-Court Press during boys basketball (also girls basketball), crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_curve",
+      "name": "Curveball Mindgame",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Curveball Mindgame during boys baseball (also girls softball), crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_net",
+      "name": "Net Violation Call",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Net Violation Call during girls volleyball, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_pin",
+      "name": "Sudden Pin Threat",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Sudden Pin Threat during boys wrestling, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_spike",
+      "name": "Spirit Stick",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Spirit Stick during high school cheerleading, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_trail",
+      "name": "Trail Shortcut",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Trail Shortcut during boys cross country (also girls cross country), crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_beam",
+      "name": "Perfect 10 Setup",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Perfect 10 Setup during girls gymnastics, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_home",
+      "name": "Home Crowd",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Home Crowd during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_fumble",
+      "name": "Loose Ball",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Loose Ball during American tackle football (also girls touch football with flag belt), crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_timeout",
+      "name": "Strategic Timeout",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Strategic Timeout during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_dismiss",
+      "name": "Dismiss Coach",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Dismiss Coach during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_double",
+      "name": "Double Team",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Double Team during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_media",
+      "name": "Viral Highlight",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Viral Highlight during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_slump",
+      "name": "Cold Streak",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Cold Streak during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_mirror",
+      "name": "Mirror Match",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Mirror Match during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_grass",
+      "name": "Turf Burn",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Turf Burn during boys soccer (also girls soccer), crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_rally",
+      "name": "Comeback Chant",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Comeback Chant during high school cheerleading (also girls volleyball), crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_snow",
+      "name": "Indoor Relocate",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Indoor Relocate during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_scout",
+      "name": "Scouting Report",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Scouting Report during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_announcer",
+      "name": "Hype PA",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Hype PA during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ev_delay",
+      "name": "Bus Breakdown",
+      "type": "event",
+      "prompt": "Dramatic moment illustrating school event Bus Breakdown during any high school sport, crowd energy or weather or game action as appropriate, cinematic but readable at card size, no text signs. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_cleats",
+      "name": "Speed Cleats",
+      "type": "gear",
+      "prompt": "Hero product shot of Speed Cleats sports equipment for any high school sport, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_tape",
+      "name": "Lucky Tape",
+      "type": "gear",
+      "prompt": "Hero product shot of Lucky Tape sports equipment for any high school sport, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_gloves",
+      "name": "Sticky Gloves",
+      "type": "gear",
+      "prompt": "Hero product shot of Sticky Gloves sports equipment for American tackle football (also girls touch football with flag belt), centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_shoes",
+      "name": "Court Shoes",
+      "type": "gear",
+      "prompt": "Hero product shot of Court Shoes sports equipment for boys basketball (also girls basketball), centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_shin",
+      "name": "Carbon Shinguards",
+      "type": "gear",
+      "prompt": "Hero product shot of Carbon Shinguards sports equipment for boys soccer (also girls soccer), centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_knee",
+      "name": "Knee Pads",
+      "type": "gear",
+      "prompt": "Hero product shot of Knee Pads sports equipment for girls volleyball, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_bat",
+      "name": "Composite Bat",
+      "type": "gear",
+      "prompt": "Hero product shot of Composite Bat sports equipment for boys baseball (also girls softball), centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_singlet",
+      "name": "Tight Singlet",
+      "type": "gear",
+      "prompt": "Hero product shot of Tight Singlet sports equipment for boys wrestling, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_spikes",
+      "name": "Track Spikes",
+      "type": "gear",
+      "prompt": "Hero product shot of Track Spikes sports equipment for boys track and field (also girls track), centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_chalk",
+      "name": "Gym Chalk",
+      "type": "gear",
+      "prompt": "Hero product shot of Gym Chalk sports equipment for girls gymnastics, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_poms",
+      "name": "Metallic Poms",
+      "type": "gear",
+      "prompt": "Hero product shot of Metallic Poms sports equipment for high school cheerleading, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_mouth",
+      "name": "Mouthguard",
+      "type": "gear",
+      "prompt": "Hero product shot of Mouthguard sports equipment for any high school sport, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_wrap",
+      "name": "Wrist Wrap",
+      "type": "gear",
+      "prompt": "Hero product shot of Wrist Wrap sports equipment for any high school sport, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_headband",
+      "name": "Captain Headband",
+      "type": "gear",
+      "prompt": "Hero product shot of Captain Headband sports equipment for any high school sport, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_goggles",
+      "name": "Tinted Goggles",
+      "type": "gear",
+      "prompt": "Hero product shot of Tinted Goggles sports equipment for swim, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_visor",
+      "name": "Tinted Visor",
+      "type": "gear",
+      "prompt": "Hero product shot of Tinted Visor sports equipment for American tackle football, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_sleeve",
+      "name": "Shooter Sleeve",
+      "type": "gear",
+      "prompt": "Hero product shot of Shooter Sleeve sports equipment for boys basketball (also girls basketball), centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_ankle",
+      "name": "Ankle Brace",
+      "type": "gear",
+      "prompt": "Hero product shot of Ankle Brace sports equipment for any high school sport, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_warmup",
+      "name": "Sparkly Warmups",
+      "type": "gear",
+      "prompt": "Hero product shot of Sparkly Warmups sports equipment for high school cheerleading (also girls gymnastics), centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_belt",
+      "name": "Lifting Belt",
+      "type": "gear",
+      "prompt": "Hero product shot of Lifting Belt sports equipment for boys wrestling (also American tackle football), centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_rosin",
+      "name": "Rosin Bag",
+      "type": "gear",
+      "prompt": "Hero product shot of Rosin Bag sports equipment for boys baseball (also girls softball), centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_flag",
+      "name": "Premium Flags",
+      "type": "gear",
+      "prompt": "Hero product shot of Premium Flags sports equipment for girls touch football with flag belt, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_net",
+      "name": "Practice Net",
+      "type": "gear",
+      "prompt": "Hero product shot of Practice Net sports equipment for girls volleyball, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_compass",
+      "name": "Course Compass",
+      "type": "gear",
+      "prompt": "Hero product shot of Course Compass sports equipment for boys cross country (also girls cross country), centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_beam_grip",
+      "name": "Beam Grips",
+      "type": "gear",
+      "prompt": "Hero product shot of Beam Grips sports equipment for girls gymnastics, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_hoodie",
+      "name": "Sideline Hoodie",
+      "type": "gear",
+      "prompt": "Hero product shot of Sideline Hoodie sports equipment for any high school sport, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_bottle",
+      "name": "Electrolyte Bottle",
+      "type": "gear",
+      "prompt": "Hero product shot of Electrolyte Bottle sports equipment for any high school sport, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_scarf",
+      "name": "School Scarf",
+      "type": "gear",
+      "prompt": "Hero product shot of School Scarf sports equipment for any high school sport, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_pins",
+      "name": "Hair Pins",
+      "type": "gear",
+      "prompt": "Hero product shot of Hair Pins sports equipment for high school cheerleading (also girls volleyball), centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "ge_whistle",
+      "name": "Backup Whistle",
+      "type": "gear",
+      "prompt": "Hero product shot of Backup Whistle sports equipment for any high school sport, centered on plain background, slight 3/4 angle, clean highlights, no person wearing it unless natural for scale. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_hc",
+      "name": "Head Coach",
+      "type": "coach",
+      "prompt": "Head Coach adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_off",
+      "name": "Offensive Coordinator",
+      "type": "coach",
+      "prompt": "Offensive Coordinator adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, American tackle football (also girls touch football with flag belt) context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_hoops",
+      "name": "Basketball Guru",
+      "type": "coach",
+      "prompt": "Basketball Guru adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, boys basketball (also girls basketball) context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_pitch",
+      "name": "Pitching Coach",
+      "type": "coach",
+      "prompt": "Pitching Coach adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, boys baseball (also girls softball) context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_soc",
+      "name": "Soccer Tactician",
+      "type": "coach",
+      "prompt": "Soccer Tactician adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, boys soccer (also girls soccer) context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_vb",
+      "name": "Volleyball Whisperer",
+      "type": "coach",
+      "prompt": "Volleyball Whisperer adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, girls volleyball context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_track",
+      "name": "Sprint Mentor",
+      "type": "coach",
+      "prompt": "Sprint Mentor adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, boys track and field (also girls track) context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_xc",
+      "name": "Distance Sage",
+      "type": "coach",
+      "prompt": "Distance Sage adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, boys cross country (also girls cross country) context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_mat",
+      "name": "Mat Boss",
+      "type": "coach",
+      "prompt": "Mat Boss adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, boys wrestling context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_gym",
+      "name": "Beam Mentor",
+      "type": "coach",
+      "prompt": "Beam Mentor adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, girls gymnastics context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_cheer",
+      "name": "Spirit Director",
+      "type": "coach",
+      "prompt": "Spirit Director adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, high school cheerleading context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_rival",
+      "name": "Rival Playbook Thief",
+      "type": "coach",
+      "prompt": "Rival Playbook Thief adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_recruit",
+      "name": "Recruiting Coordinator",
+      "type": "coach",
+      "prompt": "Recruiting Coordinator adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_ad",
+      "name": "AD Fundraiser",
+      "type": "coach",
+      "prompt": "AD Fundraiser adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_trainer",
+      "name": "Sports Med Trainer",
+      "type": "coach",
+      "prompt": "Sports Med Trainer adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_scout",
+      "name": "Video Scout",
+      "type": "coach",
+      "prompt": "Video Scout adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_captain",
+      "name": "Player Captain",
+      "type": "coach",
+      "prompt": "Player Captain adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_halftime",
+      "name": "Halftime Wizard",
+      "type": "coach",
+      "prompt": "Halftime Wizard adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_legacy",
+      "name": "Legacy Builder",
+      "type": "coach",
+      "prompt": "Legacy Builder adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    },
+    {
+      "id": "co_youth",
+      "name": "JV Pipeline",
+      "type": "coach",
+      "prompt": "JV Pipeline adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright saturated colors, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+    }
+  ]
+}
