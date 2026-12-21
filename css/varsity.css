@@ -1345,11 +1345,12 @@ body {
 .vc-app .dcard-slot .dcard-wrap { width: 100%; }
 .vc-app .dcard-info {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 34px;
+  left: 8px;
+  right: auto;
   z-index: 4;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border: 0;
   border-radius: 50%;
   font-weight: 800;
@@ -1457,6 +1458,13 @@ body {
   line-height: 1.4;
 }
 .vc-card-modal-sports { font-size: 0.82rem; }
+.vc-event-theme,
+.vc-card-modal-sportlbl {
+  margin: 0.5rem 0 0;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+.vc-app .dc-ab { line-height: 1.35; }
 
 .vc-market-view { cursor: pointer; }
 .vc-market-view:hover { filter: brightness(1.03); }

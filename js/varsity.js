@@ -64,22 +64,177 @@
   function cardTypeHelp(type) {
     const m = {
       player: 'Contest card — played in a round. Your strength plus a d6 is compared to your rival. Winning scores points using this week\'s sport table.',
-      event: 'One-round trick — played instead of a player. The effect below applies this round only, then the card is discarded.',
+      event: 'One-round trick — played instead of a player or coach. Events start at 5 contest strength, then bonuses apply. They are not "playing" a sport; themed tags only change how strong the bonus is on matching weeks.',
       gear: 'Equipment — not played alone. Select a player to play, then attach one gear from your hand for its bonus.',
       coach: 'Sideline hire — played to your bench. Coaches stay active and boost your team while they remain in play.',
     };
     return m[type] || '';
   }
 
+  function sportNamesList(d) {
+    if (!d.sports || !d.sports.length) return null;
+    return d.sports.map((id) => E.SPORTS[id]?.name || id);
+  }
+
+  function sportNamesPhrase(d) {
+    const names = sportNamesList(d);
+    if (!names) return '';
+    if (names.length === 1) return names[0];
+    return `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
+  }
+
+  function whenWeekIs(d) {
+    const phrase = sportNamesPhrase(d);
+    return phrase ? `when this week's sport is ${phrase}` : '';
+  }
+
+  function explainAbility(d) {
+    const a = d.ability;
+    if (!a) {
+      if (d.type === 'player') return 'No special ability — uses printed strength only.';
+      return 'No special ability.';
+    }
+    const v = a.v;
+    const w = whenWeekIs(d);
+    const k = a.k;
+
+    if (k === 'sport') {
+      return `Adds ${v || 2} to this player's contest strength ${w}. (Meaning +${v || 2} on top of printed STR during that week's matchups — not a separate sport score.)`;
+    }
+    if (k === 'boost_self') {
+      const amt = v || 2;
+      const partial = Math.min(2, amt);
+      if (d.type === 'event') {
+        if (w) {
+          return `Adds ${amt} to this event's contest strength ${w}; if it's a different sport this week, adds ${partial} instead. (Contest total = strength + d6; events start at 5 before this.)`;
+        }
+        return `Adds ${amt} to this event's contest strength this round. Events start at 5 strength before bonuses; your d6 is added to that.`;
+      }
+      return `Adds ${amt} to your contest strength this round.`;
+    }
+    if (k === 'round5') {
+      return `In round 5 only, adds ${v || 4} to this event's contest strength. Works any weekly sport — the basketball flavor is theme only.`;
+    }
+    if (k === 'str') {
+      if (d.type === 'gear') {
+        if (w) return `Attached player gains +${v || 1} contest strength ${w}.`;
+        return `Attached player gains +${v || 1} contest strength.`;
+      }
+      return `Adds ${v || 1} to contest strength.`;
+    }
+    if (k === 'sport_str') {
+      return `While this coach is hired, your players gain +${v || 2} contest strength ${w}.`;
+    }
+    if (k === 'sport_d6') {
+      return `While hired, ${w}, your team's d6 roll gains +${v || 1} for contests.`;
+    }
+    if (k === 'd6') {
+      if (w) return `Adds +${v || 1} to your d6 roll ${w}.`;
+      return `Adds +${v || 1} to your d6 roll.`;
+    }
+    if (k === 'd6_high') {
+      return `If your d6 roll is high enough, adds +${v || 1} contest strength (see card text for the threshold).`;
+    }
+    if (k === 'weaken') {
+      return `Lowers the opponent's contest strength by ${v || 2} this round (only if they played a player).`;
+    }
+    if (k === 'clutch') return `Adds +${v || 2} contest strength in rounds 4–5.`;
+    if (k === 'late') return `Adds +${v || 1} contest strength in rounds 3–5.`;
+    if (k === 'round_even') return `On even-numbered rounds, adds +${v || 1} contest strength.`;
+    if (k === 'round3') return `In rounds 3–5, adds +${v || 2} contest strength (coach effect).`;
+    if (k === 'grit') return `Always adds +${v || 1} contest strength.`;
+    if (k === 'hot_hand') return `If your d6 is 5 or 6, adds +${v || 1} contest strength.`;
+    if (k === 'paint') return `Adds +${v || 2} contest strength vs opponents whose player strength is 6 or less.`;
+    if (k === 'tie') return 'If contest totals tie, you win the tie.';
+    if (k === 'tie_win') return 'If contest totals tie, you win the tie.';
+    if (k === 'save') return `If your opponent played an event, adds +${v || 2} contest strength.`;
+    if (k === 'anti_event') return `Adds +${v || 2} contest strength when facing an opponent event.`;
+    if (k === 'with_gear') return `If you also attach gear to this player, adds +${v || 2} contest strength.`;
+    if (k === 'power_run') return `Adds +${v || 1} contest strength for each point you lead on the weekly scoreboard.`;
+    if (k === 'upset') return `Adds +${v || 3} contest strength if the opposing player strength is 8+.`;
+    if (k === 'random') return `Adds a random +0–${v || 2} contest strength before the roll.`;
+    if (k === 'perfect') return `If this player's printed strength is 8+, adds +${v || 2} contest strength.`;
+    if (k === 'low_roll') return 'Your opponent\'s d6 counts as 1 lower (minimum 1).';
+    if (k === 'stop_gear') return 'If you win the contest, cancel the opponent\'s gear bonus.';
+    if (k === 'win_bonus') return 'If you win, you gain +1 extra step on the scoring chart for that sport.';
+    if (k === 'wall') return `Adds +${v || 2} contest strength if the opponent did not attach gear.`;
+    if (k === 'ground') return `Adds +${v || 1} contest strength vs opponents with low printed strength.`;
+    if (k === 'dig') return `Adds +${v || 1} contest strength if you lost the previous round.`;
+    if (k === 'spirit') return 'Win tied contests; if you win, cheer spirit scoring gets +5.';
+    if (k === 'reroll_lose') return 'The loser of the contest must reroll their d6 and keep the lower result.';
+    if (k === 'reroll_win') return 'If you lose the contest, you may reroll your d6 once.';
+    if (k === 'cancel_event') return 'Negates the opponent\'s event if they played one this round.';
+    if (k === 'steal_gear') return 'Ignore opponent gear; you also gain +1 contest strength.';
+    if (k === 'draw') return 'After this round, draw one card toward next build (hand still capped at 5).';
+    if (k === 'cap') return 'Opponent player contest strength cannot exceed 7 this round.';
+    if (k === 'win_tie') return 'Adds bonus strength and you win tied contests (wrestling-themed).';
+    if (k === 'behind') return `If you are behind on weekly score, adds +${v || 3} to this event's contest strength.`;
+    if (k === 'home') return `Adds +${v || 1} contest strength for lower seat order (home side).`;
+    if (k === 'both_reroll') return 'Both players reroll d6; higher strength side is favored.';
+    if (k === 'peek') return 'After the round, peek at the deck and may swap one market card.';
+    if (k === 'dismiss_coach') return 'Remove one rival coach effect.';
+    if (k === 'focus') return 'If your opponent\'s total is higher, they lose 2 contest strength.';
+    if (k === 'score_bonus') return `If you win, +${v || 1} extra step on your sport scoring chart.`;
+    if (k === 'foe_weak') return `Opponent loses ${v || 2} contest strength if they won last round.`;
+    if (k === 'copy') return 'You use the opponent player\'s printed strength (not their bonuses).';
+    if (k === 'neutral') return 'Cancels sport-only bonuses this round for both sides.';
+    if (k === 'intel') return 'Opponent\'s d6 is 1 lower (minimum 1).';
+    if (k === 'skip_gear') return 'Neither player\'s gear applies this round.';
+    if (k === 'floor') return 'Opponent\'s d6 result is treated as at least 3.';
+    if (k === 'save_loss') return 'If you lose, your scoring chart result is one step lower (min 0).';
+    if (k === 'heal') return 'Flags one extra stash slot on the next build phase.';
+    if (k === 'school') return 'Adds +1 contest strength if you have a coach in play.';
+    if (k === 'coach_boost') return 'Adds +1 contest strength if you have a coach in play.';
+    if (k === 'all_str') return `Your players gain +${v || 1} contest strength every week.`;
+    if (k === 'score_step') return `When scoring ${w || 'this sport'}, shift +${v || 1} step on the chart if you win.`;
+    if (k === 'rival_weak') return `Rival schools' players lose ${v || 1} contest strength.`;
+    if (k === 'market') return 'Refills the market when you discard during build.';
+    if (k === 'stash') return 'Increases your stash limit by 1 during build (3 cards max).';
+    if (k === 'events') return 'Your event cards gain +1 contest strength.';
+    if (k === 'peek_market') return 'See one extra face-up market card each build.';
+    if (k === 'util') return 'Untagged utility players get stronger bonus values.';
+    if (k === 'season') return 'Earn +1 season point when you finish top 2 in a week.';
+    if (k === 'weak_buff') return 'Players with strength 5 or less count as strength 7.';
+    if (k === 'spirit_boost') return 'Bonus spirit scoring for cheer.';
+
+    return a.text ? `${a.text} (See rules above for how contest strength and d6 work.)` : 'Special effect.';
+  }
+
+  function abilityCardLine(d) {
+    const line = explainAbility(d);
+    return line.length > 92 ? `${line.slice(0, 89)}…` : line;
+  }
+
   function cardDetailBullets(d) {
     const out = [];
-    if (d.type === 'player' && d.strength != null) out.push(`Contest strength: ${d.strength} (before bonuses and d6).`);
-    if (d.sports && d.sports.length) {
-      out.push(`Specialist sports: ${d.sports.map((id) => E.SPORTS[id]?.name || id).join(', ')}.`);
-    } else if (d.type === 'player') out.push('No sport tag — counts as a general roster player.');
-    if (d.ability && d.ability.text) out.push(`Ability: ${d.ability.text}`);
-    else out.push('No special ability text.');
+    if (d.type === 'player' && d.strength != null) {
+      out.push(`Printed contest strength (STR): ${d.strength}. Bonuses and your d6 die roll are added to this for the round total.`);
+    }
+    if (d.type === 'event') {
+      out.push('Events always begin with 5 contest strength, then add effects below, then add your d6 roll.');
+    }
+    if (d.type === 'coach') {
+      out.push('Playing this hires the coach to your sideline (counts as your play for the round with strength 6).');
+    }
+    if (d.sports && d.sports.length && d.type === 'player') {
+      out.push(`Sport tag — specialist bonus applies when this week's sport is: ${sportNamesPhrase(d)}.`);
+    } else if (d.type === 'player') out.push('No sport tags — always eligible; some bonuses still depend on the weekly sport.');
+    if (d.type === 'gear' && d.sports && d.sports.length) {
+      out.push(`Gear bonus is full ${whenWeekIs(d)} (otherwise reduced or zero depending on gear).`);
+    }
+    out.push(explainAbility(d));
     return out;
+  }
+
+  function cardModalSportsExtra(d) {
+    if (d.type === 'event' && d.sports && d.sports.length) {
+      return `<p class="vc-event-theme"><b>Theme weeks:</b> ${sportNamesPhrase(d)} — bigger bonus on those weeks only. This is not a sport you play alongside a player.</p>`;
+    }
+    if (d.type === 'player' || d.type === 'gear' || d.type === 'coach') {
+      if (!d.sports || !d.sports.length) return '';
+      return `<p class="vc-card-modal-sportlbl"><b>Sport tags</b></p><div class="vc-card-modal-sports">${sportScopeHtml(d)}</div>`;
+    }
+    return '';
   }
 
   function cardModalHtml() {
@@ -102,7 +257,7 @@
             <h2 id="vc-card-modal-title" class="display">${esc(d.name)}</h2>
             <p class="vc-card-modal-lead">${esc(cardTypeHelp(d.type))}</p>
             <ul class="vc-card-modal-list">${bullets}</ul>
-            <div class="vc-card-modal-sports">${sportScopeHtml(d)}</div>
+            ${cardModalSportsExtra(d)}
           </div>
         </div>
       </div>
@@ -141,13 +296,17 @@
       : (d.type === 'coach' ? '<div class="dc-pts dc-pts-coach" title="Coach — stays on your sideline"><small>Coach</small></div>' : '');
     const heldExtra = opts.heldRole === 'stash' ? ' held-stash' : opts.heldRole === 'discard' ? ' held-discard' : '';
     const heldExtraMain = opts.heldRole === 'main' ? ' held-main' : opts.heldRole === 'gear' ? ' held-gear' : '';
-    const ab = d.ability ? esc(d.ability.text || '') : '';
+    const ab = esc(abilityCardLine(d));
+    const showSportsRow = d.type !== 'event' && (d.type === 'player' || (d.sports && d.sports.length));
+    const sportsRow = showSportsRow
+      ? `<div class="dc-sports"><span class="dc-sports-lbl">Sport</span><span class="spec-line">${sportScopeHtml(d)}</span></div>`
+      : '';
     const inner = `<div class="dcard ${ts.cls} pick${sel ? ' held' : ''}${heldExtra}${heldExtraMain}${specialist ? ' specialist' : ''}" title="${esc(d.name)}">
       <span class="dc-tag">${ts.label}</span>
       <div class="dc-head"><div class="dc-name ${nameCls}">${esc(d.name)}</div>${pts}</div>
       <div class="dc-art" style="--sc:${sc}"><img src="${art}" alt="" loading="lazy" draggable="false"></div>
-      <div class="dc-sports"><span class="dc-sports-lbl">Sport</span><span class="spec-line">${sportScopeHtml(d)}</span></div>
-      <div class="dc-ab">${ab || '<span class="muted-sm">No special text</span>'}</div>
+      ${sportsRow}
+      <div class="dc-ab">${ab}</div>
     </div>`;
     if (opts.noBtn) return inner;
     const infoBtn = opts.noInfo ? '' : `<button type="button" class="dcard-info" data-card-info="${card.uid}" aria-label="Details for ${esc(d.name)}">?</button>`;
