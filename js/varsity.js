@@ -37,7 +37,7 @@
     coach: { label: 'Coach', cls: 't-coach' },
   };
 
-  let buildUi = { week: 0, step: 'stash', stash: new Set(), discard: new Set(), drawPicks: [] };
+  let buildUi = { week: 0, step: 'discard', stash: new Set(), discard: new Set(), drawPicks: [] };
 
   function drawPickCount() {
     if (buildUi.step === 'stash') return buildUi.stash.size;
@@ -65,7 +65,7 @@
   function ensureBuildUiWeek() {
     if (!G || G.state.phase !== 'build') return;
     if (buildUi.week !== G.state.week) {
-      buildUi = { week: G.state.week, step: 'stash', stash: new Set(), discard: new Set(), drawPicks: [] };
+      buildUi = { week: G.state.week, step: 'discard', stash: new Set(), discard: new Set(), drawPicks: [] };
     }
   }
 
@@ -74,8 +74,8 @@
     const p = G.state.players[seat];
     if (G.state._buildLocks[seat]) return;
     ensureBuildUiWeek();
-    if (!p._buildStashDone) buildUi.step = 'stash';
-    else if (!p._buildDiscardUsed) buildUi.step = 'discard';
+    if (!p._buildDiscardUsed) buildUi.step = 'discard';
+    else if (!p._buildStashDone) buildUi.step = 'stash';
     else buildUi.step = 'lock';
   }
 
@@ -779,14 +779,16 @@
     G.moved = true;
     const step = buildUi.step;
     const week = buildUi.week;
-    if (G.state.phase === 'build' && a.t === 'stash') {
-      buildUi = { week, step: 'discard', stash: new Set(), discard: new Set(), drawPicks: [] };
-    } else if (G.state.phase === 'build' && a.t === 'discardDraw') {
+    if (G.state.phase === 'build' && a.t === 'discardDraw') {
+      buildUi = { week, step: 'stash', stash: new Set(), discard: new Set(), drawPicks: [] };
+    } else if (G.state.phase === 'build' && a.t === 'stash') {
       buildUi = { week, step: 'lock', stash: new Set(), discard: new Set(), drawPicks: [] };
     } else if (G.state.phase === 'build' && a.t === 'reopenDiscard') {
       buildUi = { week, step: 'discard', stash: new Set(), discard: new Set(), drawPicks: [] };
+    } else if (G.state.phase === 'build' && a.t === 'reopenStash') {
+      buildUi = { week, step: 'stash', stash: new Set(), discard: new Set(), drawPicks: [] };
     } else if (a.t === 'confirmBuild') {
-      buildUi = { week: G.state.week, step: 'stash', stash: new Set(), discard: new Set(), drawPicks: [] };
+      buildUi = { week: G.state.week, step: 'discard', stash: new Set(), discard: new Set(), drawPicks: [] };
     } else {
       buildUi = { week, step, stash: new Set(), discard: new Set(), drawPicks: [] };
     }
@@ -873,9 +875,10 @@
       return cardHtml(c, { selected: !!heldRole, heldRole });
     }).join('');
     const stashNote = p.stash && p.stash.length ? `<p class="hint">Carried from prior weeks: ${p.stash.length} in stash pile.</p>` : '';
+    const discardDone = p._buildDiscardUsed;
     const stepsBar = `<ol class="vc-build-steps">
-      <li class="${step === 'stash' ? 'on' : stashedNow || step !== 'stash' ? 'done' : ''}"><span>1</span> Stash</li>
-      <li class="${step === 'discard' ? 'on' : step === 'lock' ? 'done' : ''}"><span>2</span> Discard</li>
+      <li class="${step === 'discard' ? 'on' : discardDone ? 'done' : ''}"><span>1</span> Discard</li>
+      <li class="${step === 'stash' ? 'on' : stashedNow || step === 'lock' ? 'done' : ''}"><span>2</span> Stash</li>
       <li class="${step === 'lock' ? 'on' : ''}"><span>3</span> Lock</li>
     </ol>`;
     if (locked) {
@@ -883,18 +886,19 @@
     }
     let stepCopy = '';
     let stepActions = '';
-    if (step === 'stash') {
-      const stashN = buildUi.stash.size;
-      stepCopy = `<p class="vc-build-step-lead"><b>Step 1 — Stash (optional, 0–${stashLeft}).</b> Tap hand cards to stash. For each card stashed, pick whether the replacement comes from the <b>deck top</b> or a <b>market</b> card below (or tap the deck pile).</p>`;
-      stepActions = `<button type="button" class="btn" data-build="stash">${stashN ? `Stash ${stashN} &amp; draw replacements` : 'Continue (stash 0)'}</button>`;
-    } else if (step === 'discard') {
+    if (step === 'discard') {
       const discN = buildUi.discard.size;
-      stepCopy = `<p class="vc-build-step-lead"><b>Step 2 — Discard (optional, 0–2).</b> Tap hand cards to discard, then choose for each replacement whether to draw from the <b>deck top</b> or a <b>face-up market</b> card.${stashedNow ? ` You already stashed <b>${stashedNow}</b> for next week.` : ''}</p>`;
+      stepCopy = `<p class="vc-build-step-lead"><b>Step 1 — Discard (optional, 0–2).</b> Tap hand cards to discard, then choose for each replacement whether to draw from the <b>deck top</b> or a <b>face-up market</b> card.</p>`;
       stepActions = `<button type="button" class="btn" data-build="discard">${discN ? `Discard ${discN} &amp; draw` : 'Continue (discard 0)'}</button>`;
+    } else if (step === 'stash') {
+      const stashN = buildUi.stash.size;
+      stepCopy = `<p class="vc-build-step-lead"><b>Step 2 — Stash (optional, 0–${stashLeft}).</b> Stash any card for a future week (${stashCap} max). For each card stashed, pick whether the replacement comes from the <b>deck top</b> or a <b>market</b> card below.</p>`;
+      stepActions = `<button type="button" class="btn" data-build="stash">${stashN ? `Stash ${stashN} &amp; draw replacements` : 'Continue (stash 0)'}</button>
+        <button type="button" class="btn ghost sm" data-build="back-discard">Back to discard step</button>`;
     } else {
       stepCopy = `<p class="vc-build-step-lead"><b>Step 3 — Lock your hand.</b> You have 5 cards. Start this week's contests when ready.${stashedNow ? ` <b>${stashedNow}</b> card(s) set aside for next week.` : ''}</p>`;
       stepActions = `<button type="button" class="btn" data-build="confirm" ${p.hand.length !== 5 ? 'disabled' : ''}>Lock hand &amp; compete</button>
-        <button type="button" class="btn ghost sm" data-build="back-discard">Back to discard step</button>`;
+        <button type="button" class="btn ghost sm" data-build="back-stash">Back to stash step</button>`;
     }
     return `<div class="board-panel">
       <h2 class="display">Build your hand — ${esc(p.name)}</h2>
@@ -1164,8 +1168,11 @@
       syncDrawPicks();
       act({ t: 'stash', uids, draws: drawsPayload() });
     };
-    const backDiscard = app.querySelector('[data-build="back-discard"]');
-    if (backDiscard) backDiscard.onclick = () => act({ t: 'reopenDiscard' });
+    app.querySelectorAll('[data-build="back-discard"]').forEach((b) => {
+      b.onclick = () => act({ t: 'reopenDiscard' });
+    });
+    const backStash = app.querySelector('[data-build="back-stash"]');
+    if (backStash) backStash.onclick = () => act({ t: 'reopenStash' });
     const discBtn = app.querySelector('[data-build="discard"]');
     if (discBtn) discBtn.onclick = () => {
       if (!canHumanAct()) return;

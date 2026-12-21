@@ -677,7 +677,7 @@
     if (state.phase === 'build') {
       if (state._buildLocks[seat]) return false;
       if (a.t === 'stash') {
-        if (p._buildStashDone) return false;
+        if (!p._buildDiscardUsed || p._buildStashDone) return false;
         const uids = a.uids || [];
         const draws = a.draws || [];
         if (p.hand.length !== HAND_SIZE) return false;
@@ -702,7 +702,10 @@
         return legalDraws(state, draws);
       }
       if (a.t === 'reopenDiscard') {
-        return p._buildStashDone && !state._buildLocks[seat] && p._buildDiscardUsed;
+        return !state._buildLocks[seat] && p._buildDiscardUsed && !p._buildStashDone;
+      }
+      if (a.t === 'reopenStash') {
+        return !state._buildLocks[seat] && p._buildDiscardUsed && p._buildStashDone;
       }
       if (a.t === 'confirmBuild') {
         return p.hand.length === HAND_SIZE && p._buildStashDone && p._buildDiscardUsed;
@@ -841,6 +844,10 @@
       p._buildDiscardUsed = false;
       return { ok: true };
     }
+    if (a.t === 'reopenStash') {
+      p._buildStashDone = false;
+      return { ok: true };
+    }
     if (a.t === 'confirmBuild') {
       if (p.hand.length !== HAND_SIZE) return { ok: false, error: 'Need exactly 5 cards.' };
       p.stash = (p._buildStash || []).slice(0, buildStashCap(state, seat));
@@ -974,6 +981,18 @@
 
     if (state.phase === 'build') {
       const p = state.players[seat];
+      if (!p._buildDiscardUsed) {
+        const weak = p.hand.slice().sort((a, b) => cardValueForSport(a, sportId) - cardValueForSport(b, sportId));
+        const toDrop = weak.slice(0, Math.min(2, weak.length));
+        if (toDrop.length && drawableCount(state) > 0) {
+          return {
+            t: 'discardDraw',
+            discardUids: toDrop.map((c) => c.uid),
+            draws: aiDrawPicks(state, toDrop.length),
+          };
+        }
+        return { t: 'discardDraw', discardUids: [], draws: [] };
+      }
       if (!p._buildStashDone) {
         const room = buildStashRoom(state, seat);
         const sportCards = p.hand.filter((c) => {
@@ -986,18 +1005,6 @@
           return { t: 'stash', uids, draws: aiDrawPicks(state, uids.length) };
         }
         return { t: 'stash', uids: [] };
-      }
-      if (!p._buildDiscardUsed) {
-        const weak = p.hand.slice().sort((a, b) => cardValueForSport(a, sportId) - cardValueForSport(b, sportId));
-        const toDrop = weak.slice(0, Math.min(2, weak.length));
-        if (toDrop.length && drawableCount(state) > 0) {
-          return {
-            t: 'discardDraw',
-            discardUids: toDrop.map((c) => c.uid),
-            draws: aiDrawPicks(state, toDrop.length),
-          };
-        }
-        return { t: 'discardDraw', discardUids: [], draws: [] };
       }
       return { t: 'confirmBuild' };
     }
