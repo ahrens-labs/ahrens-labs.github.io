@@ -165,8 +165,8 @@
     const rows = (G.state.weekResults || []).slice(-max).map((r) => {
       const a = G.state.players[r.a].name.split(/\s+/)[0];
       const b = G.state.players[r.b].name.split(/\s+/)[0];
-      const winName = r.winSeat != null ? esc(G.state.players[r.winSeat].name.split(/\s+/)[0]) : '—';
-      return `<li><span class="vc-log-rnd">R${r.round + 1}</span> ${esc(a)} ${r.totA.total} vs ${esc(b)} ${r.totB.total} <span class="vc-log-pts">${winName} W</span></li>`;
+      const pts = r.scored ? `+${r.scored.add}` : '…';
+      return `<li><span class="vc-log-rnd">R${r.round + 1}</span> ${esc(a)} ${r.totA.total} vs ${esc(b)} ${r.totB.total} <span class="vc-log-pts">${pts}</span></li>`;
     }).join('');
     return rows || '<li class="hint">No matchups yet this week.</li>';
   }
@@ -229,8 +229,8 @@
         <div class="vc-sb-team you${meReady ? ' locked' : ''}">
           ${schoolImg(seat, 'vc-sb-crest')}
           <b class="vc-sb-name">${esc(me.name.split(/\s+/)[0])}</b>
-          <span class="vc-sb-week">${E.weekRecordLabel(me)}</span>
-          <span class="vc-sb-lbl">record this week</span>
+          <span class="vc-sb-week">${me.weekScore || 0}</span>
+          <span class="vc-sb-lbl">pts this week</span>
           <span class="vc-sb-season">${E.recordLabel(me)} season</span>
           ${meReady ? '<span class="vc-sb-tag">Card in</span>' : ''}
         </div>
@@ -238,8 +238,8 @@
         <div class="vc-sb-team them${oppReady ? ' locked' : ''}">
           ${schoolImg(oppSeat, 'vc-sb-crest')}
           <b class="vc-sb-name">${esc(opp.name.split(/\s+/)[0])}</b>
-          <span class="vc-sb-week">${E.weekRecordLabel(opp)}</span>
-          <span class="vc-sb-lbl">record this week</span>
+          <span class="vc-sb-week">${opp.weekScore || 0}</span>
+          <span class="vc-sb-lbl">pts this week</span>
           <span class="vc-sb-season">${E.recordLabel(opp)} season</span>
           ${oppReady ? '<span class="vc-sb-tag">Card in</span>' : ''}
         </div>
@@ -249,7 +249,7 @@
     }
     const ladder = G.state.players.map((pl, i) => {
       const tag = i === seat ? 'you' : i === oppSeat ? 'rival' : '';
-      return `<li class="vc-sb-row ${tag}"><span>${esc(pl.name.split(/\s+/)[0])}</span><span class="vc-sb-row-pts">${E.weekRecordLabel(pl)}</span></li>`;
+      return `<li class="vc-sb-row ${tag}"><span>${esc(pl.name.split(/\s+/)[0])}</span><span class="vc-sb-row-pts">${pl.weekScore || 0}</span></li>`;
     }).join('');
     const handN = (me.hand || []).length;
     return `<section class="vc-scoreboard" aria-label="Matchup scoreboard">
@@ -259,7 +259,7 @@
       <p class="vc-sb-round-lbl">Round <b>${round + 1}</b> of ${E.ROUNDS_PER_WEEK}</p>
       ${duel}
       <div class="vc-sb-ladder-wrap">
-        <div class="vc-sb-ladder-head"><span>School</span><span>W–L</span></div>
+        <div class="vc-sb-ladder-head"><span>School</span><span>Week</span></div>
         <ol class="vc-sb-ladder">${ladder}</ol>
       </div>
       <p class="vc-sb-hand hint">Cards in hand: <b>${handN}</b></p>
@@ -374,13 +374,13 @@
     if (k === 'save') return `If your opponent played a coach, adds +${v || 2} contest strength.`;
     if (k === 'anti_event') return `Adds +${v || 2} contest strength when facing an opponent coach.`;
     if (k === 'with_gear') return `If you also attach gear to this player, adds +${v || 2} contest strength.`;
-    if (k === 'power_run') return `+${v || 1} contest strength if you lead on the weekly win column.`;
+    if (k === 'power_run') return `+${v || 1} contest strength if you lead on weekly points.`;
     if (k === 'upset') return `Adds +${v || 3} contest strength if the opposing player strength is 8+.`;
     if (k === 'random') return `Adds a random +0–${v || 2} contest strength before the roll.`;
     if (k === 'perfect') return `If this player's printed strength is 8+, adds +${v || 2} contest strength.`;
     if (k === 'low_roll') return 'Your opponent\'s d6 counts as 1 lower (minimum 1).';
     if (k === 'stop_gear') return 'If you win the contest, cancel the opponent\'s gear bonus.';
-    if (k === 'win_bonus') return '+1 contest strength when you play this athlete.';
+    if (k === 'win_bonus') return '+1 scoring chart step if you win the matchup.';
     if (k === 'wall') return `Adds +${v || 2} contest strength if the opponent did not attach gear.`;
     if (k === 'ground') return `Adds +${v || 1} contest strength vs opponents with low printed strength.`;
     if (k === 'dig') return `Adds +${v || 1} contest strength if you lost the previous round.`;
@@ -408,14 +408,14 @@
     if (k === 'school') return 'Adds +1 contest strength if you have a coach in play.';
     if (k === 'coach_boost') return 'Adds +1 contest strength if you have a coach in play.';
     if (k === 'all_str') return `Your players gain +${v || 1} contest strength every week.`;
-    if (k === 'score_step') return `+${v || 1} contest strength in ${w || 'tagged sport'} weeks.`;
+    if (k === 'score_step') return `+${v || 1} scoring chart step when you win in ${w || 'tagged sport'} weeks.`;
     if (k === 'rival_weak') return `Rival schools' players lose ${v || 1} contest strength.`;
     if (k === 'market') return 'Refills the market when you discard during build.';
     if (k === 'stash') return 'Increases your stash limit by 1 during build (3 cards max).';
     if (k === 'peek_market') return 'See one extra face-up market card each build.';
     if (k === 'util') return 'Untagged utility players get stronger bonus values.';
     if (k === 'season') return 'Legacy rule — season champion is best win–loss record.';
-    if (k === 'score_chart') return `+${v || 1} contest strength in the matchup.`;
+    if (k === 'score_chart') return `+${v || 1} scoring chart step if you win the matchup.`;
     if (k === 'weak_buff') return 'Players with strength 5 or less count as strength 7.';
     if (k === 'spirit_boost') return 'Bonus spirit scoring for cheer.';
 
@@ -578,6 +578,9 @@
     } else if (s.phase === 'compete' && s.competeSub === 'boutResult') {
       const rr = s.lastRoundReveal;
       phaseLabel = rr ? `Matchup · R${rr.round + 1}` : 'Matchup result';
+    } else if (s.phase === 'compete' && s.competeSub === 'score') {
+      const rr = s.lastRoundReveal;
+      phaseLabel = rr ? `Score roll · R${rr.round + 1}` : 'Score roll';
     } else if (s.phase === 'compete') {
       phaseLabel = `Competing · R${(s.round || 0) + 1}/${E.ROUNDS_PER_WEEK}`;
     }
@@ -609,7 +612,7 @@
       <div class="gh-hero">
         <img src="/img/varsity/cover.webp?v=4" alt="" class="gh-hero-img">
         <div class="gh-shade"></div>
-        <div class="gh-title"><h1 class="display">Varsity Cup</h1>${withTagline ? '<p>Build a five-card hand each week, then battle through four matchups in that week\'s sport. Wins and losses stack up — best season record takes the cup. Every season hits all 16 varsity sports once.</p>' : ''}</div>
+        <div class="gh-title"><h1 class="display">Varsity Cup</h1>${withTagline ? '<p>Build a five-card hand each week, win matchups for weekly points, and stack up a season win–loss record. Best record wins the cup. Every season hits all 16 varsity sports once.</p>' : ''}</div>
       </div>`;
   }
 
@@ -896,8 +899,8 @@
     const rnd = (G.state.lastRoundReveal?.round ?? 0) + 1;
     const headline = won ? 'You won the matchup!' : 'You lost the matchup';
     const lead = won
-      ? 'That win goes on your weekly and season record.'
-      : 'That loss goes on your weekly and season record.';
+      ? 'Roll on this week\'s scoring chart next — the win is already on your season record.'
+      : 'You won\'t roll for points this round.';
     boutResultOverlayOpen = true;
     const wrap = document.createElement('div');
     wrap.className = 'vc-roll-overlay vc-match-overlay';
@@ -993,11 +996,76 @@
       });
       return;
     }
+    if (G.state.competeSub === 'score') {
+      const seat = uiScoreRollSeat();
+      if (seat < 0) return;
+      const pl = G.state.players[seat];
+      const sportId = E.weekSport(G.state);
+      const bout = (G.state.lastRoundReveal?.bouts || []).find((b) => b.winSeat === seat && !b.scored);
+      const need = bout?.scoreRollsNeeded || E.scoreRollsNeeded(sportId);
+      const already = bout?.scoreRolls?.length || 0;
+      const isOppRoll = !isPassAndPlay() && !!pl.ai;
+      const who = esc(pl.name.split(/\s+/)[0]);
+      showVcDiceRoll({
+        title: isOppRoll ? `${who} rolls for points` : (need > 1 ? `Scoring d10 (${already + 1}/${need})` : 'Scoring d10'),
+        subtitle: `${sportLabelHtml(sportId)} — ${who} won the matchup`,
+        prompt: isOppRoll
+          ? `Watch ${who} roll on the scoring chart.`
+          : 'Roll on the scoring chart for this week\'s sport.',
+        sides: 10,
+        autoStart: isOppRoll,
+        fast: isOppRoll,
+        onRoll: () => {
+          const res = E.apply(G.state, seat, { t: 'rollScore' });
+          if (!res.ok) return res;
+          G.moved = true;
+          return { ok: true, value: res.value, detail: scoreRollDetail(seat, res) };
+        },
+        onDone: () => {
+          save();
+          if (!isPassAndPlay()) E.runComputers(G.state);
+          render();
+        },
+      });
+    }
+  }
+
+  function scoreRollQueue() {
+    if (!G || G.state.competeSub !== 'score') return [];
+    return E.waitingOn(G.state);
+  }
+
+  function uiScoreRollSeat() {
+    const q = scoreRollQueue();
+    if (!q.length) return -1;
+    if (isPassAndPlay()) {
+      const seat = q[0];
+      return G.state.players[seat].ai ? -1 : seat;
+    }
+    return q[0];
+  }
+
+  function scoreRollDetail(seat, r) {
+    const bout = (G.state.lastRoundReveal?.bouts || []).find((b) => b.winSeat === seat);
+    if (!bout) return `Rolled <b>${r.value}</b>.`;
+    const need = bout.scoreRollsNeeded || 1;
+    const n = r.scoreRolls || bout.scoreRolls?.length || 1;
+    const who = esc(G.state.players[seat].name.split(/\s+/)[0]);
+    if (bout.scored) {
+      return G.state.players[seat].ai
+        ? `${who} scored <b>+${bout.scored.add}</b> this week (${bout.scored.detail}).`
+        : `${bout.scored.detail} → <b>+${bout.scored.add}</b> this week.`;
+    }
+    if (need > 1 && n < need) return `Shot ${n} of ${need}: rolled <b>${r.value}</b>. Press <b>Continue</b> for the next scoring roll.`;
+    return `Rolled <b>${r.value}</b> — finishing score…`;
   }
 
   function canHumanAct() {
     if (G.state.phase === 'compete' && G.state.competeSub === 'roll') {
       return humanNeedingRoll() >= 0;
+    }
+    if (G.state.phase === 'compete' && G.state.competeSub === 'score') {
+      return uiScoreRollSeat() >= 0 && !G.state.players[uiScoreRollSeat()]?.ai;
     }
     if (G.state.phase === 'compete' && G.state.competeSub === 'boutResult') {
       return uiBoutResultSeat() >= 0;
@@ -1057,7 +1125,7 @@
       seat: r.seat,
     }));
     return `<div class="standings">${ranked.map(({ p, seat }) =>
-      `<div class="school-card" style="background:${p.color}">${schoolImg(seat)}<div><b>${esc(p.name)}</b><div class="pts">${E.recordLabel(p)} season</div><div class="pts muted-sm">${E.weekRecordLabel(p)} this week</div></div></div>`
+      `<div class="school-card" style="background:${p.color}">${schoolImg(seat)}<div><b>${esc(p.name)}</b><div class="pts">${E.recordLabel(p)} season</div><div class="pts muted-sm">${p.weekScore || 0} pts this week</div></div></div>`
     ).join('')}</div>`;
   }
 
@@ -1213,12 +1281,15 @@
   function renderRevealSide(seat, play, tot, bout, role) {
     const pl = G.state.players[seat];
     const won = bout.winSeat === seat;
+    const pts = won && bout.scored ? bout.scored.add : 0;
     const sc = pl.color || '#1f4d8c';
+    const scoreDetail = won && bout.scored && bout.scored.detail ? `<span class="vc-reveal-detail">${esc(bout.scored.detail)}</span>` : '';
     return `<div class="vc-reveal-side${won ? ' won' : ''}" style="--school:${esc(sc)}">
       <p class="vc-reveal-school">${esc(pl.name)}</p>
       ${revealPlayCardsHtml(play)}
       <p class="vc-reveal-total"><b>${tot.total}</b> total <span class="muted-sm">(${tot.str} + d6 ${tot.d6})</span></p>
-      <p class="vc-reveal-pts">${won ? '<b>Win</b> recorded' : '<b>Loss</b> recorded'} · week ${E.weekRecordLabel(pl)}</p>
+      <p class="vc-reveal-pts">${won ? `+<b>${pts}</b> this week` : '0 this week'} ${scoreDetail}</p>
+      <p class="vc-reveal-pts muted-sm">Season ${E.recordLabel(pl)}</p>
     </div>`;
   }
 
@@ -1238,7 +1309,7 @@
       </section>`;
     }).join('');
     const weekRows = G.state.players.map((pl) =>
-      `<li><span style="color:${esc(pl.color)}">●</span> ${esc(pl.name.split(/\s+/)[0])}: <b>${E.weekRecordLabel(pl)}</b> this week · <span class="muted-sm">${E.recordLabel(pl)} season</span></li>`
+      `<li><span style="color:${esc(pl.color)}">●</span> ${esc(pl.name.split(/\s+/)[0])}: <b>${pl.weekScore || 0}</b> pts · season ${E.recordLabel(pl)}</li>`
     ).join('');
     const seasonFinale = G.state._pendingEndWeek && G.state.week >= E.seasonWeeks(G.state);
     const pending = G.state._pendingEndWeek
@@ -1254,9 +1325,9 @@
       : '<p class="hint">Continuing…</p>';
     return `<div class="board-panel vc-round-reveal">
       <h2 class="display">Round ${rev.round + 1} — played cards</h2>
-      <p class="vc-compete-lead">${sportLabelHtml(sportId)} See what each school played and how records changed.</p>
+      <p class="vc-compete-lead">${sportLabelHtml(sportId)} See what each school played and who scored.</p>
       ${bouts}
-      <h3 class="vc-reveal-week-h">Week records</h3>
+      <h3 class="vc-reveal-week-h">Week scoreboard</h3>
       <ul class="vc-reveal-week">${weekRows}</ul>
       ${pending}
       ${ackUi}
@@ -1301,6 +1372,32 @@
     </div>`;
   }
 
+  function renderScorePhase() {
+    const rev = G.state.lastRoundReveal;
+    const sportId = E.weekSport(G.state);
+    const round = rev ? rev.round + 1 : (G.state.round || 0);
+    const bouts = (rev && rev.bouts) || [];
+    const rows = bouts.map((bout) => {
+      const win = G.state.players[bout.winSeat].name.split(/\s+/)[0];
+      const done = !!bout.scored;
+      const pending = E.needsScoreRoll(G.state, bout.winSeat);
+      const rolls = (bout.scoreRolls || []).join(', ');
+      return `<li><b>${esc(win)}</b> won — ${done ? `+${bout.scored.add} (${esc(bout.scored.detail)})` : pending ? `rolling… (${rolls || 'd10'})` : '—'}</li>`;
+    }).join('');
+    const scoreSeat = uiScoreRollSeat();
+    const lead = scoreSeat >= 0 && !G.state.players[scoreSeat].ai
+      ? '<p class="hint">You won a matchup — the <b>scoring d10</b> roller will appear. Basketball needs two d10 rolls.</p>'
+      : '<p class="hint">Winners are rolling on the scoring chart in the center pop-up…</p>';
+    const seat = scoreSeat >= 0 ? scoreSeat : uiSeat();
+    const panel = `<p class="vc-compete-lead">${sportLabelHtml(sportId)} Roll on this sport's scoring table for weekly points.</p>
+      <ul class="vc-roll-status">${rows || '<li>No matchups.</li>'}</ul>
+      ${lead}`;
+    return `<div class="board-panel vc-compete-board vc-score-phase">
+      <h2 class="display">Round ${round} — score the win</h2>
+      ${vcPageGrid(`<section class="vc-main-panel">${panel}</section>`, vcCompeteSidebar(seat))}
+    </div>`;
+  }
+
   function renderCompetePlayPanel(seat, p, sportId, round) {
     const handEmpty = !(p.hand || []).length;
     const inMatch = E.inRoundMatchup(G.state, seat);
@@ -1308,7 +1405,7 @@
     if (p._ready) {
       return `<section class="vc-main-panel vc-status-panel">
         <p class="vc-status-msg">Waiting for other schools to play…</p>
-        <p class="hint">Check the matchup board on the right for weekly records.</p>
+        <p class="hint">Check the matchup board on the right for weekly points.</p>
       </section>`;
     }
     if (handEmpty) {
@@ -1349,6 +1446,7 @@
     if (!isPassAndPlay()) E.runComputers(G.state);
     if (G.state.competeSub === 'reveal') return renderRoundReveal();
     if (G.state.competeSub === 'boutResult') return renderBoutResultPhase();
+    if (G.state.competeSub === 'score') return renderScorePhase();
     if (G.state.competeSub === 'roll') return renderRollPhase();
     const seat = uiSeat();
     const p = G.state.players[seat];

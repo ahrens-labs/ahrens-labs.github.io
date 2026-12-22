@@ -3,7 +3,7 @@
   'use strict';
 
   const Cards = root.VarsityCards;
-  const SAVE_V = 14;
+  const SAVE_V = 15;
   const HAND_SIZE = 5;
   const ROUNDS_PER_WEEK = 4;
   const MARKET_SIZE = 3;
@@ -121,19 +121,10 @@
     l.weekLosses += 1;
     bout.recordApplied = true;
     bout.loseSeat = loseSeat;
-    if (!bout.scored) bout.scored = { recorded: true };
   }
 
   function healCompeteState(state) {
     if (!state || state.phase !== 'compete') return;
-    if (state.competeSub === 'score') {
-      state.competeSub = (state.lastRoundReveal && state.lastRoundReveal.bouts && state.lastRoundReveal.bouts.length)
-        ? 'boutResult'
-        : 'reveal';
-      if (state.competeSub === 'boutResult') {
-        state._boutResultAck = state.players.map(() => false);
-      }
-    }
     if (!state.competeSub) state.competeSub = 'play';
     const sub = competeSub(state);
     if (sub === 'play') {
@@ -152,6 +143,7 @@
       tryFinishRollPhase(state);
     }
     if (state.competeSub === 'boutResult') tryFinishBoutResultPhase(state);
+    if (state.competeSub === 'score' && allScoreRollsDone(state)) tryFinishScorePhase(state);
     tryFinishRevealPhase(state);
   }
 
@@ -194,19 +186,33 @@
     if (!state || state.v >= SAVE_V) return;
     purgeLegacyEventCards(state);
     normalizeBuildFlags(state);
-    (state.players || []).forEach(ensureRecord);
-    if (state.phase === 'compete' && state.competeSub === 'score') {
-      state.competeSub = (state.lastRoundReveal && state.lastRoundReveal.bouts && state.lastRoundReveal.bouts.length)
-        ? 'boutResult'
-        : 'reveal';
-      if (state.competeSub === 'boutResult') {
-        state._boutResultAck = (state.players || []).map(() => true);
-      }
+    (state.players || []).forEach((p) => {
+      ensureRecord(p);
+      if (p.weekScore == null) p.weekScore = 0;
+    });
+    if (state.phase === 'compete' && state.competeSub === 'score' && state.lastRoundReveal) {
+      state._boutResultAck = (state.players || []).map(() => true);
     }
     if (state.phase === 'compete' && !state.competeSub) state.competeSub = 'play';
     if (!state._revealAck) state._revealAck = (state.players || []).map(() => false);
     const rev = state.lastRoundReveal;
-    if (rev && rev.bouts) rev.bouts.forEach((bout) => applyBoutRecord(state, bout));
+    const sportId0 = weekSport(state);
+    if (rev && rev.bouts) {
+      rev.bouts.forEach((bout) => {
+        if (bout.scored && bout.scored.recorded && bout.scored.add == null) bout.scored = null;
+        applyBoutRecord(state, bout);
+        if (bout.scored && bout.scored.add != null) return;
+        if (!bout.scoreRollsNeeded) bout.scoreRollsNeeded = scoreRollsNeeded(sportId0);
+        if (!bout.scoreRolls) bout.scoreRolls = [];
+        if (bout.scored == null && bout.scoreRolls.length >= bout.scoreRollsNeeded) {
+          bout.scored = scoreFromWin(state, sportId0, bout.winSeat, bout.stepBonus || 0, bout.scoreRolls);
+          state.players[bout.winSeat].weekScore = (state.players[bout.winSeat].weekScore || 0) + bout.scored.add;
+        }
+      });
+      if (state.competeSub === 'reveal' && rev.bouts.some((b) => !b.scored)) {
+        state.competeSub = 'score';
+      }
+    }
     (state.weekResults || []).forEach((bout) => applyBoutRecord(state, bout));
     if (state.result && state.result.ranked && state.result.ranked[0] && state.result.ranked[0].points != null) {
       state.result = { ranked: rankBySeasonRecord(state.players) };
@@ -239,6 +245,11 @@
     });
   }
 
+  function scoreRollsNeeded(sportId) {
+    const art = sportArt(sportId);
+    return art === 'basketball' ? 2 : 1;
+  }
+
   function seatsInRoundBouts(state) {
     const set = new Set();
     ((state.lastRoundReveal && state.lastRoundReveal.bouts) || []).forEach((b) => {
@@ -265,8 +276,39 @@
   function tryFinishBoutResultPhase(state) {
     if (state.competeSub !== 'boutResult') return;
     if (boutResultWaiting(state).length) return;
-    state.competeSub = 'reveal';
-    state._revealAck = state.players.map(() => false);
+    const bouts = (state.lastRoundReveal && state.lastRoundReveal.bouts) || [];
+    if (bouts.some((b) => !b.scored)) state.competeSub = 'score';
+    else {
+      state.competeSub = 'reveal';
+      state._revealAck = state.players.map(() => false);
+    }
+  }
+
+  function pendingScoreBout(state, seat) {
+    const bouts = (state.lastRoundReveal && state.lastRoundReveal.bouts) || [];
+    return bouts.find((b) => b.winSeat === seat && !b.scored
+      && (b.scoreRolls || []).length < (b.scoreRollsNeeded || 1));
+  }
+
+  function needsScoreRoll(state, seat) {
+    if (state.phase !== 'compete' || state.competeSub !== 'score') return false;
+    return !!pendingScoreBout(state, seat);
+  }
+
+  function allScoreRollsDone(state) {
+    const bouts = (state.lastRoundReveal && state.lastRoundReveal.bouts) || [];
+    return bouts.length > 0 && bouts.every((b) => !!b.scored);
+  }
+
+  function tryFinishScorePhase(state) {
+    if (state.competeSub === 'score' && allScoreRollsDone(state)) {
+      (state.lastRoundReveal.bouts || []).forEach((bout) => {
+        const winName = state.players[bout.winSeat].name.split(/\s+/)[0];
+        log(state, `Scoring: ${winName} +${bout.scored.add} (${bout.scored.detail}).`);
+      });
+      state.competeSub = 'reveal';
+      state._revealAck = state.players.map(() => false);
+    }
   }
 
   function tryFinishRollPhase(state) {
@@ -384,6 +426,12 @@
   }
 
   function pushResolvedBout(state, sportId, round, a, b, winSeat, totA, totB, playA, playB, logExtra) {
+    let stepBonus = 0;
+    const winPlay = winSeat === a ? playA : playB;
+    const winMain = def(winPlay.main);
+    const winGear = gearDef(winPlay);
+    if (winMain && winMain.type === 'player' && winMain.ability && winMain.ability.k === 'win_bonus') stepBonus += 1;
+    if (winGear && winGear.ability && winGear.ability.k === 'score_chart') stepBonus += winGear.ability.v || 1;
     const nameA = state.players[a].name.split(/\s+/)[0];
     const nameB = state.players[b].name.split(/\s+/)[0];
     const winName = state.players[winSeat].name.split(/\s+/)[0];
@@ -398,11 +446,14 @@
       totB,
       scored: null,
       recordApplied: false,
+      stepBonus,
+      scoreRollsNeeded: scoreRollsNeeded(sportId),
+      scoreRolls: [],
       playA: snapPlay(playA),
       playB: snapPlay(playB),
     };
     applyBoutRecord(state, bout);
-    log(state, `R${round + 1}: ${nameA} ${totA.total} vs ${nameB} ${totB.total} — ${winName} wins${extra} (${recordLabel(state.players[winSeat])}).`);
+    log(state, `R${round + 1}: ${nameA} ${totA.total} vs ${nameB} ${totB.total} — ${winName} wins${extra}; roll to score.`);
     state.weekResults.push(bout);
     return bout;
   }
@@ -443,7 +494,7 @@
       if (ok && k === 'sport_d6') d6 += d.ability.v || 1;
       if (k === 'team_d6') d6 += d.ability.v || 1;
       if (rndIx >= 2 && k === 'round3') str += d.ability.v || 2;
-      if (ok && k === 'score_step') str += d.ability.v || 1;
+      if (ok && k === 'score_step') scoreStep += d.ability.v || 1;
       if (ok && k === 'spirit_boost') spirit += d.ability.v || 5;
       if (k === 'rival_weak') str -= 0;
       if (k === 'stash') stashExtra += 1;
@@ -529,8 +580,7 @@
     if (ga.k === 'wall' && !play._oppHasGear) add += ga.v || 2;
     if (ga.k === 'dig' && p._lostLastRound) add += ga.v || 1;
     if (ga.k === 'upset' && play._oppStr >= 8) add += ga.v || 3;
-    if (ga.k === 'power_run' && (p.weekWins || 0) > (play._oppWeekWins || 0)) add += ga.v || 1;
-    if (ga.k === 'score_chart') add += ga.v || 1;
+    if (ga.k === 'power_run' && (p.weekScore || 0) > (play._oppWeek || 0)) add += ga.v || 1;
     if (ga.k === 'save' && play._oppMainType === 'coach') add += ga.v || 2;
     if (ga.k === 'round_even' && round % 2 === 1) add += ga.v || 1;
     if (ga.k === 'paint' && play._oppStr <= 6) add += ga.v || 2;
@@ -553,8 +603,7 @@
     if (a.k === 'd6_high' && play.d6 >= 5) add({ str: a.v || 1 });
     if (a.k === 'hot_hand' && play.d6 >= 5) add({ str: a.v || 1 });
     if (a.k === 'tie') add({ tieWin: true });
-    if (a.k === 'power_run' && (p.weekWins || 0) > (play._oppWeekWins || 0)) add({ str: a.v || 1 });
-    if (a.k === 'win_bonus') add({ str: a.v || 1 });
+    if (a.k === 'power_run' && (p.weekScore || 0) > (play._oppWeek || 0)) add({ str: a.v || 1 });
     if (a.k === 'paint' && play._oppStr <= 6) add({ str: a.v || 2 });
     if (a.k === 'ground' && play._oppStr <= 5) add({ str: a.v || 1 });
     if (a.k === 'wall' && !play._oppHasGear) add({ str: a.v || 2 });
@@ -643,8 +692,8 @@
       a.total = a.str + a.d6;
     }
 
-    playA._oppWeekWins = state.players[bSeat].weekWins || 0;
-    playB._oppWeekWins = state.players[aSeat].weekWins || 0;
+    playA._oppWeek = state.players[bSeat].weekScore || 0;
+    playB._oppWeek = state.players[aSeat].weekScore || 0;
     return { a, b };
   }
 
@@ -654,6 +703,82 @@
     if (tieA && !tieB) return 0;
     if (tieB && !tieA) return 1;
     return a.d6 >= b.d6 ? 0 : 1;
+  }
+
+  function scoreFromWin(state, sportId, seat, stepBonus, forcedRolls) {
+    const art = sportArt(sportId);
+    const cm = coachMods(state, seat, sportId);
+    let step = stepBonus || 0;
+    step += cm.scoreStep;
+    const rolls = forcedRolls || [];
+    let ri = 0;
+    const nextD10 = () => (rolls[ri] != null ? rolls[ri++] : rollD10(state));
+    if (art === 'soccer') {
+      const r = nextD10();
+      let g = 0;
+      if (r <= 2) g = 0;
+      else if (r <= 7) g = 1;
+      else if (r <= 9) g = 2;
+      else g = 3;
+      return { add: g, detail: `d10=${r} → ${g} goal${g === 1 ? '' : 's'}` };
+    }
+    if (art === 'basketball') {
+      const a = nextD10();
+      const b = nextD10();
+      return { add: a + b, detail: `2d10 → ${a} + ${b} = ${a + b} pts` };
+    }
+    if (art === 'baseball' || art === 'softball') {
+      const r = nextD10();
+      let runs = 0;
+      if (r === 1) runs = 0;
+      else if (r <= 6) runs = 1;
+      else if (r <= 8) runs = 2;
+      else if (r === 9) runs = 3;
+      else runs = 4;
+      runs = Math.min(4, runs + step);
+      return { add: runs, detail: `d10=${r} → ${runs} run${runs === 1 ? '' : 's'}` };
+    }
+    if (art === 'football' || art === 'flag') {
+      const r = nextD10();
+      let pts = 0;
+      if (r <= 3) pts = 0;
+      else if (r <= 7) pts = 3;
+      else if (r <= 9) pts = 7;
+      else pts = 10;
+      return { add: pts, detail: `d10=${r} → ${pts} pts` };
+    }
+    if (art === 'volleyball') {
+      const r = nextD10();
+      const pts = r <= 4 ? 0 : r <= 8 ? 4 : 8;
+      return { add: pts, detail: `rally d10=${r} → ${pts} pts` };
+    }
+    if (art === 'wrestling') {
+      const r = nextD10();
+      const pts = r <= 3 ? 0 : r <= 7 ? 3 : r <= 9 ? 6 : 9;
+      return { add: pts, detail: `bout d10=${r} → ${pts} pts` };
+    }
+    if (art === 'track' || art === 'xc') {
+      const r = nextD10();
+      const pts = Math.max(0, Math.floor(r / 2) - 1 + step);
+      return { add: pts, detail: `finish d10=${r} → ${pts} pts` };
+    }
+    if (art === 'gymnastics') {
+      const r = nextD10();
+      const tenths = r + rint(state, 4);
+      return { add: tenths, detail: `routine ${r}.${rint(state, 9)} → ${tenths} tenths` };
+    }
+    if (art === 'cheer') {
+      const r = nextD10();
+      let spirit = 0;
+      if (r <= 3) spirit = 5;
+      else if (r <= 7) spirit = 10;
+      else if (r <= 9) spirit = 15;
+      else spirit = 25;
+      spirit += cm.spirit;
+      return { add: spirit, detail: `spirit d10=${r} → ${spirit}` };
+    }
+    const r = nextD10();
+    return { add: Math.floor(r / 2), detail: `d10=${r}` };
   }
 
   function startBuildPhase(state) {
@@ -694,6 +819,7 @@
     state.weekResults = [];
     state.players.forEach((p) => {
       ensureRecord(p);
+      p.weekScore = 0;
       p.weekWins = 0;
       p.weekLosses = 0;
       p._played = [];
@@ -794,6 +920,7 @@
     state.competeSub = revealBouts.length ? 'boutResult' : 'play';
     state._revealAck = state.players.map(() => false);
     state._pendingEndWeek = state.round >= ROUNDS_PER_WEEK;
+    if (state.competeSub === 'score' && allScoreRollsDone(state)) tryFinishScorePhase(state);
     if (state._pendingEndWeek && state.competeSub === 'play') finishRoundReveal(state);
   }
 
@@ -801,10 +928,11 @@
     const weekRanked = state.players.map((p, i) => ({
       seat: i,
       name: p.name,
+      weekScore: p.weekScore || 0,
       wins: p.weekWins || 0,
       losses: p.weekLosses || 0,
-    })).sort((x, y) => y.wins - x.wins || x.losses - y.losses || x.seat - y.seat);
-    log(state, `Week ${state.week} records: ${weekRanked.map((r) => `${r.name} ${r.wins}–${r.losses}`).join(', ')}`);
+    })).sort((x, y) => y.weekScore - x.weekScore || y.wins - x.wins || x.seat - y.seat);
+    log(state, `Week ${state.week}: ${weekRanked.map((r) => `${r.name} ${r.weekScore} pts (${r.wins}–${r.losses})`).join(', ')}`);
     state.players.forEach((p) => {
       p.weekWins = 0;
       p.weekLosses = 0;
@@ -831,6 +959,7 @@
       coaches: [],
       wins: 0,
       losses: 0,
+      weekScore: 0,
       weekWins: 0,
       weekLosses: 0,
     }));
@@ -844,6 +973,7 @@
         coaches: [],
         wins: 0,
         losses: 0,
+        weekScore: 0,
         weekWins: 0,
         weekLosses: 0,
       });
@@ -927,6 +1057,9 @@
         if (v < 1 || v > 6) return false;
       }
       return needsD6Roll(state, seat);
+    }
+    if (state.phase === 'compete' && state.competeSub === 'score' && a.t === 'rollScore') {
+      return needsScoreRoll(state, seat);
     }
     if (state.phase === 'compete') {
       if (competeSub(state) !== 'play') return false;
@@ -1142,6 +1275,23 @@
       tryFinishRollPhase(state);
       return { ok: true, value: pl.d6 };
     }
+    if (state.phase === 'compete' && a.t === 'rollScore') {
+      const bout = pendingScoreBout(state, seat);
+      if (!bout) return { ok: false, error: 'No scoring roll due.' };
+      const need = bout.scoreRollsNeeded || 1;
+      const have = (bout.scoreRolls || []).length;
+      if (have >= need || bout.scored) return { ok: false, error: 'Scoring roll already done.' };
+      const v = rollD10(state);
+      bout.scoreRolls = bout.scoreRolls || [];
+      bout.scoreRolls.push(v);
+      if (bout.scoreRolls.length >= (bout.scoreRollsNeeded || 1)) {
+        const sportId = weekSport(state);
+        bout.scored = scoreFromWin(state, sportId, seat, bout.stepBonus || 0, bout.scoreRolls);
+        state.players[seat].weekScore = (state.players[seat].weekScore || 0) + bout.scored.add;
+      }
+      tryFinishScorePhase(state);
+      return { ok: true, value: v, scoreRolls: bout.scoreRolls.length, scoreRollsNeeded: bout.scoreRollsNeeded };
+    }
     if (state.phase === 'compete' && a.t === 'skipPlay') {
       const p = state.players[seat];
       const held = (p.hand || []).length;
@@ -1195,6 +1345,9 @@
       if (state.competeSub === 'roll') {
         return state.players.map((_, i) => i).filter((i) => needsD6Roll(state, i));
       }
+      if (state.competeSub === 'score') {
+        return state.players.map((_, i) => i).filter((i) => needsScoreRoll(state, i));
+      }
       return state.players.map((_, i) => i).filter((i) => !state.players[i]._ready);
     }
     return [];
@@ -1215,6 +1368,9 @@
     }
     if (state.phase === 'compete' && state.competeSub === 'roll' && needsD6Roll(state, seat)) {
       out.push({ t: 'rollD6' });
+    }
+    if (state.phase === 'compete' && state.competeSub === 'score' && needsScoreRoll(state, seat)) {
+      out.push({ t: 'rollScore' });
     }
     if (state.phase === 'compete' && competeSub(state) === 'play' && !state.players[seat]._ready) {
       out.push({ t: 'skipPlay' });
@@ -1301,6 +1457,9 @@
     if (state.phase === 'compete' && state.competeSub === 'roll') {
       return { t: 'rollD6' };
     }
+    if (state.phase === 'compete' && state.competeSub === 'score') {
+      return { t: 'rollScore' };
+    }
     if (state.phase === 'compete' && competeSub(state) === 'play') {
       return aiPickPlay(state, seat);
     }
@@ -1310,7 +1469,7 @@
   function advanceAiCompete(state, seat) {
     if (state.phase !== 'compete') return false;
     const sub = competeSub(state);
-    if (sub === 'roll') {
+    if (sub === 'roll' || sub === 'score') {
       return false;
     }
     if (sub === 'reveal') {
@@ -1408,6 +1567,8 @@
     normalizeBuildFlags,
     healCompeteState,
     needsD6Roll,
+    needsScoreRoll,
+    scoreRollsNeeded,
     recordLabel,
     weekRecordLabel,
     rankBySeasonRecord,
