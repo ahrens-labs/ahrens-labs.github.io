@@ -1024,7 +1024,15 @@
       const slotTap = choosing
         ? ` data-draw-market-slot="${i}" role="button" tabindex="0" aria-label="Draw replacement from market card ${i + 1}"`
         : '';
-      return `<div class="${slotCls}"${slotTap}><button type="button" class="dcard-wrap view vc-market-view" data-card-info="${c.uid}" aria-label="View market card">${cardHtml(c, { noBtn: true, noInfo: true })}</button><small class="vc-slot-lbl">Market ${i + 1}${picked ? ' · chosen' : choosing ? ' · tap to draw' : ''}</small></div>`;
+      const cd = E.cardDef(c);
+      const nm = cd ? cd.name : 'card';
+      return `<div class="${slotCls}"${slotTap}>
+        <div class="dcard-slot vc-market-card">
+          <button type="button" class="dcard-info" data-card-info="${c.uid}" aria-label="Details for ${esc(nm)}">?</button>
+          <div class="dcard-wrap view vc-market-view">${cardHtml(c, { noBtn: true, noInfo: true })}</div>
+        </div>
+        <small class="vc-slot-lbl">Market ${i + 1}${picked ? ' · chosen' : choosing ? ' · tap to draw' : ''}</small>
+      </div>`;
     }).join('');
     const deckPick = choosing && buildUi.drawPicks.some((p) => p && p.source === 'deck');
     const deckCls = `deck-back${deckPick ? ' picked' : ''}${choosing ? ' deck-pick-btn' : ''}`;
@@ -1033,7 +1041,7 @@
     ? `<button type="button" class="${deckCls}" data-draw-deck="1" style="--stack:${Math.min(6, G.state.deck.length)}" title="Tap to draw your next replacement from the deck top">${deckInner}</button>`
     : `<div class="${deckCls}" style="--stack:${Math.min(6, G.state.deck.length)}" title="${G.state.deck.length} cards in deck">${deckInner}</div>`;
     const deckSlot = `<div class="vc-market-slot vc-deck-slot">${deckEl}<small class="vc-slot-lbl">Draw pile</small></div>`;
-    return `<div class="market vc-market-dino"><div class="m-title">Build market</div>
+    return `<div class="market vc-market-dino"><div class="vc-market-head"><div class="m-title">Build market</div><span class="hint vc-market-hint">? = full card details</span></div>
       <div class="vc-card-strip vc-m-row" role="group" aria-label="Deck and market cards">
         ${deckSlot}
         ${slots}

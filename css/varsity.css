@@ -1553,9 +1553,9 @@ body {
 .vc-draw-pick-opts .btn.sm { font-size: 0.75rem; padding: 0.35rem 0.55rem; }
 .vc-market-dino button.deck-back.deck-pick-btn {
   cursor: pointer;
-  border: none;
   font: inherit;
   color: inherit;
+  appearance: none;
 }
 .vc-market-dino button.deck-back.deck-pick-btn:focus-visible {
   outline: 2px solid var(--vc-accent, #3d7dd6);
@@ -1713,8 +1713,28 @@ body {
 }
 .vc-app .dc-ab { line-height: 1.35; }
 
-.vc-market-view { cursor: pointer; }
-.vc-market-view:hover { filter: brightness(1.03); }
+.vc-market-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 0.35rem;
+}
+.vc-market-head .m-title { margin-bottom: 0; }
+.vc-market-hint { font-size: 0.78rem; font-weight: 600; }
+.vc-market-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.vc-market-card .dcard-wrap.view { pointer-events: none; }
+.vc-market-card .dcard-info {
+  pointer-events: auto;
+  z-index: 6;
+}
+.vc-market-view { cursor: default; }
 .vc-build-actions,
 .board-panel .actions {
   display: flex;
