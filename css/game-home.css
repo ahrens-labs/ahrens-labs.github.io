@@ -149,3 +149,26 @@
   background: #fff8e8;
   filter: none;
 }
+
+/* Shared in-game rules pop-up (AhrensGameRules) */
+body.agr-rules-open { overflow: hidden; }
+.agr-rules-overlay {
+  position: fixed; inset: 0; z-index: 200; display: grid; place-items: center;
+  padding: 1rem; background: rgba(8, 6, 18, 0.72); backdrop-filter: blur(4px);
+}
+.agr-rules-modal {
+  width: min(920px, 100%); max-height: min(92vh, 880px); display: flex; flex-direction: column;
+  overflow: hidden; padding: 0;
+}
+.agr-rules-head { padding: 0.85rem 1rem; flex-shrink: 0; }
+.agr-rules-scroll {
+  flex: 1 1 auto; overflow: auto; padding: 0 1rem 1rem; -webkit-overflow-scrolling: touch;
+}
+.agr-rules-foot {
+  flex-shrink: 0; padding: 0.65rem 1rem 0.85rem; border-top: 1px solid rgba(74, 47, 110, 0.15);
+}
+.agr-rules-share {
+  margin: 0; padding: 0.45rem 1rem 0.65rem; font-size: 0.78rem; flex-shrink: 0;
+}
+.agr-rules-share code { font-size: 0.72rem; word-break: break-all; }
+.agr-rules-body { font-size: 0.94rem; line-height: 1.45; }

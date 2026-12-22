@@ -1637,4 +1637,8 @@
     });
   }
   window.__hx = { cardHtml, get G() { return G; }, render, E, send: (a) => doAction(a) };
+  if (window.AhrensGameRules) {
+    window.AhrensGameRules.register('heroes', () => showRules());
+    window.AhrensGameRules.maybeOpenFromQuery();
+  }
 })();

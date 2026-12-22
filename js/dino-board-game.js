@@ -8622,4 +8622,8 @@
     else loadLobby();
     if (state && cur() && cur().t === 'gameOver') recordLocalGame();
   }
+  if (window.AhrensGameRules) {
+    window.AhrensGameRules.register('dino', () => openRules());
+    window.AhrensGameRules.maybeOpenFromQuery();
+  }
 })();

@@ -960,4 +960,8 @@
     app.innerHTML = '<p class="muted" style="text-align:center;margin:3rem">Loading your mission…</p>';
     window.BoardSaves.load('whiteout', localId).then((g) => (validSave(g) ? startFrom(g) : showSetup()));
   } else showSetup(); // a ?game= link opens from the online lobby
+  if (window.AhrensGameRules) {
+    window.AhrensGameRules.register('whiteout', () => showRules());
+    window.AhrensGameRules.maybeOpenFromQuery();
+  }
 })();

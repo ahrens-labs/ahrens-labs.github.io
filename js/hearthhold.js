@@ -3297,4 +3297,8 @@
   } else if (params.has('history')) showHistory();
   else showSetup();
   window.__hh = { get G() { return G; }, render, E, send: (a) => doAction(a) };
+  if (window.AhrensGameRules) {
+    window.AhrensGameRules.register('hearthhold', () => showRules());
+    window.AhrensGameRules.maybeOpenFromQuery();
+  }
 })();

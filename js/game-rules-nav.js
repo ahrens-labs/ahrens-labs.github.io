@@ -31,10 +31,9 @@
     const g = gamePaths(gameId);
     if (!g) return '';
     const playOn = active === 'play' ? ' on' : '';
-    const rulesOn = active === 'rules' ? ' on' : '';
     return `<nav class="top-tabs" aria-label="${g.title} sections">
       <a class="btn ghost sm top-tab${playOn}" href="${g.play}" ${active === 'play' ? 'aria-current="page"' : ''}>▶<span class="bt"> Play</span></a>
-      <a class="btn ghost sm top-tab${rulesOn}" href="${g.rules}" ${active === 'rules' ? 'aria-current="page"' : ''}>📖<span class="bt"> Rules</span></a>
+      <button type="button" class="btn ghost sm top-tab" data-game-rules-open="${gameId}">📖<span class="bt"> Rules</span></button>
     </nav>`;
   }
 

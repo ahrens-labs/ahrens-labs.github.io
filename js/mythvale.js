@@ -89,21 +89,6 @@
     </header>`;
   }
 
-  function rulesTopbar() {
-    return `<header class="topbar">
-      <div class="brand">
-        <img src="${ART.icon96}" alt="" class="brand-logo" width="46" height="46">
-        <div><h1 class="display">Mythvale</h1><small>Rules reference</small></div>
-      </div>
-      <div class="top-mid"><div class="top-chips"><span class="chip">General rules &amp; all peoples</span></div></div>
-      <div class="top-actions">
-        ${topTabs('rules')}
-        <a class="btn ghost sm" href="/settings" title="Ahrens Games settings">⚙️<span class="bt"> Settings</span></a>
-        <a class="btn ghost sm" href="/" title="Back to the game lobby"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""><span class="bt"> Lobby</span></a>
-      </div>
-    </header>`;
-  }
-
   async function askLeaveSetup() {
     return window.GamesConfirm.ask({
       title: 'Return to setup?',
@@ -393,7 +378,7 @@
         </header>
         <div class="mv-modal-body mv-modal-body-one">
           ${factionRulesDetailHtml(fac, { gloryNow: p.glory, gloryTarget: E.gloryTarget(seat, G.state), extra: p.factionId === 'sphinx' ? `<p class="hint">Riddle tokens: ${p.factionState.riddles || 0}</p>` : '' })}
-          <p class="hint"><a href="${rulesUrl()}">Open full rules (all peoples)</a></p>
+          <p class="hint"><button type="button" class="btn sm ghost" data-game-rules-open="${GAME_ID}">Open full rules (all peoples)</button></p>
         </div>
       </div>
     </div>`;
@@ -403,25 +388,17 @@
     return F.FACTIONS.map((fac) => factionRulesDetailHtml(fac, { gloryTarget: E.GLORY_TARGET[fac.id] })).join('');
   }
 
-  function showRulesView() {
-    G = null;
-    ui.rulesOpen = false;
-    const share = nav() ? nav().shareUrl(GAME_ID) : rulesUrl();
-    app.innerHTML = `${rulesTopbar()}
-      <div class="mv-app mv-rules-page">
-        <div class="panel mv-rules-doc gh-card">
-          <h2 class="display">How to play Mythvale</h2>
-          <p class="mv-rules-share">Rules URL: <code>${esc(share)}</code></p>
-          ${sharedRulesHtml()}
-          <div class="mv-rules-all-factions">
-            <h3>The ten peoples</h3>
-            <div class="mv-rules-faction-grid">${allPeoplesRulesHtml()}</div>
-          </div>
-          <div class="mv-actions" style="margin-top:1rem">
-            <a class="btn big" href="${playUrl()}">▶ Start a match</a>
-          </div>
-        </div>
-      </div>`;
+  function openFullRulesModal() {
+    const GR = window.AhrensGameRules;
+    if (!GR) return;
+    GR.openPanel({
+      gameId: GAME_ID,
+      title: 'How to play Mythvale',
+      bodyHtml: `<div class="agr-rules-body mv-rules-doc">${sharedRulesHtml()}
+        <div class="mv-rules-all-factions"><h3>The ten peoples</h3>
+        <div class="mv-rules-faction-grid">${allPeoplesRulesHtml()}</div></div></div>`,
+      footHtml: G ? '' : `<a class="btn big" href="${esc(playUrl())}">▶ Start a match</a>`,
+    });
   }
 
   function pieceLabel(tile, state) {
@@ -1087,7 +1064,7 @@
         </div>
         <div class="online-only field"><p class="gh-online-note">Online duels are not wired up yet.</p></div>
         <button type="button" class="btn big offline-only" id="start">Enter Mythvale <span class="gh-arrow" aria-hidden="true">»</span></button>
-        <div class="gh-links"><a class="btn ghost sm" href="${rulesUrl()}">📖 Rules</a><a class="btn ghost sm" href="/"><span class="gh-arrow" aria-hidden="true">«</span> Game lobby</a></div>
+        <div class="gh-links"><button type="button" class="btn ghost sm" data-game-rules-open="${GAME_ID}">📖 Rules</button><a class="btn ghost sm" href="/"><span class="gh-arrow" aria-hidden="true">«</span> Game lobby</a></div>
       </div>
     </div>`;
 
@@ -1121,13 +1098,6 @@
 
   function boot() {
     const params = new URLSearchParams(location.search);
-    if (nav()?.isRulesPath(GAME_ID)) {
-      if (params.has('rules')) {
-        try { history.replaceState(null, '', rulesUrl()); } catch { /* ignore */ }
-      }
-      showRulesView();
-      return;
-    }
     if (params.has('home')) {
       try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ }
     }
@@ -1157,10 +1127,11 @@
   }
 
   addEventListener('popstate', () => {
-    if (nav()?.isRulesPath(GAME_ID)) showRulesView();
-    else if (!G) showSetup();
+    if (!G) showSetup();
     else render();
   });
 
+  window.AhrensGameRules?.register(GAME_ID, openFullRulesModal);
+  window.AhrensGameRules?.maybeOpenFromQuery();
   boot();
 })();

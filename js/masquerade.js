@@ -1312,4 +1312,8 @@
   } else if (params.has('history')) showHistory();
   else showSetup();
   window.__mq = { get G() { return G; }, render, E, send: (a) => doAction(a), schedule: () => scheduleAI() };
+  if (window.AhrensGameRules) {
+    window.AhrensGameRules.register('masquerade', () => showRules());
+    window.AhrensGameRules.maybeOpenFromQuery();
+  }
 })();

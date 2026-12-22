@@ -1766,4 +1766,8 @@
     });
   }
   window.__atl = { get G() { return G; }, render, E, send: (a) => doAction(a) };
+  if (window.AhrensGameRules) {
+    window.AhrensGameRules.register('atlantis', () => showRules());
+    window.AhrensGameRules.maybeOpenFromQuery();
+  }
 })();

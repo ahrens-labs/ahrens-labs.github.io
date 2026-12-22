@@ -12,13 +12,13 @@
 /dino /dino-board-game 301
 /dino-board-game.html /dino 301
 
-/dino/rules /board-game-rules?game=dino 301
-/oakhaven/rules /board-game-rules?game=hearthhold 301
-/atlantis/rules /board-game-rules?game=atlantis 301
-/cauldron/rules /board-game-rules?game=cauldron 301
-/heroes/rules /board-game-rules?game=heroes 301
-/masquerade/rules /board-game-rules?game=masquerade 301
-/whiteout/rules /board-game-rules?game=whiteout 301
+/dino/rules /dino?rules=1 301
+/oakhaven/rules /oakhaven?rules=1 301
+/atlantis/rules /atlantis?rules=1 301
+/cauldron/rules /cauldron?rules=1 301
+/heroes/rules /heroes?rules=1 301
+/masquerade/rules /masquerade?rules=1 301
+/whiteout/rules /whiteout?rules=1 301
 
 /hearthhold.html /oakhaven 301
 /hearthhold /oakhaven 301
