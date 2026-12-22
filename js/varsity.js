@@ -118,6 +118,7 @@
   let cardModalUid = null;
   let seasonLogOpen = false;
   let diceOverlayOpen = false;
+  let boutResultOverlayOpen = false;
 
   function ensureBuildUiWeek() {
     if (!G || G.state.phase !== 'build') return;
@@ -571,8 +572,11 @@
     else if (s.phase === 'compete' && s.competeSub === 'reveal') {
       const rr = s.lastRoundReveal;
       phaseLabel = rr ? `Round ${rr.round + 1} results` : 'Round results';
-    } else if (s.phase === 'compete' && s.competeSub === 'roll') {
+    }     else if (s.phase === 'compete' && s.competeSub === 'roll') {
       phaseLabel = `Roll d6 · R${(s.round || 0) + 1}`;
+    } else if (s.phase === 'compete' && s.competeSub === 'boutResult') {
+      const rr = s.lastRoundReveal;
+      phaseLabel = rr ? `Matchup · R${rr.round + 1}` : 'Matchup result';
     } else if (s.phase === 'compete' && s.competeSub === 'score') {
       const rr = s.lastRoundReveal;
       phaseLabel = rr ? `Score roll · R${rr.round + 1}` : 'Score roll';
@@ -871,6 +875,93 @@
     return q.includes(hs) ? hs : -1;
   }
 
+  function boutForSeat(seat) {
+    const bouts = G.state.lastRoundReveal?.bouts || [];
+    return bouts.find((b) => b.a === seat || b.b === seat);
+  }
+
+  function uiBoutResultSeat() {
+    if (!G || G.state.competeSub !== 'boutResult') return -1;
+    const q = E.waitingOn(G.state);
+    if (!q.length) return -1;
+    if (isPassAndPlay()) {
+      const seat = q[0];
+      return G.state.players[seat].ai ? -1 : seat;
+    }
+    const hs = humanSeat();
+    return q.includes(hs) ? hs : -1;
+  }
+
+  function closeMatchupOverlay(el) {
+    if (!el) return;
+    const card = el.querySelector('.vc-match-card');
+    if (card) card.classList.add('out');
+    setTimeout(() => el.remove(), 240);
+    boutResultOverlayOpen = false;
+  }
+
+  function showMatchupOutcomeOverlay(seat, bout, onContinue) {
+    const won = bout.winSeat === seat;
+    const oppSeat = bout.a === seat ? bout.b : bout.a;
+    const meTot = bout.a === seat ? bout.totA : bout.totB;
+    const oppTot = bout.a === seat ? bout.totB : bout.totA;
+    const meName = esc(G.state.players[seat].name.split(/\s+/)[0]);
+    const oppName = esc(G.state.players[oppSeat].name.split(/\s+/)[0]);
+    const sportId = E.weekSport(G.state);
+    const rnd = (G.state.lastRoundReveal?.round ?? 0) + 1;
+    const headline = won ? 'You won the matchup!' : 'You lost the matchup';
+    const lead = won
+      ? 'Roll on this week\'s scoring chart next.'
+      : 'You won\'t roll for points this round.';
+    boutResultOverlayOpen = true;
+    const wrap = document.createElement('div');
+    wrap.className = 'vc-roll-overlay vc-match-overlay';
+    wrap.innerHTML = `<div class="vc-roll-card vc-match-card ${won ? 'won' : 'lost'}" role="dialog" aria-modal="true">
+      <p class="vc-match-badge">${won ? 'WIN' : 'LOSS'}</p>
+      <h2>${headline}</h2>
+      <p class="vc-roll-sub">${sportLabelHtml(sportId)} · Round ${rnd}</p>
+      <div class="vc-match-scoreboard">
+        <div class="vc-match-side you"><span class="vc-match-who">${meName}</span>
+          <span class="vc-match-total">${meTot.total}</span>
+          <span class="vc-match-breakdown">${meTot.str} strength + d6 ${meTot.d6}</span></div>
+        <span class="vc-match-vs">vs</span>
+        <div class="vc-match-side them"><span class="vc-match-who">${oppName}</span>
+          <span class="vc-match-total">${oppTot.total}</span>
+          <span class="vc-match-breakdown">${oppTot.str} strength + d6 ${oppTot.d6}</span></div>
+      </div>
+      <p class="vc-roll-msg">${lead}</p>
+      <div class="actions"><button type="button" class="btn big" id="vc-match-ok">Continue</button></div>
+    </div>`;
+    document.body.appendChild(wrap);
+    wrap.querySelector('#vc-match-ok').onclick = () => {
+      closeMatchupOverlay(wrap);
+      if (onContinue) onContinue();
+    };
+  }
+
+  function queueBoutResultPrompt() {
+    if (!G || boutResultOverlayOpen || diceOverlayOpen) return;
+    if (G.state.competeSub !== 'boutResult') return;
+    const seat = uiBoutResultSeat();
+    if (seat < 0) return;
+    const bout = boutForSeat(seat);
+    if (!bout) {
+      E.apply(G.state, seat, { t: 'ackBoutResult' });
+      G.moved = true;
+      save();
+      if (!isPassAndPlay()) E.runComputers(G.state);
+      render();
+      return;
+    }
+    showMatchupOutcomeOverlay(seat, bout, () => {
+      E.apply(G.state, seat, { t: 'ackBoutResult' });
+      G.moved = true;
+      save();
+      if (!isPassAndPlay()) E.runComputers(G.state);
+      render();
+    });
+  }
+
   function scoreRollDetail(seat, r) {
     const bout = (G.state.lastRoundReveal?.bouts || []).find((b) => b.winSeat === seat);
     if (!bout) return `You rolled <b>${r.value}</b>.`;
@@ -882,8 +973,12 @@
   }
 
   function queueDicePrompt() {
-    if (!G || diceOverlayOpen) return;
+    if (!G || diceOverlayOpen || boutResultOverlayOpen) return;
     if (G.state.phase !== 'compete') return;
+    if (G.state.competeSub === 'boutResult') {
+      queueBoutResultPrompt();
+      return;
+    }
     if (G.state.competeSub === 'roll') {
       const seat = uiContestRollSeat();
       if (seat < 0) return;
@@ -943,6 +1038,9 @@
   function canHumanAct() {
     if (G.state.phase === 'compete' && G.state.competeSub === 'roll') {
       return humanNeedingRoll() >= 0;
+    }
+    if (G.state.phase === 'compete' && G.state.competeSub === 'boutResult') {
+      return uiBoutResultSeat() >= 0;
     }
     if (G.state.phase === 'compete' && G.state.competeSub === 'score') {
       return uiScoreRollSeat() >= 0;
@@ -1225,6 +1323,22 @@
     </div>`;
   }
 
+  function renderBoutResultPhase() {
+    const rev = G.state.lastRoundReveal;
+    const sportId = E.weekSport(G.state);
+    const round = rev ? rev.round + 1 : (G.state.round || 0);
+    const boutSeat = uiBoutResultSeat();
+    const seat = boutSeat >= 0 ? boutSeat : uiSeat();
+    const lead = uiBoutResultSeat() >= 0
+      ? '<p class="hint">Your win or loss banner will appear — tap <b>Continue</b> when ready.</p>'
+      : '<p class="hint">Other schools are viewing their matchup results…</p>';
+    const panel = `<p class="vc-compete-lead">${sportLabelHtml(sportId)} Contest totals are in.</p>${lead}`;
+    return `<div class="board-panel vc-compete-board vc-bout-result-phase">
+      <h2 class="display">Round ${round} — matchup result</h2>
+      ${vcPageGrid(`<section class="vc-main-panel">${panel}</section>`, vcCompeteSidebar(seat))}
+    </div>`;
+  }
+
   function renderScorePhase() {
     const rev = G.state.lastRoundReveal;
     const sportId = E.weekSport(G.state);
@@ -1301,6 +1415,7 @@
   function renderCompete() {
     if (!isPassAndPlay()) E.runComputers(G.state);
     if (G.state.competeSub === 'reveal') return renderRoundReveal();
+    if (G.state.competeSub === 'boutResult') return renderBoutResultPhase();
     if (G.state.competeSub === 'score') return renderScorePhase();
     if (G.state.competeSub === 'roll') return renderRollPhase();
     const seat = uiSeat();

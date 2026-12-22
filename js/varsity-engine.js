@@ -3,7 +3,7 @@
   'use strict';
 
   const Cards = root.VarsityCards;
-  const SAVE_V = 11;
+  const SAVE_V = 12;
   const WEEKS = 12;
   const HAND_SIZE = 5;
   const ROUNDS_PER_WEEK = 5;
@@ -94,6 +94,7 @@
       state.players.forEach((_, i) => ensureCoachContestD6(state, i));
       tryFinishRollPhase(state);
     }
+    if (state.competeSub === 'boutResult') tryFinishBoutResultPhase(state);
     if (state.competeSub === 'score' && allScoreRollsDone(state)) tryFinishScorePhase(state);
   }
 
@@ -130,6 +131,9 @@
     if (!state || state.v >= SAVE_V) return;
     purgeLegacyEventCards(state);
     normalizeBuildFlags(state);
+    if (state.phase === 'compete' && state.competeSub === 'score' && state.lastRoundReveal) {
+      state._boutResultAck = (state.players || []).map(() => true);
+    }
     if (state.phase === 'compete' && !state.competeSub) state.competeSub = 'play';
     if (!state._revealAck) state._revealAck = (state.players || []).map(() => false);
     const rev = state.lastRoundReveal;
@@ -196,6 +200,37 @@
   function scoreRollsNeeded(sportId) {
     const art = sportArt(sportId);
     return art === 'basketball' ? 2 : 1;
+  }
+
+  function seatsInRoundBouts(state) {
+    const set = new Set();
+    ((state.lastRoundReveal && state.lastRoundReveal.bouts) || []).forEach((b) => {
+      set.add(b.a);
+      set.add(b.b);
+    });
+    return set;
+  }
+
+  function ensureBoutResultAck(state) {
+    if (!state._boutResultAck || state._boutResultAck.length !== state.players.length) {
+      state._boutResultAck = state.players.map(() => false);
+    }
+    return state;
+  }
+
+  function boutResultWaiting(state) {
+    if (state.competeSub !== 'boutResult') return [];
+    ensureBoutResultAck(state);
+    const inBout = seatsInRoundBouts(state);
+    return state.players.map((_, i) => i).filter((i) => inBout.has(i) && !state._boutResultAck[i]);
+  }
+
+  function tryFinishBoutResultPhase(state) {
+    if (state.competeSub !== 'boutResult') return;
+    if (boutResultWaiting(state).length) return;
+    const bouts = (state.lastRoundReveal && state.lastRoundReveal.bouts) || [];
+    if (bouts.some((b) => !b.scored)) state.competeSub = 'score';
+    else state.competeSub = 'reveal';
   }
 
   function pendingScoreBout(state, seat) {
@@ -797,7 +832,9 @@
     state.players.forEach((p) => { p._ready = false; });
     state.round += 1;
     state.lastRoundReveal = { round, bouts: revealBouts };
-    state.competeSub = revealBouts.some((b) => !b.scored) ? 'score' : 'reveal';
+    state._boutResultAck = state.players.map(() => false);
+    if (revealBouts.length && revealBouts.some((b) => !b.scored)) state.competeSub = 'boutResult';
+    else state.competeSub = revealBouts.length ? 'reveal' : 'play';
     state._revealAck = state.players.map(() => false);
     state._pendingEndWeek = state.round >= ROUNDS_PER_WEEK;
     if (state.competeSub === 'reveal' && !revealBouts.length) {
@@ -909,6 +946,10 @@
         return p.hand.length === HAND_SIZE && p._buildStashDone && p._buildDiscardUsed;
       }
       return false;
+    }
+    if (state.phase === 'compete' && state.competeSub === 'boutResult' && a.t === 'ackBoutResult') {
+      ensureBoutResultAck(state);
+      return seatsInRoundBouts(state).has(seat) && !state._boutResultAck[seat];
     }
     if (state.phase === 'compete' && state.competeSub === 'reveal' && a.t === 'ackReveal') {
       return !state._revealAck[seat];
@@ -1114,7 +1155,14 @@
   function apply(state, seat, a) {
     if (!legal(state, seat, a)) return { ok: false, error: 'Illegal move.' };
     if (state.phase === 'build') return applyBuildAction(state, seat, a);
-    if (state.phase === 'compete' && a.t === 'ackReveal') {
+    if (state.phase === 'compete' && state.competeSub === 'boutResult' && a.t === 'ackBoutResult') {
+      if (!seatsInRoundBouts(state).has(seat)) return { ok: false, error: 'You were not in this matchup.' };
+      ensureBoutResultAck(state);
+      state._boutResultAck[seat] = true;
+      tryFinishBoutResultPhase(state);
+      return { ok: true };
+    }
+    if (state.phase === 'compete' && state.competeSub === 'reveal' && a.t === 'ackReveal') {
       state._revealAck[seat] = true;
       if (state._revealAck.every(Boolean)) finishRoundReveal(state);
       return { ok: true };
@@ -1189,6 +1237,9 @@
       if (state.competeSub === 'reveal') {
         return state.players.map((_, i) => i).filter((i) => !state._revealAck[i]);
       }
+      if (state.competeSub === 'boutResult') {
+        return boutResultWaiting(state);
+      }
       if (state.competeSub === 'roll') {
         return state.players.map((_, i) => i).filter((i) => needsD6Roll(state, i));
       }
@@ -1209,6 +1260,9 @@
     }
     if (state.phase === 'compete' && state.competeSub === 'reveal') {
       out.push({ t: 'ackReveal' });
+    }
+    if (state.phase === 'compete' && state.competeSub === 'boutResult') {
+      out.push({ t: 'ackBoutResult' });
     }
     if (state.phase === 'compete' && state.competeSub === 'roll' && needsD6Roll(state, seat)) {
       out.push({ t: 'rollD6' });
@@ -1295,6 +1349,9 @@
     if (state.phase === 'compete' && state.competeSub === 'reveal') {
       return { t: 'ackReveal' };
     }
+    if (state.phase === 'compete' && state.competeSub === 'boutResult') {
+      return { t: 'ackBoutResult' };
+    }
     if (state.phase === 'compete' && state.competeSub === 'roll') {
       return { t: 'rollD6' };
     }
@@ -1320,6 +1377,10 @@
     }
     if (sub === 'reveal') {
       const a = { t: 'ackReveal' };
+      return legal(state, seat, a) ? apply(state, seat, a).ok : false;
+    }
+    if (sub === 'boutResult') {
+      const a = { t: 'ackBoutResult' };
       return legal(state, seat, a) ? apply(state, seat, a).ok : false;
     }
     if (sub === 'play' && !state.players[seat]._ready) {
