@@ -3,6 +3,7 @@
   'use strict';
   const E = window.MythvaleEngine;
   const F = window.MythvaleFactions;
+  const C = window.MythvaleCards;
   const app = document.querySelector('#app');
   const SAVE_KEY = 'mythvale.save';
   const ART = {
@@ -124,7 +125,7 @@
   }
 
   let G = null;
-  let ui = { tool: null, fromId: null, swapA: null, rulesOpen: false, setupPreviewSeat: 0 };
+  let ui = { tool: null, fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0 };
   let setup = {
     mode: 'ai',
     rivalCount: 1,
@@ -216,7 +217,7 @@
       return false;
     }
     G.moved = true;
-    ui = { tool: null, fromId: null, swapA: null };
+    ui = { tool: null, fromId: null, swapA: null, cardId: null, rulesOpen: ui.rulesOpen, setupPreviewSeat: ui.setupPreviewSeat };
     runAiTurns();
     save();
     render();
@@ -286,7 +287,7 @@
           <span class="mv-turn-peg" aria-hidden="true">2</span>
           <div class="mv-turn-step-body">
             <h3>Deeds</h3>
-            <p class="mv-turn-step-lead">Pick a tool, then tap highlighted hexes on the map.</p>
+            <p class="mv-turn-step-lead">Play a Vale card and/or pick a tool, then tap highlighted hexes on the map.</p>
             <div class="mv-ap-tray" aria-label="${s.apLeft} of ${max} action points left">
               ${apChips}<span class="mv-ap-count"><b>${s.apLeft}</b> / ${max} AP</span>
             </div>
@@ -305,6 +306,7 @@
       <div class="mv-turn-now blurb">${blurbHtml}</div>
       ${terrainKeyHtml()}
       ${ownershipKeyHtml(seat, s)}
+      ${valeHandHtml(seat, s)}
       ${actionsHtml}
     </section>`;
   }
@@ -424,9 +426,122 @@
     return bits.join('');
   }
 
+  function legalPlay(state, seat, cardId, fields) {
+    return E.legal(state, seat, { t: 'playCard', cardId, ...fields });
+  }
+
+  function cardPlayHighlights(state, seat, hl) {
+    if (ui.tool !== 'playCard' || !ui.cardId || !C) return;
+    const card = C.byId[ui.cardId];
+    if (!card) return;
+    const cid = ui.cardId;
+    const singleTile = [
+      'own_structure', 'own_forest', 'own_empty_adj_warrior', 'own_empty', 'own_ash', 'own_plains',
+      'own_forest_warrior', 'enemy_warrior', 'mountain_enemy', 'enemy_warrior_wild', 'water_empty',
+    ];
+    if (singleTile.includes(card.target)) {
+      state.tiles.forEach((t) => {
+        if (legalPlay(state, seat, cid, { tileId: t.id })) hl.add(t.id);
+      });
+      return;
+    }
+    if (card.target === 'adj_enemy_structure') {
+      if (ui.fromId == null) {
+        state.tiles.forEach((t) => {
+          if (t.piece && t.piece.seat === seat && t.piece.kind === 'warrior') {
+            const hits = E.neighbors(t).some((n) => {
+              const nt = E.tileAt(state, n.q, n.r);
+              return nt && legalPlay(state, seat, cid, { fromId: t.id, tileId: nt.id });
+            });
+            if (hits) hl.add(t.id);
+          }
+        });
+      } else {
+        hl.add(ui.fromId);
+        const from = state.tiles[ui.fromId];
+        if (from) {
+          E.neighbors(from).forEach((n) => {
+            const t = E.tileAt(state, n.q, n.r);
+            if (t && legalPlay(state, seat, cid, { fromId: ui.fromId, tileId: t.id })) hl.add(t.id);
+          });
+        }
+      }
+      return;
+    }
+    if (card.target === 'adj_enemy_warrior') {
+      if (ui.fromId == null) {
+        state.tiles.forEach((t) => {
+          if (t.piece && t.piece.seat === seat && t.piece.kind === 'warrior') {
+            const hits = E.neighbors(t).some((n) => {
+              const nt = E.tileAt(state, n.q, n.r);
+              return nt && legalPlay(state, seat, cid, { fromId: t.id, tileId: nt.id });
+            });
+            if (hits) hl.add(t.id);
+          }
+        });
+      } else {
+        hl.add(ui.fromId);
+        const from = state.tiles[ui.fromId];
+        if (from) {
+          E.neighbors(from).forEach((n) => {
+            const t = E.tileAt(state, n.q, n.r);
+            if (t && legalPlay(state, seat, cid, { fromId: ui.fromId, tileId: t.id })) hl.add(t.id);
+          });
+        }
+      }
+      return;
+    }
+  const twoHex = ['gleam_two', 'march_wild', 'undertow', 'smash'];
+  if (twoHex.includes(card.target)) {
+    if (ui.fromId == null) {
+      state.tiles.forEach((t) => {
+        if (t.piece && t.piece.seat === seat && t.piece.kind === 'warrior') {
+          const ok = state.tiles.some((dest) => dest.id !== t.id && legalPlay(state, seat, cid, { fromId: t.id, toId: dest.id }));
+          if (ok) hl.add(t.id);
+        }
+      });
+    } else {
+      hl.add(ui.fromId);
+      state.tiles.forEach((t) => {
+        if (legalPlay(state, seat, cid, { fromId: ui.fromId, toId: t.id })) hl.add(t.id);
+      });
+    }
+    return;
+  }
+  if (card.target === 'arrow_two') {
+    if (ui.fromId == null) {
+      state.tiles.forEach((t) => {
+        if (t.piece && t.piece.seat === seat && t.piece.kind === 'warrior') {
+          const ok = state.tiles.some((dest) => E.axialDist(t, dest) === 2 && legalPlay(state, seat, cid, { fromId: t.id, toId: dest.id }));
+          if (ok) hl.add(t.id);
+        }
+      });
+    } else {
+      hl.add(ui.fromId);
+      const from = state.tiles[ui.fromId];
+      state.tiles.forEach((t) => {
+        if (from && E.axialDist(from, t) === 2 && legalPlay(state, seat, cid, { fromId: ui.fromId, toId: t.id })) hl.add(t.id);
+      });
+    }
+    return;
+  }
+  if (card.target === 'glamour_swap') {
+    state.tiles.forEach((t) => {
+      if (!t.piece || t.piece.kind !== 'warrior') return;
+      if (ui.swapA == null) hl.add(t.id);
+      else if (t.id !== ui.swapA && legalPlay(state, seat, cid, { aId: ui.swapA, bId: t.id })) hl.add(t.id);
+    });
+    if (ui.swapA != null) hl.add(ui.swapA);
+  }
+  }
+
   function tileHighlights(state, seat) {
     const hl = new Set();
     const sel = ui.fromId;
+    if (ui.tool === 'playCard') {
+      cardPlayHighlights(state, seat, hl);
+      return hl;
+    }
     if (ui.tool === 'march' && sel != null) {
       const from = state.tiles[sel];
       if (from) {
@@ -663,8 +778,49 @@
         ? `Select your warrior for <b>${esc(ui.tool.replace(/_/g, ' '))}</b>.`
         : 'Tap a highlighted target.';
     }
+    if (ui.tool === 'playCard' && ui.cardId && C) {
+      const card = C.byId[ui.cardId];
+      if (!card) return 'Select a Vale card below.';
+      if (card.target === 'none') return `Play <b>${esc(card.name)}</b> (${card.cost} AP) — press <b>Play card</b> on the card.`;
+      if (card.target === 'glamour_swap') {
+        return ui.swapA == null
+          ? `<b>${esc(card.name)}</b>: tap the first warrior.`
+          : 'Tap the adjacent warrior to swap.';
+      }
+      const needsFrom = ['gleam_two', 'march_wild', 'undertow', 'smash', 'arrow_two', 'adj_enemy_warrior', 'adj_enemy_structure'].includes(card.target);
+      if (needsFrom && ui.fromId == null) return `<b>${esc(card.name)}</b> (${card.cost} AP): tap one of your highlighted warriors.`;
+      return `<b>${esc(card.name)}</b> — tap a highlighted hex.`;
+    }
     if (ui.tool) return `Using <b>${esc(ui.tool.replace(/_/g, ' '))}</b> — tap a highlighted hex.`;
-    return 'You are on <b>Deeds</b>: pick March, Muster, Build, or a special power below, then tap the map. When out of plans, <b>Close turn</b> for the Ledger.';
+    return 'You are on <b>Deeds</b>: play a Vale card, pick March, Muster, Build, or a special power, then tap the map. When out of plans, <b>Close turn</b> for the Ledger.';
+  }
+
+  function valeHandHtml(seat, s) {
+    if (!C || s.phase === 'over') return '';
+    const pile = s.players[seat]?.cards;
+    if (!pile) return '';
+    const hand = pile.hand || [];
+    const deckN = pile.deck?.length || 0;
+    const discN = pile.discard?.length || 0;
+    if (!hand.length) {
+      return `<section class="mv-hand panel" aria-label="Vale cards"><p class="mv-hand-kicker">Vale cards</p><p class="hint">Hand empty · ${deckN} in deck · ${discN} discarded</p></section>`;
+    }
+    const cards = hand.map((cid) => {
+      const card = C.byId[cid];
+      if (!card) return '';
+      const on = ui.tool === 'playCard' && ui.cardId === cid;
+      const afford = s.apLeft >= card.cost;
+      return `<button type="button" class="mv-vale-card${on ? ' on' : ''}${afford ? '' : ' broke'}" data-vale-card="${esc(cid)}" ${afford ? '' : 'disabled'}>
+        <img class="mv-vale-art" src="${C.artUrl(card)}" alt="" loading="lazy" width="132" height="184">
+        <span class="mv-vale-meta"><b>${esc(card.name)}</b><span class="mv-vale-cost">${card.cost} AP</span></span>
+        <span class="mv-vale-text">${esc(card.text)}</span>
+        ${card.target === 'none' ? `<span class="mv-vale-play-cta">Play card</span>` : ''}
+      </button>`;
+    }).join('');
+    return `<section class="mv-hand panel" aria-label="Vale cards">
+      <p class="mv-hand-kicker">Vale cards <span class="hint">· draw 1 each Omen · max 4 in hand · ${deckN} left</span></p>
+      <div class="mv-hand-row">${cards}</div>
+    </section>`;
   }
 
   function onHexClick(tileId) {
@@ -672,6 +828,39 @@
     const p = G.state.players[seat];
     if (G.state.phase === 'over' || !p || p.ai) return;
     const tile = G.state.tiles[tileId];
+
+    if (ui.tool === 'playCard' && ui.cardId && C) {
+      const card = C.byId[ui.cardId];
+      const cid = ui.cardId;
+      if (!card) return;
+      if (card.target === 'glamour_swap') {
+        if (ui.swapA == null) {
+          if (tile.piece && tile.piece.kind === 'warrior') ui.swapA = tileId;
+          else toast('Pick a warrior.');
+          render();
+          return;
+        }
+        act({ t: 'playCard', cardId: cid, aId: ui.swapA, bId: tileId });
+        return;
+      }
+      const two = ['gleam_two', 'march_wild', 'undertow', 'smash', 'arrow_two'];
+      const fromPick = ['adj_enemy_warrior', 'adj_enemy_structure', ...two];
+      if (fromPick.includes(card.target)) {
+        if (ui.fromId == null) {
+          if (tile.piece && tile.piece.seat === seat && tile.piece.kind === 'warrior') ui.fromId = tileId;
+          else toast('Select one of your warriors.');
+          render();
+          return;
+        }
+        const payload = { t: 'playCard', cardId: cid, fromId: ui.fromId };
+        if (two.includes(card.target)) payload.toId = tileId;
+        else payload.tileId = tileId;
+        act(payload);
+        return;
+      }
+      act({ t: 'playCard', cardId: cid, tileId });
+      return;
+    }
 
     if (!ui.tool) {
       ui.fromId = tileId;
@@ -865,6 +1054,23 @@
         ui.tool = btn.dataset.tool || null;
         ui.fromId = null;
         ui.swapA = null;
+        ui.cardId = null;
+        render();
+      });
+    });
+    app.querySelectorAll('[data-vale-card]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cid = btn.dataset.valeCard;
+        const card = C?.byId[cid];
+        if (!card) return;
+        if (card.target === 'none') {
+          act({ t: 'playCard', cardId: cid });
+          return;
+        }
+        ui.tool = 'playCard';
+        ui.cardId = cid;
+        ui.fromId = null;
+        ui.swapA = null;
         render();
       });
     });
@@ -975,7 +1181,7 @@
       toast('Each player needs a different people.');
       return;
     }
-    ui = { tool: null, fromId: null, rulesOpen: false, setupPreviewSeat: ui.setupPreviewSeat || 0 };
+    ui = { tool: null, fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: ui.setupPreviewSeat || 0 };
     G = { mode: 'local', gid: newId(), state: E.newGame({ players }), moved: false };
     runAiTurns();
     save();
@@ -991,7 +1197,7 @@
       state: data.state,
       moved: data.moved !== false,
     };
-    ui = { tool: null, fromId: null, rulesOpen: false, setupPreviewSeat: 0 };
+    ui = { tool: null, fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0 };
     save();
     syncGameUrl();
     runAiTurns();
@@ -1015,7 +1221,7 @@
     G = null;
     syncGameUrl();
     const prevPreview = ui.setupPreviewSeat || 0;
-    ui = { tool: null, fromId: null, rulesOpen: false, setupPreviewSeat: prevPreview };
+    ui = { tool: null, fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: prevPreview };
     const saved = loadSave();
     const canResume = !!saved;
     const mode = ['ai', 'local', 'online'].includes(setup.mode) ? setup.mode : 'ai';

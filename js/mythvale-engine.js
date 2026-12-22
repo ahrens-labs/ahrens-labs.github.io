@@ -3,7 +3,8 @@
   'use strict';
 
   const Factions = root.MythvaleFactions;
-  const SAVE_V = 5;
+  const Cards = root.MythvaleCards;
+  const SAVE_V = 6;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
@@ -262,6 +263,12 @@
     if (toTile.terrain === 'mountain') dRoll += 1;
     if (toTile.terrain === 'forest' && state.players[def.seat].factionId === 'elf') dRoll += 1;
     if (toTile.terrain === 'forest' && state.players[attackerSeat].factionId === 'elf') aRoll += 1;
+    if (state.players[attackerSeat].factionState?.battleBuff) {
+      aRoll += 1;
+      state.players[attackerSeat].factionState.battleBuff = false;
+    }
+    if (fromTile && fromTile.markers?.elfVeil) aRoll += 1;
+    if (toTile.markers?.elfVeil && def.seat === toTile.piece.seat) dRoll += 1;
     state.lastBattle = { aRoll, dRoll, atk: attackerSeat, def: def.seat, tileId: toTile.id };
     if (aRoll > dRoll) {
       removeWarrior(state, toTile, attackerSeat);
@@ -279,6 +286,7 @@
     const from = state.tiles[fromId];
     const to = state.tiles[toId];
     if (!from || !to || !from.piece || from.piece.kind !== 'warrior' || from.piece.seat !== seat) return false;
+    if (from.markers?.snare) return false;
     if (!neighbors(from).some((n) => n.q === to.q && n.r === to.r)) return false;
     if (to.piece && to.piece.kind === 'structure') return false;
     if (to.terrain === 'water') {
@@ -366,6 +374,20 @@
         log(state, seat, 'Prophesy whispered (+1 supply).');
       }
     }
+    if (p.factionState.nextTurnApBonus) {
+      state.apLeft += p.factionState.nextTurnApBonus;
+      state.apMax += p.factionState.nextTurnApBonus;
+      p.factionState.nextTurnApBonus = 0;
+    }
+    p.factionState.battleBuff = false;
+    if (Cards) {
+      Cards.ensurePiles(state);
+      Cards.drawCards(state, seat, 1);
+    }
+    state.tiles.forEach((t) => {
+      if (t.markers?.snare && t.piece && t.piece.seat === seat) delete t.markers.snare;
+      if (t.markers?.elfVeil && t.piece && t.piece.seat === seat) delete t.markers.elfVeil;
+    });
   }
 
   function scoreFaction(state, seat) {
@@ -494,8 +516,224 @@
       const next = LEGACY_TERRAIN[t.terrain];
       if (next) t.terrain = next;
     });
+    if (Cards && state.players) {
+      state.players.forEach((p, i) => {
+        if (!p.cards) {
+          p.cards = Cards.newPile(p.factionId, state);
+          Cards.drawCards(state, i, 2);
+        }
+      });
+    }
     state.v = SAVE_V;
     return state;
+  }
+
+  function runCardEffect(state, seat, card, action, dry) {
+    const p = state.players[seat];
+    const tile = action.tileId != null ? state.tiles[action.tileId] : null;
+    const from = action.fromId != null ? state.tiles[action.fromId] : null;
+    const to = action.toId != null ? state.tiles[action.toId] : null;
+    const eff = card.effect;
+    if (eff === 'hoard_gems') {
+      if (!tile || !tile.piece || tile.piece.subtype !== 'hoard' || tile.piece.seat !== seat) return dry ? false : { ok: false, error: 'Need your Hoard.' };
+      if (!dry) tile.piece.gems = Math.min(6, (tile.piece.gems || 0) + (card.amount || 1));
+      return true;
+    }
+    if (eff === 'structure_shield') {
+      if (!tile || !tile.piece || tile.piece.kind !== 'structure' || tile.piece.seat !== seat) return dry ? false : { ok: false, error: 'Need your structure.' };
+      if (!dry) tile.piece.shield = (tile.piece.shield || 0) + (card.amount || 1);
+      return true;
+    }
+    if (eff === 'bless_forest') {
+      if (!tile || tile.terrain !== 'forest' || tile.owner !== seat) return dry ? false : { ok: false, error: 'Need your forest.' };
+      if (!dry) tile.markers.blessing = true;
+      return true;
+    }
+    if (eff === 'sparkle') {
+      if (!tile || tile.terrain !== 'plains' || tile.owner !== seat) return dry ? false : { ok: false, error: 'Need your plains.' };
+      if (!dry) tile.markers.sparkle = true;
+      return true;
+    }
+    if (eff === 'muster_free') {
+      if (!tile || !emptyHex(tile) || tile.owner !== seat || tile.terrain === 'water') return dry ? false : { ok: false, error: 'Need empty owned hex.' };
+      if (!forcesAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to warriors.' };
+      if (!dry) {
+        tile.piece = { kind: 'warrior', seat };
+        log(state, seat, 'Healing Hoof mustered a warrior.');
+      }
+      return true;
+    }
+    if (eff === 'place_ash') {
+      if (!tile || !emptyHex(tile) || tile.owner !== seat) return dry ? false : { ok: false, error: 'Need empty owned hex.' };
+      if (!dry) tile.markers.ash = true;
+      return true;
+    }
+    if (eff === 'kindle_ash') {
+      if (!tile || !tile.markers.ash || tile.piece) return dry ? false : { ok: false, error: 'Need ash on empty hex.' };
+      if (!dry) {
+        delete tile.markers.ash;
+        tile.piece = { kind: 'warrior', seat };
+        setOwner(tile, seat);
+      }
+      return true;
+    }
+    if (eff === 'gain_ap') {
+      if (!dry) {
+        state.apLeft += card.amount || 1;
+        state.apMax += card.amount || 1;
+      }
+      return true;
+    }
+    if (eff === 'draw') {
+      if (!dry && Cards) Cards.drawCards(state, seat, card.amount || 1);
+      return true;
+    }
+    if (eff === 'riddle') {
+      if (!dry) p.factionState.riddles = (p.factionState.riddles || 0) + (card.amount || 1);
+      return true;
+    }
+    if (eff === 'supply') {
+      if (!dry) p.factionState.supplies = (p.factionState.supplies || 0) + (card.amount || 1);
+      return true;
+    }
+    if (eff === 'next_turn_ap') {
+      if (!dry) p.factionState.nextTurnApBonus = (p.factionState.nextTurnApBonus || 0) + (card.amount || 1);
+      return true;
+    }
+    if (eff === 'battle_buff') {
+      if (!dry) p.factionState.battleBuff = true;
+      return true;
+    }
+    if (eff === 'forest_buff') {
+      if (!tile || !tile.piece || tile.piece.seat !== seat || tile.terrain !== 'forest') return dry ? false : { ok: false, error: 'Your warrior on forest.' };
+      if (!dry) tile.markers.elfVeil = true;
+      return true;
+    }
+    if (eff === 'snare') {
+      if (!tile || !tile.piece || tile.piece.kind !== 'warrior' || tile.piece.seat === seat) return dry ? false : { ok: false, error: 'Enemy warrior.' };
+      if (!dry) tile.markers.snare = true;
+      return true;
+    }
+    if (eff === 'glory_if_wild') {
+      const n = state.tiles.filter((t) => t.terrain === 'wild' && t.piece && t.piece.kind === 'warrior' && t.piece.seat === seat).length;
+      if (n < 1) return dry ? false : { ok: false, error: 'Need a warrior on wild hex.' };
+      if (!dry) { p.glory += 1; log(state, seat, 'War Cry +1 Glory.'); checkWin(state); }
+      return true;
+    }
+    if (eff === 'glory_if_ash') {
+      const n = state.tiles.filter((t) => t.markers.ash).length;
+      if (n < (card.amount || 2)) return dry ? false : { ok: false, error: `Need ${card.amount || 2}+ Ash markers.` };
+      if (!dry) { p.glory += 1; log(state, seat, 'Solar Wash +1 Glory.'); checkWin(state); }
+      return true;
+    }
+    if (eff === 'glory_if_pass') {
+      const n = state.tiles.filter((t) => t.markers.pass && t.owner === seat).length;
+      if (n < 1) return dry ? false : { ok: false, error: 'Need a pass you own.' };
+      if (!dry) { p.glory += 2; log(state, seat, 'Pass Toll +2 Glory.'); checkWin(state); }
+      return true;
+    }
+    if (eff === 'burn_structure') {
+      if (!from || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Select your warrior.' };
+      if (!tile || !tile.piece || tile.piece.kind !== 'structure' || tile.piece.seat === seat) return dry ? false : { ok: false, error: 'Enemy structure adjacent.' };
+      if (!neighbors(from).some((n) => n.q === tile.q && n.r === tile.r)) return dry ? false : { ok: false, error: 'Not adjacent.' };
+      if ((tile.piece.shield || 0) > 0) return dry ? false : { ok: false, error: 'Structure has shield.' };
+      if (!dry) { tile.piece = null; log(state, seat, 'Scrap Bomb destroyed a structure.'); }
+      return true;
+    }
+    if (eff === 'remove_warrior') {
+      if (!tile || !tile.piece || tile.piece.kind !== 'warrior' || tile.piece.seat === seat) return dry ? false : { ok: false, error: 'Need enemy warrior.' };
+      if (card.target === 'mountain_enemy' && tile.terrain !== 'mountain') return dry ? false : { ok: false, error: 'Target must be on mountain.' };
+      if (card.target === 'enemy_warrior_wild' && tile.terrain !== 'wild') return dry ? false : { ok: false, error: 'Target must be on wild.' };
+      if (!dry) removeWarrior(state, tile, seat);
+      return true;
+    }
+    if (eff === 'arrow_shot') {
+      if (!from || !to || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your warrior.' };
+      if (axialDist(from, to) !== 2) return dry ? false : { ok: false, error: 'Two hexes away.' };
+      if (!to.piece || to.piece.kind !== 'warrior' || to.piece.seat === seat) return dry ? false : { ok: false, error: 'Enemy at range.' };
+      if (!dry) removeWarrior(state, to, seat);
+      return true;
+    }
+    if (eff === 'smash') {
+      if (!from || !to || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your warrior adjacent to enemy.' };
+      if (!neighbors(from).some((n) => n.q === to.q && n.r === to.r)) return dry ? false : { ok: false, error: 'Not adjacent.' };
+      if (!to.piece || to.piece.kind !== 'warrior' || to.piece.seat === seat) return dry ? false : { ok: false, error: 'Enemy warrior.' };
+      if (!dry) removeWarrior(state, to, seat);
+      return true;
+    }
+    if (eff === 'tentacle') {
+      if (!tile || tile.terrain !== 'water') return dry ? false : { ok: false, error: 'Need water.' };
+      if (!krakenHasTentaclePath(state, seat, tile)) return dry ? false : { ok: false, error: 'Extend from tentacle or pool.' };
+      if (!dry) { tile.markers.tentacle = true; tile.owner = seat; }
+      return true;
+    }
+    if (eff === 'undertow') {
+      const victim = to;
+      if (!from || !victim || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your warrior.' };
+      if (!neighbors(from).some((n) => n.q === victim.q && n.r === victim.r)) return dry ? false : { ok: false, error: 'Adjacent shore target.' };
+      if (!coastal(victim, state)) return dry ? false : { ok: false, error: 'Coastal hex.' };
+      if (!victim.piece || victim.piece.kind !== 'warrior' || victim.piece.seat === seat) return dry ? false : { ok: false, error: 'Enemy on shore.' };
+      const waterN = neighbors(victim).map((n) => tileAt(state, n.q, n.r)).find((t) => t && t.terrain === 'water' && emptyHex(t));
+      if (!waterN) return dry ? false : { ok: false, error: 'No open water beside them.' };
+      if (!dry) {
+        const pulled = victim.piece;
+        victim.piece = null;
+        if (waterN.markers.tentacle) waterN.piece = pulled;
+        else log(state, seat, 'Undertow drowned a warrior.');
+      }
+      return true;
+    }
+    if (eff === 'glamour_swap') {
+      const a = state.tiles[action.aId];
+      const b = state.tiles[action.bId];
+      if (!a || !b || !a.piece || !b.piece || a.piece.kind !== 'warrior' || b.piece.kind !== 'warrior') return dry ? false : { ok: false, error: 'Two warriors.' };
+      if (!neighbors(a).some((n) => n.q === b.q && n.r === b.r)) return dry ? false : { ok: false, error: 'Adjacent warriors.' };
+      if (!dry) { const pa = a.piece; a.piece = b.piece; b.piece = pa; }
+      return true;
+    }
+    if (eff === 'gleam_n') {
+      if (!from || !to || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your warrior in forest.' };
+      if (from.terrain !== 'forest' || to.terrain !== 'forest') return dry ? false : { ok: false, error: 'Forest path only.' };
+      if (axialDist(from, to) > (card.amount || 2) || axialDist(from, to) < 1) return dry ? false : { ok: false, error: 'Up to 2 forest steps.' };
+      if (!dry) {
+        if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
+          const b = battle(state, seat, from, to);
+          if (!b.ok) return b;
+        }
+        from.piece = null;
+        to.piece = { kind: 'warrior', seat };
+        setOwner(to, seat);
+      }
+      return true;
+    }
+    if (eff === 'march_wild_free') {
+      if (!from || !to || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your warrior.' };
+      if (to.terrain !== 'wild' || !canMarchTo(state, seat, from.id, to.id)) return dry ? false : { ok: false, error: 'Illegal wild march.' };
+      if (!dry) {
+        if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
+          const b = battle(state, seat, from, to);
+          if (!b.ok) return b;
+        }
+        from.piece = null;
+        to.piece = { kind: 'warrior', seat };
+        setOwner(to, seat);
+      }
+      return true;
+    }
+    if (eff === 'wing_gust') {
+      if (!from || !tile || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your adjacent warrior.' };
+      if (!tile.piece || tile.piece.kind !== 'warrior' || tile.piece.seat === seat) return dry ? false : { ok: false, error: 'Adjacent enemy warrior.' };
+      if (!neighbors(from).some((n) => n.q === tile.q && n.r === tile.r)) return dry ? false : { ok: false, error: 'Not adjacent.' };
+      const behind = neighbors(tile).map((n) => tileAt(state, n.q, n.r)).find((nt) => nt && emptyHex(nt) && neighbors(from).every((nf) => nf.q !== nt.q || nf.r !== nt.r));
+      if (!dry) {
+        if (behind) {
+          behind.piece = tile.piece;
+          tile.piece = null;
+        } else removeWarrior(state, tile, seat);
+      }
+      return true;
+    }
+    return dry ? false : { ok: false, error: 'Card not implemented.' };
   }
 
   function newGame(cfg) {
@@ -577,6 +815,12 @@
       }
     }
     markPasses(state);
+    if (Cards) {
+      state.players.forEach((pl, i) => {
+        pl.cards = Cards.newPile(pl.factionId, state);
+        Cards.drawCards(state, i, 2);
+      });
+    }
     refreshTurn(state, 0);
     return state;
   }
@@ -600,6 +844,14 @@
 
   function legal(state, seat, action) {
     return apply(state, seat, action, true);
+  }
+
+  function legalCard(state, seat, cardId, payload) {
+    if (!Cards) return false;
+    const r = Cards.execute(state, seat, cardId, payload || { cardId }, true, {
+      affordAp, spendAp, log, runCardEffect,
+    });
+    return r === true;
   }
 
   function apply(state, seat, action, dry) {
@@ -953,6 +1205,13 @@
       return dry ? true : { ok: true };
     }
 
+    if (t === 'playCard') {
+      if (!Cards) return dry ? false : { ok: false, error: 'Cards unavailable.' };
+      return Cards.execute(state, seat, action.cardId, action, dry, {
+        affordAp, spendAp, log, runCardEffect,
+      });
+    }
+
     if (t === 'arrow_shot' && fid === 'elf') {
       const from = state.tiles[action.fromId];
       const to = state.tiles[action.toId];
@@ -1006,7 +1265,79 @@
     return acts;
   }
 
+  function aiTryPlayCard(state, seat) {
+    const hand = state.players[seat]?.cards?.hand || [];
+    for (const cid of hand) {
+      const card = Cards?.byId[cid];
+      if (!card || state.apLeft < card.cost) continue;
+      if (card.target === 'none' && legalCard(state, seat, cid, { cardId: cid })) {
+        return { t: 'playCard', cardId: cid };
+      }
+      const single = [
+        'own_structure', 'own_forest', 'own_empty_adj_warrior', 'own_empty', 'own_ash', 'own_plains',
+        'own_forest_warrior', 'enemy_warrior', 'mountain_enemy', 'enemy_warrior_wild', 'water_empty',
+      ];
+      if (single.includes(card.target)) {
+        for (const t of state.tiles) {
+          if (legalCard(state, seat, cid, { cardId: cid, tileId: t.id })) {
+            return { t: 'playCard', cardId: cid, tileId: t.id };
+          }
+        }
+      }
+      if (card.target === 'adj_enemy_warrior' || card.target === 'adj_enemy_structure') {
+        for (const from of state.tiles) {
+          if (!from.piece || from.piece.seat !== seat || from.piece.kind !== 'warrior') continue;
+          for (const n of neighbors(from)) {
+            const nt = tileAt(state, n.q, n.r);
+            if (nt && legalCard(state, seat, cid, { cardId: cid, fromId: from.id, tileId: nt.id })) {
+              return { t: 'playCard', cardId: cid, fromId: from.id, tileId: nt.id };
+            }
+          }
+        }
+      }
+      const two = ['gleam_two', 'march_wild', 'undertow', 'smash'];
+      if (two.includes(card.target)) {
+        for (const from of state.tiles) {
+          if (!from.piece || from.piece.seat !== seat || from.piece.kind !== 'warrior') continue;
+          for (const dest of state.tiles) {
+            if (dest.id === from.id) continue;
+            if (legalCard(state, seat, cid, { cardId: cid, fromId: from.id, toId: dest.id })) {
+              return { t: 'playCard', cardId: cid, fromId: from.id, toId: dest.id };
+            }
+          }
+        }
+      }
+      if (card.target === 'arrow_two') {
+        for (const from of state.tiles) {
+          if (!from.piece || from.piece.seat !== seat || from.piece.kind !== 'warrior') continue;
+          for (const dest of state.tiles) {
+            if (axialDist(from, dest) !== 2) continue;
+            if (legalCard(state, seat, cid, { cardId: cid, fromId: from.id, toId: dest.id })) {
+              return { t: 'playCard', cardId: cid, fromId: from.id, toId: dest.id };
+            }
+          }
+        }
+      }
+      if (card.target === 'glamour_swap') {
+        for (let i = 0; i < state.tiles.length; i++) {
+          const a = state.tiles[i];
+          if (!a.piece || a.piece.kind !== 'warrior') continue;
+          for (let j = i + 1; j < state.tiles.length; j++) {
+            const b = state.tiles[j];
+            if (!b.piece || b.piece.kind !== 'warrior') continue;
+            if (legalCard(state, seat, cid, { cardId: cid, aId: a.id, bId: b.id })) {
+              return { t: 'playCard', cardId: cid, aId: a.id, bId: b.id };
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   function aiChoose(state, seat) {
+    const cardAct = aiTryPlayCard(state, seat);
+    if (cardAct) return cardAct;
     if (state.apLeft > 0) {
       for (const tile of state.tiles) {
         if (legal(state, seat, { t: 'muster', tileId: tile.id })) return { t: 'muster', tileId: tile.id };
@@ -1063,6 +1394,7 @@
     refreshLines,
     gleamPathExists,
     forcesAdjacent,
+    legalCard,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.MythvaleEngine = api;

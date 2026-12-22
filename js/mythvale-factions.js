@@ -179,7 +179,11 @@
     },
     {
       title: 'Your long turn',
-      body: 'Each turn has three steps on the turn ladder under the map: Omen (your people’s powers refresh at the start), Deeds (spend action points — costs in parentheses on the buttons), Ledger (press Close turn to tally Glory and pass the vale). Basics: Muster (1+ AP) on an empty owned hex next to your warriors; March (1+ AP) one hex — fight if you enter an enemy; Build (2 AP) your structure on the right terrain. Water cannot be marched onto.',
+      body: 'Each turn has three steps on the turn ladder under the map: Omen (your people’s powers refresh at the start — you also draw one Vale card), Deeds (spend action points — costs in parentheses on the buttons), Ledger (press Close turn to tally Glory and pass the vale). Basics: Muster (1+ AP) on an empty owned hex next to your warriors; March (1+ AP) one hex — fight if you enter an enemy; Build (2 AP) your structure on the right terrain. Water cannot be marched onto.',
+    },
+    {
+      title: 'Vale cards',
+      body: 'Each people has its own deck of illustrated Vale cards (max 4 in hand). Tap a card under the map, pay its AP cost, and follow the targeting hints — many cards echo your people’s powers in surprising ways. Played cards go to your discard pile and recycle when the deck empties.',
     },
     {
       title: 'Fighting & owning land',
