@@ -35,6 +35,40 @@
   const playUrl = () => (nav()?.gamePaths(GAME_ID)?.play || '/mythvale');
   const topTabs = (active) => (nav() ? nav().tabs(GAME_ID, active) : '');
 
+  /** Shareable URL for this match (reload / resume from Your games). */
+  function gameShareUrl() {
+    if (!G?.gid) return '';
+    const q = `?local=${encodeURIComponent(G.gid)}`;
+    try {
+      return new URL(`${playUrl()}${q}`, location.origin).href;
+    } catch {
+      return `${playUrl()}${q}`;
+    }
+  }
+
+  function syncGameUrl() {
+    if (!history.replaceState || nav()?.isRulesPath(GAME_ID)) return;
+    if (G && G.gid) {
+      const q = `?local=${encodeURIComponent(G.gid)}`;
+      if (location.search !== q) history.replaceState(null, '', location.pathname + q);
+      return;
+    }
+    if (new URLSearchParams(location.search).has('local')) {
+      history.replaceState(null, '', location.pathname);
+    }
+  }
+
+  async function copyGameLink() {
+    const url = gameShareUrl();
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('Match link copied — open it on this device to resume.');
+    } catch {
+      toast(`Match link: <code>${esc(url)}</code>`, 5000);
+    }
+  }
+
   const topRow = (extra = '') =>
     `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby">← <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${extra}</div>`;
 
@@ -703,6 +737,16 @@
       ? `<p class="hint">Last battle: ${s.lastBattle.aRoll} vs ${s.lastBattle.dRoll}</p>`
       : '';
 
+    const share = gameShareUrl();
+    const gameLink = share
+      ? `<div class="mv-game-link panel gh-card">
+        <b>Match link</b>
+        <p class="hint">Bookmark or copy to reopen this game on this browser.</p>
+        <p class="mv-game-link-row"><code>${esc(share)}</code>
+        <button type="button" class="btn sm" data-copy-link>Copy</button></p>
+      </div>`
+      : '';
+
     return `${playTopbar()}<div class="mv-app"><div class="mv-meters">
       <div class="meter"><b>Players</b><span>${s.players.length}</span></div>
       <div class="meter"><b>Your people</b><span>${fac ? `${fac.icon} ${esc(fac.name)}` : '—'}</span></div>
@@ -726,6 +770,7 @@
           ${factionCard(seat)}
         </div>
         <div class="mv-faction-card"><h3>Standings</h3><div class="mv-roster">${rosterHtml()}</div></div>
+        ${gameLink}
         <div class="log-box"><b>Chronicle</b><ul>${(s.log || []).slice(-10).reverse().map((l) => {
           const who = s.players[l.seat];
           return `<li>${esc(who?.name || '?')}: ${esc(l.msg)}</li>`;
@@ -768,6 +813,8 @@
     }
     const again = app.querySelector('[data-act="again"]');
     if (again) again.onclick = () => showSetup();
+    const copyLink = app.querySelector('[data-copy-link]');
+    if (copyLink) copyLink.onclick = () => { copyGameLink(); };
     const openRules = app.querySelector('[data-open-rules]');
     if (openRules) openRules.onclick = () => { ui.rulesOpen = true; render(); };
     const overlay = app.querySelector('.mv-modal-overlay');
@@ -790,6 +837,7 @@
   function render() {
     if (!G) return showSetup();
     runAiTurns();
+    syncGameUrl();
     app.innerHTML = renderPlay();
     bindPlay();
     save();
@@ -854,6 +902,7 @@
     G = { mode: 'local', gid: newId(), state: E.newGame({ players }), moved: false };
     runAiTurns();
     save();
+    syncGameUrl();
     render();
   }
 
@@ -866,6 +915,7 @@
     };
     ui = { tool: null, fromId: null, rulesOpen: false, setupPreviewSeat: 0 };
     save();
+    syncGameUrl();
     runAiTurns();
     render();
   }
@@ -885,6 +935,7 @@
 
   function showSetup() {
     G = null;
+    syncGameUrl();
     const prevPreview = ui.setupPreviewSeat || 0;
     ui = { tool: null, fromId: null, rulesOpen: false, setupPreviewSeat: prevPreview };
     const saved = loadSave();
@@ -981,9 +1032,17 @@
     }
     const localId = params.get('local');
     if (localId && /^[a-z0-9]{4,40}$/i.test(localId)) {
+      const fromShelf = window.BoardSaves?.getLocal('mythvale', localId);
+      if (validSave(fromShelf)) {
+        startFrom(fromShelf);
+        return;
+      }
       const here = loadSave();
-      if (here && here.gid === localId) startFrom(here);
-      else if (window.BoardSaves) {
+      if (here && here.gid === localId) {
+        startFrom(here);
+        return;
+      }
+      if (window.BoardSaves) {
         app.innerHTML = '<p class="muted" style="text-align:center;margin:3rem;color:#f0e6d0">Loading your match…</p>';
         window.BoardSaves.load('mythvale', localId).then((g) => {
           if (validSave(g)) startFrom(g);

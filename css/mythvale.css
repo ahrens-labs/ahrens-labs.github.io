@@ -154,6 +154,16 @@ body {
   display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 0.72rem; margin: 0.35rem 0 0; opacity: 0.85;
 }
 .mv-terrain-key span { white-space: nowrap; }
+
+.mv-game-link { padding: 0.65rem 0.75rem; font-size: 0.82rem; }
+.mv-game-link b { display: block; margin-bottom: 0.25rem; font-size: 0.88rem; }
+.mv-game-link-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0.35rem 0 0;
+}
+.mv-game-link-row code {
+  flex: 1 1 12rem; font-size: 0.72rem; word-break: break-all;
+  padding: 0.35rem 0.5rem; border-radius: 8px; background: rgba(26, 15, 46, 0.06);
+}
 .blurb { margin: 0 0 0.65rem; font-size: 0.94rem; }
 .blurb.muted { opacity: 0.75; }
 .hint { font-size: 0.82rem; opacity: 0.8; margin: 0.35rem 0; }
