@@ -277,13 +277,21 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     (ROOT / "img" / "varsity" / "card-src").mkdir(parents=True, exist_ok=True)
     players_only = "--players-only" in sys.argv
+    coaches_only = "--coaches-only" in sys.argv
     fresh_players = "--fresh-players" in sys.argv
+    only_id = None
+    if "--only" in sys.argv:
+        only_id = sys.argv[sys.argv.index("--only") + 1]
     cards = parse_cards()
     if players_only:
         cards = [c for c in cards if c.ctype == "player"]
+    if coaches_only:
+        cards = [c for c in cards if c.ctype == "coach"]
+    if only_id:
+        cards = [c for c in cards if c.cid == only_id]
     ill_count = 0
     for spec in cards:
-        if find_illustration(spec.cid) and not (fresh_players and spec.ctype == "player"):
+        if spec.ctype != "player" and find_illustration(spec.cid) and not fresh_players:
             ill_count += 1
         out = OUT / f"{spec.cid}.webp"
         render_card(spec, fresh_player=fresh_players).save(out, "WEBP", quality=92, method=6)

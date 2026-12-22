@@ -1,5 +1,5 @@
 {
-  "style": "High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border",
+  "style": "High quality stylized cartoon illustration matching Varsity Cup high school sports cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border",
   "size": "1:1",
   "cards": [
     {
@@ -1150,121 +1150,121 @@
       "id": "co_hc",
       "name": "Victor Hale",
       "type": "coach",
-      "prompt": "Victor Hale, Victor Hale, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Victor Hale, man head coach in 50s, silver temples, gray whistle, navy varsity jacket with gold trim, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_off",
       "name": "Darnell Reese",
       "type": "coach",
-      "prompt": "Darnell Reese, Darnell Reese, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, American tackle football (also girls touch football with flag belt) context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Darnell Reese, Black man offensive coordinator, headset, football coach jacket, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_hoops",
       "name": "Lena Cho",
       "type": "coach",
-      "prompt": "Lena Cho, Lena Cho, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, boys basketball (also girls basketball) context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Lena Cho, Asian woman basketball coach, black hair bun, orange and navy warm-up jacket, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_pitch",
       "name": "Tom Giordano",
       "type": "coach",
-      "prompt": "Tom Giordano, Tom Giordano, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, boys baseball (also girls softball) context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Tom Giordano, Italian-American man pitching coach, baseball cap, chew gum smile, diamond sports jacket, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_soc",
       "name": "Ana Marquez",
       "type": "coach",
-      "prompt": "Ana Marquez, Ana Marquez, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, boys soccer (also girls soccer) context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Ana Marquez, Latina woman soccer coach, dark curly hair, green coach polo, arms crossed kindly, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_vb",
       "name": "Heather Pike",
       "type": "coach",
-      "prompt": "Heather Pike, Heather Pike, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, girls volleyball context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Heather Pike, woman volleyball coach, blonde bob, navy polo, whistle on lanyard, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_track",
       "name": "Marcus Yee",
       "type": "coach",
-      "prompt": "Marcus Yee, Marcus Yee, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, boys track and field (also girls track) context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Marcus Yee, Asian man sprint coach, stopwatch, fluorescent track jacket, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_xc",
       "name": "Irene Falk",
       "type": "coach",
-      "prompt": "Irene Falk, Irene Falk, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, boys cross country (also girls cross country) context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Irene Falk, woman cross country coach in her 40s, auburn hair in ponytail, fair skin, teal and purple track jacket, holding stopwatch, encouraging smile, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_mat",
       "name": "Bruno Kaczmarek",
       "type": "coach",
-      "prompt": "Bruno Kaczmarek, Bruno Kaczmarek, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, boys wrestling context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Bruno Kaczmarek, stocky man wrestling coach, mat tape on hand, dark singlet-style coach top, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_gym",
       "name": "Sylvia Tran",
       "type": "coach",
-      "prompt": "Sylvia Tran, Sylvia Tran, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, girls gymnastics context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Sylvia Tran, Vietnamese woman gymnastics coach, neat black hair, purple leotard-style coach jacket, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_cheer",
       "name": "Jess Monroe",
       "type": "coach",
-      "prompt": "Jess Monroe, Jess Monroe, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, high school cheerleading context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Jess Monroe, energetic woman spirit coach, ponytail, megaphone tucked under arm, red and gold, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_rival",
       "name": "Pat Nolan",
       "type": "coach",
-      "prompt": "Pat Nolan, Pat Nolan, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Pat Nolan, man film analyst coach, tablet and headphones, sly grin, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_recruit",
       "name": "Dana Ortiz",
       "type": "coach",
-      "prompt": "Dana Ortiz, Dana Ortiz, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Dana Ortiz, woman recruiting coordinator, clipboard, business-casual athletic wear, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_ad",
       "name": "Frank Calder",
       "type": "coach",
-      "prompt": "Frank Calder, Frank Calder, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Frank Calder, man athletic director, tie with school logo pin, blazer over polo, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_trainer",
       "name": "Dr. Kim Park",
       "type": "coach",
-      "prompt": "Dr. Kim Park, Dr. Kim Park, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Dr. Kim Park, Korean woman athletic trainer, short hair, medical kit strap, purple staff polo, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_scout",
       "name": "Ray Delgado",
       "type": "coach",
-      "prompt": "Ray Delgado, Ray Delgado, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Ray Delgado, man video scout, camcorder on shoulder, khaki scout vest, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_captain",
       "name": "Aiden Cruz",
       "type": "coach",
-      "prompt": "Aiden Cruz, Aiden Cruz, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Aiden Cruz, young Latino man player-captain mentor, captain patch, friendly, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_halftime",
       "name": "Mo Watkins",
       "type": "coach",
-      "prompt": "Mo Watkins, Mo Watkins, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Mo Watkins, Black woman halftime coach with whiteboard marker, energetic, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_legacy",
       "name": "Gloria Marsh",
       "type": "coach",
-      "prompt": "Gloria Marsh, Gloria Marsh, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Gloria Marsh, older woman legacy coach, glasses, warm sweater over polo, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     },
     {
       "id": "co_youth",
       "name": "Tyler James",
       "type": "coach",
-      "prompt": "Tyler James, Tyler James, adult high school coach on sidelines, friendly authoritative look, clipboard or headset optional, polo or jacket in team colors, any high school sport context, chest-up portrait. High quality cartoon illustration, thick clean outlines, soft cel shading, bright natural colors, realistic human teenage proportions, natural skin tones and hair, friendly approachable faces, teenage high school varsity sports theme, single clear focal subject, plain soft blue-gray gradient background only, modern mobile game trading card art, no text, no logos, no words, no watermark, no border"
+      "prompt": "Chest-up portrait of Tyler James, young man JV pipeline coach, baseball cap backward, gym shorts and polo, adult high school coach on sidelines, authoritative but kind. High quality stylized cartoon illustration matching Varsity Cup teen athlete cards: thick clean outlines, soft cel shading, bright natural colors, simplified expressive features, NOT photorealistic, NOT photographic, NOT 3D render, friendly approachable face, plain soft blue-gray gradient background only, modern mobile game trading card portrait, no text, no logos, no watermark, no border"
     }
   ]
 }
