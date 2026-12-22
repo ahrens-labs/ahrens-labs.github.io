@@ -1572,19 +1572,21 @@
     if (G.state.phase === 'compete') queueDicePrompt();
 
     const revealAck = app.querySelector('[data-reveal="ack"]');
-    if (revealAck) revealAck.onclick = () => {
-      if (isPassAndPlay()) {
-        while (E.waitingOn(G.state).length) {
-          const who = E.waitingOn(G.state)[0];
-          const r = E.apply(G.state, who, { t: 'ackReveal' });
-          if (!r.ok) break;
+    if (revealAck) {
+      revealAck.onclick = () => {
+        if (isPassAndPlay()) {
+          while (E.waitingOn(G.state).length) {
+            const who = E.waitingOn(G.state)[0];
+            const r = E.apply(G.state, who, { t: 'ackReveal' });
+            if (!r.ok) break;
+          }
+        } else {
+          const hs = humanSeat();
+          if (E.waitingOn(G.state).includes(hs)) E.apply(G.state, hs, { t: 'ackReveal' });
         }
-      } else {
-        const hs = humanSeat();
-        if (E.waitingOn(G.state).includes(hs)) E.apply(G.state, hs, { t: 'ackReveal' });
-      }
-      G.moved = true;
-      tick();
+        G.moved = true;
+        tick();
+      };
     } else if (G.state.phase === 'compete' && G.state.competeSub === 'reveal' && !E.waitingOn(G.state).length) {
       tick();
     }
