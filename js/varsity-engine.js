@@ -485,6 +485,7 @@
         if (ga && ga.k === 'home' && seat === play._homeSeat) str += ga.v || 1;
         if (ga && ga.k === 'random') str += rint(state, (ga.v || 1) + 1);
         if (ga && ga.k === 'ground' && play._oppStr <= 6) str += ga.v || 1;
+        str += gearSituationalStr(ga, state, seat, round, play);
       }
       str += mods.str;
     } else if (mainType === 'coach') {
@@ -504,6 +505,21 @@
     if (!a) return 0;
     if (a.k === 'str') return a.v || 1;
     return 0;
+  }
+
+  function gearSituationalStr(ga, state, seat, round, play) {
+    if (!ga) return 0;
+    const p = state.players[seat];
+    let add = 0;
+    if (ga.k === 'wall' && !play._oppHasGear) add += ga.v || 2;
+    if (ga.k === 'dig' && p._lostLastRound) add += ga.v || 1;
+    if (ga.k === 'upset' && play._oppStr >= 8) add += ga.v || 3;
+    if (ga.k === 'power_run' && p.weekScore > (play._oppWeek || 0)) add += ga.v || 1;
+    if (ga.k === 'save' && play._oppMainType === 'coach') add += ga.v || 2;
+    if (ga.k === 'round_even' && round % 2 === 1) add += ga.v || 1;
+    if (ga.k === 'paint' && play._oppStr <= 6) add += ga.v || 2;
+    if (ga.k === 'hot_hand' && play.d6 != null && play.d6 >= 5) add += ga.v || 1;
+    return add;
   }
 
   function applyPlayerAbility(card, sportId, round, play, state, seat, add) {
@@ -547,7 +563,12 @@
       t.total = t.str + t.d6;
     }
     if (a.k === 'cap' && oppPlay.main && def(oppPlay.main)?.type === 'player') {
-      t.str = Math.min(t.str, 7);
+      const cap = a.v != null ? a.v : 7;
+      t.str = Math.min(t.str, cap);
+      t.total = t.str + t.d6;
+    }
+    if (a.k === 'low_roll') {
+      t.d6 = Math.max(1, t.d6 - (a.v || 1));
       t.total = t.str + t.d6;
     }
     if (a.k === 'foe_weak' && state.players[oppSeat]?._lostLastRound) {
@@ -985,7 +1006,9 @@
   }
 
   function buildStashCap(state, seat) {
-    return STASH_MAX + stashCapBonus(state, seat);
+    const p = state.players[seat];
+    const gearStash = p && p._stashBonusNextBuild ? p._stashBonusNextBuild : 0;
+    return STASH_MAX + stashCapBonus(state, seat) + gearStash;
   }
 
   function buildStashRoom(state, seat) {
@@ -1141,6 +1164,7 @@
       if (p.hand.length !== HAND_SIZE) return { ok: false, error: 'Need exactly 5 cards.' };
       p.stash = (p._buildStash || []).slice(0, buildStashCap(state, seat));
       while (p.hand.length > HAND_SIZE) state.discard.push(p.hand.pop());
+      p._stashBonusNextBuild = 0;
       state._buildLocks[seat] = true;
       if (allBuildDone(state)) startCompetePhase(state);
       return { ok: true };
@@ -1210,6 +1234,12 @@
       let gear = null;
       if (a.gearUid) gear = removeFromHand(p, a.gearUid);
       state._plays[seat] = { main, gear, d6: null };
+      if (gear) {
+        const gd = def(gear);
+        if (gd && gd.ability && gd.ability.k === 'heal') {
+          p._stashBonusNextBuild = (p._stashBonusNextBuild || 0) + (gd.ability.v || 1);
+        }
+      }
       p._ready = true;
       if (state.players.every((x) => x._ready)) {
         state.competeSub = 'roll';
