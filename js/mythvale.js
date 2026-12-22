@@ -9,12 +9,10 @@
     v: 2,
     cover: '/img/mythvale/cover.webp?v=2',
     mapBg: '/img/mythvale/map-bg.webp?v=2',
-    terrains: '/img/mythvale/terrains.webp?v=2',
     icon48: '/img/mythvale/mythvale-favicon-48.png?v=2',
     icon96: '/img/mythvale/mythvale-favicon-96.png?v=2',
   };
   const HEX_R = 24;
-  const TERRAIN_SLICE = 168;
   const read = (k) => {
     try { return localStorage.getItem(k); } catch { return null; }
   };
@@ -191,15 +189,17 @@
     return pts.join(' ');
   }
 
-  function terrainPatternId(t) {
-    return `url(#mv-ter-${t})`;
-  }
-
-  function svgTerrainPatterns() {
-    const sheetW = TERRAIN_SLICE * E.TERRAINS.length;
-    return E.TERRAINS.map((t, i) => `<pattern id="mv-ter-${t}" patternUnits="userSpaceOnUse" width="${HEX_R * 2}" height="${HEX_R * 2}">
-      <image href="${ART.terrains}" xlink:href="${ART.terrains}" x="${-i * TERRAIN_SLICE}" y="0" width="${sheetW}" height="${TERRAIN_SLICE}" preserveAspectRatio="xMidYMid slice"/>
-    </pattern>`).join('');
+  function terrainFill(t) {
+    const m = {
+      plains: '#bdd87a',
+      forest: '#3a7a48',
+      mountain: '#9a9aa8',
+      water: '#4a9fd4',
+      swamp: '#5a7355',
+      ruins: '#b8956e',
+      grove: '#6db86d',
+    };
+    return m[t] || '#8a8a8a';
   }
 
   function sharedRulesHtml() {
@@ -353,6 +353,7 @@
       const stroke = fac ? fac.color : 'rgba(30,20,40,0.5)';
       const cls = [
         'mv-hex',
+        `ter-${tile.terrain}`,
         hl.has(tile.id) ? 'hl' : '',
         ui.fromId === tile.id ? 'sel' : '',
         tile.owner != null ? 'owned' : '',
@@ -360,7 +361,7 @@
       const label = pieceLabel(tile, state);
       const mk = markerText(tile);
       return `<g class="hex-g" data-tile="${tile.id}">
-        <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainPatternId(tile.terrain)}" data-tile="${tile.id}" stroke="${stroke}" stroke-width="${tile.owner != null ? 2.5 : 1.5}"/>
+        <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainFill(tile.terrain)}" data-tile="${tile.id}" stroke="${stroke}" stroke-width="${tile.owner != null ? 2.5 : 1.5}"/>
         ${label ? `<text class="mv-piece" x="${cx}" y="${cy + 5}" text-anchor="middle">${label}</text>` : ''}
         ${mk ? `<text class="mv-marker" x="${cx}" y="${cy - 10}" text-anchor="middle">${mk}</text>` : ''}
       </g>`;
@@ -368,7 +369,6 @@
     const dispW = Math.min(960, w);
     const dispH = Math.min(720, h);
     return `<svg class="mv-board" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%" style="max-width:${dispW}px;height:auto;min-height:${Math.min(dispH, 520)}px" role="img" aria-label="Mythvale map">
-      <defs>${svgTerrainPatterns()}</defs>
       ${hexes}
     </svg>`;
   }

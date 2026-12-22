@@ -69,9 +69,16 @@ body {
 }
 .mv-board { display: block; margin: 0 auto; touch-action: manipulation; filter: drop-shadow(0 4px 12px rgba(0,0,0,.45)); }
 .mv-hex {
-  stroke: rgba(20, 10, 30, 0.55); stroke-width: 1.5;
+  stroke: rgba(20, 10, 30, 0.5); stroke-width: 1.25;
   cursor: pointer; transition: filter 0.12s, stroke-width 0.12s;
 }
+.mv-hex.ter-water { fill: #4a9fd4 !important; }
+.mv-hex.ter-forest { fill: #3a7a48 !important; }
+.mv-hex.ter-mountain { fill: #9a9aa8 !important; }
+.mv-hex.ter-plains { fill: #bdd87a !important; }
+.mv-hex.ter-swamp { fill: #5a7355 !important; }
+.mv-hex.ter-ruins { fill: #b8956e !important; }
+.mv-hex.ter-grove { fill: #6db86d !important; }
 .mv-hex:hover { filter: brightness(1.08); }
 .mv-hex.hl { stroke: var(--mv-accent); stroke-width: 3; filter: brightness(1.12); }
 .mv-hex.sel { stroke: #fff; stroke-width: 3; }
