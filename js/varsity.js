@@ -138,6 +138,10 @@
 
   function findCardInstance(uid) {
     if (!G) return null;
+    for (const pl of G.state.players) {
+      const co = (pl.coaches || []).find((c) => c.uid === uid);
+      if (co) return { card: { uid: co.uid, defId: co.defId }, where: 'coach' };
+    }
     const seat = uiSeat();
     const p = G.state.players[seat];
     let card = (p.hand || []).find((c) => c.uid === uid);
@@ -147,6 +151,66 @@
     card = (p._buildStash || []).find((c) => c.uid === uid);
     if (card) return { card, where: 'stash' };
     return null;
+  }
+
+  function coachActiveThisWeek(def) {
+    if (!def || !G?.state) return true;
+    const week = E.weekSport(G.state);
+    if (!def.sports || !def.sports.length) return true;
+    return def.sports.includes(week);
+  }
+
+  function weekResultsListHtml(max = 5) {
+    const rows = (G.state.weekResults || []).slice(-max).map((r) => {
+      const a = G.state.players[r.a].name.split(/\s+/)[0];
+      const b = G.state.players[r.b].name.split(/\s+/)[0];
+      const pts = r.scored ? `+${r.scored.add}` : '…';
+      return `<li><span class="vc-log-rnd">R${r.round + 1}</span> ${esc(a)} ${r.totA.total} vs ${esc(b)} ${r.totB.total} <span class="vc-log-pts">${pts}</span></li>`;
+    }).join('');
+    return rows || '<li class="hint">No matchups yet this week.</li>';
+  }
+
+  function activeCoachesPanel(seat) {
+    const p = G.state.players[seat];
+    const list = p.coaches || [];
+    if (!list.length) {
+      return `<p class="hint vc-coach-empty">No coaches on your sideline yet. Play a <b>Coach</b> card in a round to hire one.</p>`;
+    }
+    return `<ul class="vc-coach-list">${list.map((co) => {
+      const d = Cards.cardDef(co.defId);
+      if (!d) return '';
+      const on = coachActiveThisWeek(d);
+      const ability = abilityShort(d);
+      const sports = d.sports && d.sports.length
+        ? `<div class="vc-coach-sports">${sportScopeHtml(d)}</div>`
+        : '<span class="vc-coach-sports vc-all-sports">All sports</span>';
+      return `<li class="vc-coach-row${on ? ' on-week' : ''}">
+        <button type="button" class="vc-coach-row-btn" data-card-info="${esc(co.uid)}" aria-label="Details for coach ${esc(d.name)}">
+          <span class="vc-coach-row-head"><b>${esc(d.name)}</b>${d.title ? `<span class="vc-coach-title">${esc(d.title)}</span>` : ''}</span>
+          ${sports}
+          <span class="vc-coach-fx">${esc(ability)}</span>
+          <span class="vc-coach-week-tag">${on ? 'Bonus active this week' : 'Waiting for tagged sport week'}</span>
+        </button>
+      </li>`;
+    }).join('')}</ul>`;
+  }
+
+  function vcSidebar(seat, opts = {}) {
+    const title = opts.coachesTitle || 'Your coaches';
+    return `<aside class="vc-side-panel" aria-label="Sideline and week log">
+      <section class="vc-side-block">
+        <h3 class="vc-panel-title">${title}</h3>
+        ${activeCoachesPanel(seat)}
+      </section>
+      <section class="vc-side-block">
+        <h3 class="vc-panel-title">Week matchups</h3>
+        <ul class="vc-week-log">${weekResultsListHtml()}</ul>
+      </section>
+    </aside>`;
+  }
+
+  function vcPageGrid(mainHtml, sideHtml) {
+    return `<div class="vc-page-grid">${mainHtml}${sideHtml}</div>`;
   }
 
   function cardTypeHelp(type) {
@@ -991,7 +1055,11 @@
       <li class="${step === 'lock' ? 'on' : ''}"><span>3</span> Lock</li>
     </ol>`;
     if (locked) {
-      return `<div class="board-panel"><h2 class="display">Hand locked</h2><p>Waiting for other schools…</p>${stashNote}</div>`;
+      const main = `<section class="vc-main-panel vc-status-panel"><p class="vc-status-msg">Hand locked — waiting for other schools…</p>${stashNote}</section>`;
+      return `<div class="board-panel vc-build-board">
+        <header class="vc-board-head"><h2 class="display">Build hand</h2><p class="vc-board-sub">${esc(p.name)}</p></header>
+        ${vcPageGrid(main, vcSidebar(seat))}
+      </div>`;
     }
     let stepCopy = '';
     let stepActions = '';
@@ -1011,8 +1079,7 @@
       stepActions = `<button type="button" class="btn" data-build="confirm" ${p.hand.length !== 5 ? 'disabled' : ''}>Lock hand &amp; compete</button>
         <button type="button" class="btn ghost sm" data-build="back-stash">Back to stash step</button>`;
     }
-    return `<div class="board-panel">
-      <h2 class="display">Build your hand — ${esc(p.name)}</h2>
+    const main = `<section class="vc-main-panel">
       ${stepsBar}
       ${stepCopy}
       ${stashNote}
@@ -1020,6 +1087,10 @@
       <div class="vc-hand-head"><h3>Your hand (${p.hand.length}/5)</h3><span class="hint">? = card details</span></div>
       <div class="card-grid vc-hand">${hand}</div>
       <div class="actions vc-build-actions">${buildUi.choosingDraws ? '<button type="button" class="btn ghost" data-build="cancel-draws">Cancel draw choices</button>' : stepActions}</div>
+    </section>`;
+    return `<div class="board-panel vc-build-board">
+      <header class="vc-board-head"><h2 class="display">Build hand</h2><p class="vc-board-sub">${esc(p.name)}</p></header>
+      ${vcPageGrid(main, vcSidebar(seat))}
     </div>`;
   }
 
@@ -1129,6 +1200,52 @@
     </div>`;
   }
 
+  function renderCompetePlayPanel(seat, p, sportId, round) {
+    const handEmpty = !(p.hand || []).length;
+    const inMatch = E.inRoundMatchup(G.state, seat);
+  const handCount = (p.hand || []).length;
+    if (p._ready) {
+      return `<section class="vc-main-panel vc-status-panel">
+        <p class="vc-status-msg">Waiting for other schools to play…</p>
+        <p class="hint">Coach bonuses on the right still apply to your contests.</p>
+      </section>`;
+    }
+    if (handEmpty) {
+      const msg = inMatch
+        ? 'You have <b>no cards left</b> this week. Sit out — your rival wins this matchup by forfeit.'
+        : 'You have <b>no cards left</b> and you are <b>not in this matchup</b>. Sit out the round without playing.';
+      return `<section class="vc-main-panel vc-status-panel">
+        <p class="vc-compete-lead">${sportLabelHtml(sportId)}</p>
+        <p class="vc-status-msg">${msg}</p>
+        <div class="actions">
+          <button type="button" class="btn" data-play="skip">Sit out round</button>
+        </div>
+      </section>`;
+    }
+    if (playUi.main) {
+      const md = E.cardDef(p.hand.find((c) => c.uid === playUi.main));
+      if (md && md.type === 'player' && !E.playerEligibleForSport(md, sportId)) playUi = { main: null, gear: null };
+    }
+    const hand = (p.hand || []).map((c) => {
+      const mainSel = playUi.main === c.uid;
+      const gearSel = playUi.gear === c.uid;
+      let heldRole = null;
+      if (gearSel) heldRole = 'gear';
+      else if (mainSel) heldRole = 'main';
+      return cardHtml(c, { selected: mainSel || gearSel, heldRole });
+    }).join('');
+    return `<section class="vc-main-panel">
+      <p class="vc-compete-lead">${sportLabelHtml(sportId)} Pick one card to play${inMatch ? '' : ' (you are not in this round’s head-to-head — card still counts for future coach hires)'}.</p>
+      <p class="hint vc-compete-hint">Gray athletes cannot play in this week’s gender sport. <b>?</b> opens details. Cards left after this play: <b>${handCount}</b>.</p>
+      <div class="vc-hand-head"><h3>Play a card</h3><span class="hint">Main + optional gear on a player</span></div>
+      <div class="card-grid vc-hand">${hand}</div>
+      <div class="actions vc-play-actions">
+        <button type="button" class="btn" data-play="submit" ${!playUi.main ? 'disabled' : ''}>Play selected</button>
+        <button type="button" class="btn ghost sm" data-play="clear">Clear</button>
+      </div>
+    </section>`;
+  }
+
   function renderCompete() {
     if (!isPassAndPlay()) E.runComputers(G.state);
     if (G.state.competeSub === 'reveal') return renderRoundReveal();
@@ -1138,43 +1255,13 @@
     const p = G.state.players[seat];
     const sportId = E.weekSport(G.state);
     const round = G.state.round || 0;
-    if (playUi.main) {
-      const md = E.cardDef(p.hand.find((c) => c.uid === playUi.main));
-      if (md && md.type === 'player' && !E.playerEligibleForSport(md, sportId)) playUi = { main: null, gear: null };
-    }
-    const results = (G.state.weekResults || []).slice(-3).map((r) => {
-      const a = G.state.players[r.a].name.split(/\s+/)[0];
-      const b = G.state.players[r.b].name.split(/\s+/)[0];
-      const pts = r.scored ? `+${r.scored.add}` : '…';
-      return `<li>R${r.round + 1}: ${a} ${r.totA.total} vs ${b} ${r.totB.total} → ${pts}</li>`;
-    }).join('');
-    const coaches = (p.coaches || []).map((co) => {
-      const d = Cards.cardDef(co.defId);
-      return d ? `<span class="vc-coach-chip">${esc(d.name)}</span>` : '';
-    }).join('');
-    if (p._ready) {
-      return `<div class="board-panel"><h2 class="display">Round ${round + 1} — card played</h2><p>Waiting for other schools…</p><ul class="vc-mini-log">${results}</ul></div>`;
-    }
-    const hand = (p.hand || []).map((c) => {
-      const d = E.cardDef(c);
-      const mainSel = playUi.main === c.uid;
-      const gearSel = playUi.gear === c.uid;
-      let heldRole = null;
-      if (gearSel) heldRole = 'gear';
-      else if (mainSel) heldRole = 'main';
-      return cardHtml(c, { selected: mainSel || gearSel, heldRole });
-    }).join('');
-    return `<div class="board-panel">
-      <h2 class="display">Round ${round + 1} of ${E.ROUNDS_PER_WEEK}</h2>
-      <p class="vc-compete-lead">${sportLabelHtml(sportId)} Contest strength plus a d6 vs your rival; the winner scores using this week’s sport table.</p>
-      <p class="hint">This week: only <b>boys</b> or <b>girls</b> athletes can be played in contests (grayed cards are ineligible). After everyone plays, you roll a <b>d6</b> for player/event cards; <b>coaches</b> auto-roll their d6. Winners roll <b>d10</b> for points.</p>
-      ${coaches ? `<p>Coaches in play: ${coaches}</p>` : ''}
-      <ul class="vc-mini-log">${results}</ul>
-      <div class="card-grid vc-hand">${hand}</div>
-      <div class="actions">
-        <button type="button" class="btn" data-play="submit" ${!playUi.main ? 'disabled' : ''}>Play selected</button>
-        <button type="button" class="btn ghost sm" data-play="clear">Clear</button>
-      </div>
+    const main = renderCompetePlayPanel(seat, p, sportId, round);
+    return `<div class="board-panel vc-compete-board">
+      <header class="vc-board-head">
+        <h2 class="display">Round ${round + 1} <span class="vc-board-of">/ ${E.ROUNDS_PER_WEEK}</span></h2>
+        <p class="vc-board-sub">${esc(p.name)}</p>
+      </header>
+      ${vcPageGrid(main, vcSidebar(seat))}
     </div>`;
   }
 
@@ -1350,6 +1437,11 @@
     };
     const playClear = app.querySelector('[data-play="clear"]');
     if (playClear) playClear.onclick = () => { playUi = { main: null, gear: null }; render(); };
+    const playSkip = app.querySelector('[data-play="skip"]');
+    if (playSkip) playSkip.onclick = () => {
+      if (!canHumanAct()) return;
+      act({ t: 'skipPlay' });
+    };
 
     queueDicePrompt();
 

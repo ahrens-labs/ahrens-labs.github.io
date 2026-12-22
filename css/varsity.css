@@ -1668,4 +1668,96 @@ body {
 .vc-compete-lead { margin: 0.35rem 0; }
 .vc-mini-log { font-size: 0.82rem; margin: 0.5rem 0; padding-left: 1.1rem; }
 .vc-coach-chip { display: inline-block; padding: 0.15rem 0.45rem; margin: 0 0.2rem; border-radius: 999px; background: #6b3a8c22; font-size: 0.75rem; font-weight: 700; }
+
+.vc-board-head {
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid rgba(12, 34, 64, 0.12);
+}
+.vc-board-head .display { margin: 0; font-size: 1.45rem; }
+.vc-board-of { font-size: 0.95rem; font-weight: 600; opacity: 0.65; }
+.vc-board-sub { margin: 0.2rem 0 0; font-weight: 700; color: var(--vc-muted, #5a6a7a); font-size: 0.92rem; }
+
+.vc-page-grid {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+@media (min-width: 780px) {
+  .vc-page-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+  }
+}
+
+.vc-main-panel { min-width: 0; }
+.vc-side-panel {
+  background: linear-gradient(165deg, #f4f7fc, #e8eef8);
+  border: 1px solid rgba(12, 34, 64, 0.1);
+  border-radius: 14px;
+  padding: 0.65rem 0.75rem 0.75rem;
+  box-shadow: 0 2px 0 rgba(31, 77, 140, 0.08);
+}
+.vc-side-block + .vc-side-block {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(12, 34, 64, 0.08);
+}
+.vc-panel-title {
+  margin: 0 0 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #3d4f63;
+}
+
+.vc-coach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+.vc-coach-row-btn {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid rgba(106, 27, 154, 0.2);
+  border-radius: 10px;
+  padding: 0.45rem 0.55rem;
+  background: #fff;
+  color: inherit;
+  display: grid;
+  gap: 0.25rem;
+}
+.vc-coach-row.on-week .vc-coach-row-btn {
+  border-color: rgba(106, 27, 154, 0.45);
+  box-shadow: 0 0 0 1px rgba(106, 27, 154, 0.12);
+}
+.vc-coach-row-btn:hover { filter: brightness(1.02); }
+.vc-coach-row-head { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: baseline; }
+.vc-coach-title { font-size: 0.75rem; font-weight: 600; color: #6a1b9a; }
+.vc-coach-fx { font-size: 0.78rem; line-height: 1.35; color: #2a3a4d; font-weight: 600; }
+.vc-coach-week-tag { font-size: 0.7rem; font-weight: 700; color: #5a6a7a; }
+.vc-coach-row.on-week .vc-coach-week-tag { color: #4a148c; }
+.vc-coach-sports { display: flex; flex-wrap: wrap; gap: 0.2rem; }
+
+.vc-week-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  display: grid;
+  gap: 0.35rem;
+}
+.vc-week-log li { padding: 0.35rem 0.4rem; border-radius: 8px; background: rgba(255, 255, 255, 0.65); }
+.vc-log-rnd { font-weight: 800; color: #1f4d8c; margin-right: 0.25rem; }
+.vc-log-pts { font-weight: 800; color: #c9a227; }
+
+.vc-status-panel .vc-status-msg { margin: 0.35rem 0 0.65rem; font-size: 1rem; font-weight: 600; line-height: 1.45; }
+.vc-compete-hint { margin-top: 0; }
+.vc-play-actions { margin-top: 0.5rem; }
+.vc-coach-empty { font-size: 0.85rem; line-height: 1.45; margin: 0; }
 .muted-sm { font-size: 0.78rem; opacity: 0.85; }

@@ -273,6 +273,43 @@
     return row ? row.sportId : SPORT_KEYS[0];
   }
 
+  function inRoundMatchup(state, seat) {
+    const round = state.round || 0;
+    return pairings(state.players.length, round).some(([a, b]) => a === seat || b === seat);
+  }
+
+  function emptyContestTotal() {
+    return { total: 0, str: 0, d6: 0, tieWin: false, mainType: null, notes: [], mods: {} };
+  }
+
+  function pushResolvedBout(state, sportId, round, a, b, winSeat, totA, totB, playA, playB, logExtra) {
+    let stepBonus = 0;
+    const winMain = def((winSeat === a ? playA : playB).main);
+    if (winMain && winMain.type === 'event' && winMain.ability && winMain.ability.k === 'score_bonus') stepBonus += 1;
+    const nameA = state.players[a].name.split(/\s+/)[0];
+    const nameB = state.players[b].name.split(/\s+/)[0];
+    const winName = state.players[winSeat].name.split(/\s+/)[0];
+    const extra = logExtra ? ` (${logExtra})` : '';
+    log(state, `R${round + 1}: ${nameA} ${totA.total} vs ${nameB} ${totB.total} — ${winName} wins${extra}; roll to score.`);
+    const bout = {
+      round,
+      a,
+      b,
+      winSeat,
+      loseSeat: winSeat === a ? b : a,
+      totA,
+      totB,
+      scored: null,
+      stepBonus,
+      scoreRollsNeeded: scoreRollsNeeded(sportId),
+      scoreRolls: [],
+      playA: snapPlay(playA),
+      playB: snapPlay(playB),
+    };
+    state.weekResults.push(bout);
+    return bout;
+  }
+
   function pairings(n, round) {
     const pairs = [];
     if (n === 2) pairs.push([0, 1]);
@@ -588,7 +625,22 @@
     pairs.forEach(([a, b]) => {
       const playA = plays[a];
       const playB = plays[b];
-      if (playA.forfeited || playB.forfeited) return;
+      if (playA.forfeited && playB.forfeited) return;
+      if (playA.forfeited || playB.forfeited) {
+        const winSeat = playA.forfeited ? b : a;
+        const loseSeat = playA.forfeited ? a : b;
+        const playWin = plays[winSeat];
+        const playLose = plays[loseSeat];
+        if (playWin.forfeited) return;
+        playWin._oppStr = 0;
+        let totWin = resolveContestTotal(state, winSeat, sportId, playWin, round);
+        const totLose = emptyContestTotal();
+        const totA = a === winSeat ? totWin : totLose;
+        const totB = b === winSeat ? totWin : totLose;
+        const loseName = state.players[loseSeat].name.split(/\s+/)[0];
+        revealBouts.push(pushResolvedBout(state, sportId, round, a, b, winSeat, totA, totB, playA, playB, `${loseName} had no card`));
+        return;
+      }
       const oppStr = (play) => {
         const main = play.main ? def(play.main) : null;
         return main && main.type === 'player' ? (main.strength || 0) : 0;
@@ -602,30 +654,11 @@
       totB = mod.b;
       const w = winnerOf(totA, totB, totA.tieWin, totB.tieWin);
       const winSeat = w === 0 ? a : b;
-      const loseSeat = w === 0 ? b : a;
-      let stepBonus = 0;
       const winMain = def(plays[winSeat].main);
-      if (winMain && winMain.type === 'event' && winMain.ability && winMain.ability.k === 'score_bonus') stepBonus += 1;
-      const nameA = state.players[a].name.split(/\s+/)[0];
-      const nameB = state.players[b].name.split(/\s+/)[0];
-      log(state, `R${round + 1}: ${nameA} ${totA.total} vs ${nameB} ${totB.total} — ${state.players[winSeat].name.split(/\s+/)[0]} wins; roll to score.`);
-      const bout = {
-        round,
-        a,
-        b,
-        winSeat,
-        loseSeat,
-        totA,
-        totB,
-        scored: null,
-        stepBonus,
-        scoreRollsNeeded: scoreRollsNeeded(sportId),
-        scoreRolls: [],
-        playA: snapPlay(playA),
-        playB: snapPlay(playB),
-      };
-      state.weekResults.push(bout);
-      revealBouts.push(bout);
+      if (winMain && winMain.type === 'event' && winMain.ability && winMain.ability.k === 'score_bonus') {
+        /* stepBonus on bout — preserved via scoring path */
+      }
+      revealBouts.push(pushResolvedBout(state, sportId, round, a, b, winSeat, totA, totB, playA, playB, null));
     });
 
     state.players.forEach((p, seat) => {
@@ -769,6 +802,7 @@
     if (state.phase === 'compete') {
       if (competeSub(state) !== 'play') return false;
       if (p._ready) return false;
+      if (a.t === 'skipPlay') return !(p.hand || []).length;
       if (a.t === 'play') {
         if (!a.mainUid || !findInHand(p, a.mainUid)) return false;
         if (a.gearUid && !findInHand(p, a.gearUid)) return false;
@@ -881,6 +915,7 @@
   }
 
   function aiPickPlay(state, seat) {
+    if (!(state.players[seat].hand || []).length) return { t: 'skipPlay' };
     const sportId = weekSport(state);
     const round = state.round || 0;
     const acts = actionsFor(state, seat).filter((a) => legal(state, seat, a) && a.t === 'play');
@@ -998,6 +1033,19 @@
       tryFinishScorePhase(state);
       return { ok: true, value: v, scoreRolls: bout.scoreRolls.length, scoreRollsNeeded: bout.scoreRollsNeeded };
     }
+    if (state.phase === 'compete' && a.t === 'skipPlay') {
+      const p = state.players[seat];
+      if ((p.hand || []).length) return { ok: false, error: 'You still have cards to play.' };
+      state._plays[seat] = null;
+      p._ready = true;
+      log(state, `${p.name.split(/\s+/)[0]} sat out round ${(state.round || 0) + 1} with no cards left.`);
+      if (state.players.every((x) => x._ready)) {
+        state.competeSub = 'roll';
+        state.players.forEach((_, i) => ensureCoachContestD6(state, i));
+        tryFinishRollPhase(state);
+      }
+      return { ok: true };
+    }
     if (state.phase === 'compete' && a.t === 'play') {
       const p = state.players[seat];
       const main = removeFromHand(p, a.mainUid);
@@ -1055,6 +1103,10 @@
     }
     if (state.phase === 'compete' && competeSub(state) === 'play' && !state.players[seat]._ready) {
       const p = state.players[seat];
+      if (!(p.hand || []).length) {
+        out.push({ t: 'skipPlay' });
+        return out;
+      }
       const sportId = weekSport(state);
       p.hand.forEach((c) => {
         const d = def(c);
@@ -1253,6 +1305,7 @@
     aiChoose,
     runComputers,
     weekSport,
+    inRoundMatchup,
     cardDef: (card) => def(card),
     playerEligibleForSport,
     Cards,
