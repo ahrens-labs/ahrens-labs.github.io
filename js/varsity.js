@@ -585,7 +585,7 @@
   function heroHtml(withTagline) {
     return `${topRow()}
       <div class="gh-hero">
-        <img src="/img/varsity/cover.webp?v=2" alt="" class="gh-hero-img">
+        <img src="/img/varsity/cover.webp?v=3" alt="" class="gh-hero-img">
         <div class="gh-shade"></div>
         <div class="gh-title"><h1 class="display">Varsity Cup</h1>${withTagline ? '<p>Build a five-card hand each week, then battle through five matchups in that week\'s sport. Stash specialists, gear up players, hire coaches.</p>' : ''}</div>
       </div>`;
@@ -1295,6 +1295,7 @@
 
   function render() {
     if (!G) return showSetup();
+    syncGameUrl();
     if (E.healCompeteState) E.healCompeteState(G.state);
     applyStoredSchoolName(G.state);
     let body = '';
@@ -1497,10 +1498,24 @@
     if (again) again.onclick = () => showSetup();
   }
 
+  /** Each local game has its own ?local=id URL so refresh reopens this season. */
+  function syncGameUrl() {
+    if (!history.replaceState) return;
+    if (G && G.gid && G.state && G.state.phase !== 'over') {
+      const q = `?local=${encodeURIComponent(G.gid)}`;
+      if (location.search !== q) history.replaceState(null, '', location.pathname + q);
+      return;
+    }
+    if (new URLSearchParams(location.search).has('local')) {
+      history.replaceState(null, '', location.pathname);
+    }
+  }
+
   function startFrom(data) {
     G = { mode: 'local', gid: data.gid || newId(), state: data.state, moved: data.moved !== false };
     if (E.migrateState) E.migrateState(G.state);
     save();
+    syncGameUrl();
     tick();
   }
 
@@ -1550,6 +1565,7 @@
 
   function showSetup() {
     G = null;
+    syncGameUrl();
     const saved = loadSave();
     const mode = ['ai', 'local', 'online'].includes(setup.mode) ? setup.mode : 'ai';
     const localRows = setup.playerCount;
@@ -1608,9 +1624,13 @@
     const here = loadSave();
     if (here && here.gid === localId) startFrom(here);
     else if (window.BoardSaves) {
+      app.innerHTML = '<p class="muted" style="text-align:center;margin:3rem">Loading your season…</p>';
       window.BoardSaves.load('varsity', localId).then((g) => {
         if (validSave(g)) startFrom(g);
-        else { showSetup(); toast('Game not found.'); }
+        else {
+          showSetup();
+          toast('That game could not be found — it may have finished or been removed.');
+        }
       });
     } else showSetup();
   } else showSetup();
