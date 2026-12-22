@@ -3,7 +3,7 @@
   'use strict';
 
   const Cards = root.VarsityCards;
-  const SAVE_V = 22;
+  const SAVE_V = 23;
   const HAND_SIZE = 5;
   const ROUNDS_PER_WEEK = 4;
   const MARKET_SIZE = 3;
@@ -124,9 +124,12 @@
         placement,
         playerCount: n,
       };
-      if (n === 2) {
-        const opp = seat === 0 ? 1 : 0;
-        entry.oppPoints = state.players[opp].weekScore || 0;
+      const oppSeat = roundOpponent(state, seat);
+      if (oppSeat >= 0) {
+        entry.oppSeat = oppSeat;
+        entry.oppPoints = state.players[oppSeat].weekScore || 0;
+      } else {
+        entry.bye = true;
       }
       p.gameLog.push(entry);
     });
@@ -134,41 +137,35 @@
 
   function applyWeeklySeasonRecord(state) {
     const n = state.players.length;
-    const ranked = state.players.map((p, seat) => ({
-      seat,
-      name: p.name,
-      weekScore: p.weekScore || 0,
-      losses: p.losses || 0,
-    })).sort((a, b) => b.weekScore - a.weekScore || a.losses - b.losses || a.seat - b.seat);
-
     const winSeats = new Set();
     const loseSeats = new Set();
 
-    if (n === 2) {
-      const top = ranked[0];
-      const bot = ranked[1];
-      if (top.weekScore > bot.weekScore) {
-        winSeats.add(top.seat);
-        loseSeats.add(bot.seat);
-      } else if (bot.weekScore > top.weekScore) {
-        winSeats.add(bot.seat);
-        loseSeats.add(top.seat);
-      }
-      /* Tied weekly points: no season W or L (rounds only add points; week decides record). */
-    } else if (n === 3) {
-      winSeats.add(ranked[0].seat);
-      loseSeats.add(ranked[2].seat);
-    } else if (n >= 4) {
-      ranked.forEach((r, i) => {
-        if (i < 2) winSeats.add(r.seat);
-        else loseSeats.add(r.seat);
-      });
-    }
-
-    state.players.forEach((p, seat) => {
+    state.players.forEach((p) => {
       ensureRecord(p);
       p.weekWins = 0;
       p.weekLosses = 0;
+    });
+
+    const matchupLogs = [];
+    pairings(n, state.week).forEach(([a, b]) => {
+      const scoreA = state.players[a].weekScore || 0;
+      const scoreB = state.players[b].weekScore || 0;
+      const na = state.players[a].name.split(/\s+/)[0];
+      const nb = state.players[b].name.split(/\s+/)[0];
+      if (scoreA > scoreB) {
+        winSeats.add(a);
+        loseSeats.add(b);
+        matchupLogs.push(`${na} ${scoreA} def. ${nb} ${scoreB}`);
+      } else if (scoreB > scoreA) {
+        winSeats.add(b);
+        loseSeats.add(a);
+        matchupLogs.push(`${nb} ${scoreB} def. ${na} ${scoreA}`);
+      } else {
+        matchupLogs.push(`${na} ${scoreA}–${scoreB} ${nb} (tie — no W/L)`);
+      }
+    });
+
+    state.players.forEach((p, seat) => {
       if (winSeats.has(seat)) {
         p.wins += 1;
         p.weekWins = 1;
@@ -178,10 +175,8 @@
       }
     });
 
-    const winners = [...winSeats].map((s) => state.players[s].name.split(/\s+/)[0]).join(', ');
-    const losers = [...loseSeats].map((s) => state.players[s].name.split(/\s+/)[0]).join(', ');
-    if (winSeats.size || loseSeats.size) {
-      log(state, `Week ${state.week} matchup: ${winners ? `${winners} won the week` : ''}${winners && losers ? '; ' : ''}${losers ? `${losers} lost the week` : ''}.`);
+    if (matchupLogs.length) {
+      log(state, `Week ${state.week} matchups: ${matchupLogs.join('; ')}.`);
     }
     recordWeeklyFinalHistory(state);
   }
@@ -263,6 +258,12 @@
       if (p.weekScore == null) p.weekScore = 0;
       if (!p.gameLog) p.gameLog = [];
       p.gameLog = (p.gameLog || []).filter((e) => e && e.kind === 'week');
+      (p.gameLog || []).forEach((e, _i, _log) => {
+        if (!e || e.kind !== 'week' || e.oppSeat != null) return;
+        if (e.oppPoints != null && state.players.length === 2) {
+          e.oppSeat = seat === 0 ? 1 : 0;
+        }
+      });
     });
     if (state.phase === 'compete' && state.competeSub === 'score' && state.lastRoundReveal) {
       state._boutResultAck = (state.players || []).map(() => true);
@@ -1736,7 +1737,7 @@
         seat: s,
         weekScore: pl.weekScore || 0,
       })).sort((a, b) => b.weekScore - a.weekScore || a.seat - b.seat);
-      const placement = ranked.findIndex((r) => r.seat === seat) + 1;
+      const oppSeat = roundOpponent(state, seat);
       const entry = {
         kind: 'week',
         week: state.week,
@@ -1744,10 +1745,12 @@
         weekPoints,
         weekResult: '…',
         inProgress: true,
-        placement,
         playerCount: n,
       };
-      if (n === 2) entry.oppPoints = state.players[seat === 0 ? 1 : 0].weekScore || 0;
+      if (oppSeat >= 0) {
+        entry.oppSeat = oppSeat;
+        entry.oppPoints = state.players[oppSeat].weekScore || 0;
+      } else entry.bye = true;
       if (state.phase === 'compete') out.push(entry);
     }
     return out.sort((a, b) => b.week - a.week);

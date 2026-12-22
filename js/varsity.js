@@ -210,59 +210,93 @@
     </aside>`;
   }
 
+  function weeklyDuelTeamsHtml(aSeat, bSeat, scoreA, scoreB, viewSeat, opts = {}) {
+    const showSeason = !!opts.showSeason;
+    const team = (s, pts, role) => {
+      const pl = G.state.players[s];
+      const readyTag = opts.readyTag && pl._ready ? ' locked' : '';
+      const readyBadge = opts.readyTag && pl._ready ? '<span class="vc-sb-tag">Card in</span>' : '';
+      return `<div class="vc-sb-team ${role}${readyTag}">
+        ${schoolImg(s, 'vc-sb-crest')}
+        <b class="vc-sb-name">${esc(pl.name.split(/\s+/)[0])}</b>
+        <span class="vc-sb-week">${pts}</span>
+        <span class="vc-sb-lbl">pts this week</span>
+        ${showSeason ? `<span class="vc-sb-season">${E.recordLabel(pl)} season</span>` : ''}
+        ${readyBadge}
+      </div>`;
+    };
+    const roleA = viewSeat === aSeat ? 'you' : 'them';
+    const roleB = viewSeat === bSeat ? 'you' : 'them';
+    return `<div class="vc-sb-duel">
+      ${team(aSeat, scoreA, roleA)}
+      <span class="vc-sb-vs">VS</span>
+      ${team(bSeat, scoreB, roleB)}
+    </div>`;
+  }
+
+  function weeklyScoreboardPanel(aSeat, bSeat, scoreA, scoreB, viewSeat, opts = {}) {
+    const title = opts.title || 'Matchup board';
+    const sportLine = opts.sportId != null ? `<p class="vc-sb-meta">${sportLabelHtml(opts.sportId)}</p>` : '';
+    let roundBlock = '';
+    if (opts.final) {
+      const pips = Array.from({ length: E.ROUNDS_PER_WEEK }, (_, i) =>
+        `<span class="vc-sb-pip done" aria-hidden="true">${i + 1}</span>`).join('');
+      roundBlock = `<div class="vc-sb-rounds" aria-label="Four rounds complete">${pips}</div>
+        <p class="vc-sb-round-lbl">Final — weekly matchup</p>`;
+    } else if (opts.round != null) {
+      const round = opts.round;
+      const pips = Array.from({ length: E.ROUNDS_PER_WEEK }, (_, i) => {
+        const cls = i < round ? 'done' : i === round ? 'on' : '';
+        return `<span class="vc-sb-pip ${cls}" aria-hidden="true">${i + 1}</span>`;
+      }).join('');
+      const opp = viewSeat === aSeat ? bSeat : aSeat;
+      const oppName = esc(G.state.players[opp].name.split(/\s+/)[0]);
+      roundBlock = `<div class="vc-sb-rounds" aria-label="Round ${round + 1} of ${E.ROUNDS_PER_WEEK}">${pips}</div>
+        <p class="vc-sb-round-lbl">Round <b>${round + 1}</b> of ${E.ROUNDS_PER_WEEK} vs <b>${oppName}</b></p>`;
+    }
+    const outcome = opts.outcome ? `<p class="vc-sb-outcome">${opts.outcome}</p>` : '';
+    return `<section class="vc-scoreboard${opts.compact ? ' compact' : ''}" aria-label="${esc(title)}">
+      <h3 class="vc-panel-title">${title}</h3>
+      ${sportLine}
+      ${roundBlock}
+      ${weeklyDuelTeamsHtml(aSeat, bSeat, scoreA, scoreB, viewSeat, opts)}
+      ${outcome}
+    </section>`;
+  }
+
   function matchupScoreboardHtml(seat) {
     const sportId = E.weekSport(G.state);
     const round = G.state.round || 0;
     const me = G.state.players[seat];
     const oppSeat = E.roundOpponent(G.state, seat);
     const inMatch = oppSeat >= 0;
-    const opp = inMatch ? G.state.players[oppSeat] : null;
-    const roundPips = Array.from({ length: E.ROUNDS_PER_WEEK }, (_, i) => {
-      const cls = i < round ? 'done' : i === round ? 'on' : '';
-      return `<span class="vc-sb-pip ${cls}" aria-hidden="true">${i + 1}</span>`;
-    }).join('');
-    let duel = '';
-    if (inMatch && opp) {
-      const oppReady = !!opp._ready;
-      const meReady = !!me._ready;
-      duel = `<div class="vc-sb-duel">
-        <div class="vc-sb-team you${meReady ? ' locked' : ''}">
-          ${schoolImg(seat, 'vc-sb-crest')}
-          <b class="vc-sb-name">${esc(me.name.split(/\s+/)[0])}</b>
-          <span class="vc-sb-week">${me.weekScore || 0}</span>
-          <span class="vc-sb-lbl">pts this week</span>
-          <span class="vc-sb-season">${E.recordLabel(me)} season</span>
-          ${meReady ? '<span class="vc-sb-tag">Card in</span>' : ''}
-        </div>
-        <span class="vc-sb-vs">VS</span>
-        <div class="vc-sb-team them${oppReady ? ' locked' : ''}">
-          ${schoolImg(oppSeat, 'vc-sb-crest')}
-          <b class="vc-sb-name">${esc(opp.name.split(/\s+/)[0])}</b>
-          <span class="vc-sb-week">${opp.weekScore || 0}</span>
-          <span class="vc-sb-lbl">pts this week</span>
-          <span class="vc-sb-season">${E.recordLabel(opp)} season</span>
-          ${oppReady ? '<span class="vc-sb-tag">Card in</span>' : ''}
-        </div>
-      </div>`;
-    } else {
-      duel = `<p class="vc-sb-bye">Bye this week — you do not have a weekly opponent. The schedule moves on next week.</p>`;
-    }
     const ladder = G.state.players.map((pl, i) => {
       const tag = i === seat ? 'you' : i === oppSeat ? 'rival' : '';
       return `<li class="vc-sb-row ${tag}"><span>${esc(pl.name.split(/\s+/)[0])}</span><span class="vc-sb-row-pts">${pl.weekScore || 0}</span></li>`;
     }).join('');
     const handN = (me.hand || []).length;
-    return `<section class="vc-scoreboard" aria-label="Matchup scoreboard">
-      <h3 class="vc-panel-title">Matchup board</h3>
-      <p class="vc-sb-meta">${sportLabelHtml(sportId)}</p>
-      <div class="vc-sb-rounds" aria-label="Round ${round + 1} of ${E.ROUNDS_PER_WEEK}">${roundPips}</div>
-      <p class="vc-sb-round-lbl">Round <b>${round + 1}</b> of ${E.ROUNDS_PER_WEEK}${inMatch && opp ? ` vs <b>${esc(opp.name.split(/\s+/)[0])}</b>` : ''}</p>
-      ${duel}
-      <div class="vc-sb-ladder-wrap">
+    const ladderBlock = `<div class="vc-sb-ladder-wrap">
         <div class="vc-sb-ladder-head"><span>School</span><span>Week</span></div>
         <ol class="vc-sb-ladder">${ladder}</ol>
       </div>
-      <p class="vc-sb-hand hint">Cards in hand: <b>${handN}</b></p>
+      <p class="vc-sb-hand hint">Cards in hand: <b>${handN}</b></p>`;
+    if (inMatch) {
+      const opp = G.state.players[oppSeat];
+      const panel = weeklyScoreboardPanel(
+        seat,
+        oppSeat,
+        me.weekScore || 0,
+        opp.weekScore || 0,
+        seat,
+        { title: 'Matchup board', sportId, round, showSeason: true, readyTag: true },
+      );
+      return panel.replace('</section>', `${ladderBlock}</section>`);
+    }
+    return `<section class="vc-scoreboard" aria-label="Matchup scoreboard">
+      <h3 class="vc-panel-title">Matchup board</h3>
+      <p class="vc-sb-meta">${sportLabelHtml(sportId)}</p>
+      <p class="vc-sb-bye">Bye this week — you do not have a weekly opponent. The schedule moves on next week.</p>
+      ${ladderBlock}
     </section>`;
   }
 
@@ -457,13 +491,12 @@
     return '';
   }
 
-  function weekMatchupScoreLine(e) {
-    if (e.oppPoints != null) {
-      return `Matchup <b>${e.weekPoints}</b>–<b>${e.oppPoints}</b> pts`;
-    }
-    const n = e.playerCount || G.state.players.length;
-    const place = e.placement && n > 1 ? ` · ${e.placement}${e.placement === 1 ? 'st' : e.placement === 2 ? 'nd' : e.placement === 3 ? 'rd' : 'th'} of ${n}` : '';
-    return `Matchup <b>${e.weekPoints}</b> pts${place}`;
+  function weekResultLabel(e) {
+    if (e.inProgress) return 'In progress';
+    if (e.weekResult === 'W') return 'Weekly win';
+    if (e.weekResult === 'L') return 'Weekly loss';
+    if (e.bye) return 'Bye week';
+    return 'Tie — no W/L';
   }
 
   function seasonScoresModalHtml() {
@@ -472,20 +505,35 @@
     const school = esc(G.state.players[seat].name.split(/\s+/)[0]);
     const entries = E.playerGameLog(G.state, seat);
     const rows = entries.map((e) => {
-      const sp = E.SPORTS[e.sportId];
-      const sport = sp ? sportLabelHtml(e.sportId) : esc(e.sportId || '');
-      const pts = weekMatchupScoreLine(e);
-      const res = e.inProgress ? 'In progress' : (e.weekResult === 'W' ? 'Weekly win' : e.weekResult === 'L' ? 'Weekly loss' : '—');
-      return `<li class="vc-scores-week"><span class="vc-scores-wk">Wk ${e.week}</span>
-        <span class="vc-scores-sport">${sport}</span>
-        <span class="vc-scores-line">${pts} · <b>${res}</b></span></li>`;
+      const res = weekResultLabel(e);
+      const resHtml = `<p class="vc-scores-week-outcome"><b>${esc(res)}</b></p>`;
+      if (e.bye || e.oppSeat == null) {
+        return `<li class="vc-scores-week-card">
+          <p class="vc-scores-week-head">Week ${e.week} · ${sportLabelHtml(e.sportId)}</p>
+          <p class="hint">Bye — no head-to-head matchup this week.</p>
+          ${resHtml}
+        </li>`;
+      }
+      const a = seat;
+      const b = e.oppSeat;
+      const scoreA = e.weekPoints || 0;
+      const scoreB = e.oppPoints || 0;
+      const board = weeklyScoreboardPanel(a, b, scoreA, scoreB, seat, {
+        title: `Week ${e.week}`,
+        sportId: e.sportId,
+        final: !e.inProgress,
+        showSeason: !e.inProgress,
+        compact: true,
+        outcome: resHtml,
+      });
+      return `<li class="vc-scores-week-card">${board}</li>`;
     }).join('');
     return `<div class="vc-season-log-modal vc-scores-modal" role="dialog" aria-modal="true" aria-labelledby="vc-scores-title">
       <button type="button" class="vc-card-modal-backdrop" data-close-scores aria-label="Close scores"></button>
       <div class="vc-card-modal-panel vc-log-panel">
         <button type="button" class="vc-card-modal-close btn ghost sm" data-close-scores>Close</button>
         <h2 id="vc-scores-title" class="display">Weekly matchups</h2>
-        <p class="vc-log-modal-lead"><b>${school}</b> — one row per week (total points in that week’s matchup). Season record: <b>${E.recordLabel(G.state.players[seat])}</b>.</p>
+        <p class="vc-log-modal-lead"><b>${school}</b> — weekly matchup scoreboards vs your opponent. Season record: <b>${E.recordLabel(G.state.players[seat])}</b>.</p>
         <ul class="vc-season-scores-list">${rows || '<li class="vc-log-empty">No completed weeks yet — finish a week to see matchup scores here.</li>'}</ul>
       </div>
     </div>`;
@@ -1437,6 +1485,14 @@
     </div>`;
   }
 
+  function matchupOutcomeHtml(m) {
+    if (m.winnerSeat >= 0) {
+      const w = G.state.players[m.winnerSeat].name.split(/\s+/)[0];
+      return `<b>${esc(w)}</b> wins the weekly matchup`;
+    }
+    return 'Tie — no weekly win or loss';
+  }
+
   function renderWeekResult() {
     const rev = G.state.weekResultReveal;
     const seat = uiSeat();
@@ -1444,53 +1500,42 @@
       return `<div class="board-panel"><p class="muted">Loading week results…</p></div>`;
     }
     const sport = sportLabelHtml(rev.sportId);
-    const matchups = rev.matchups.map((m) => {
-      const yours = m.a === seat || m.b === seat;
-      const pa = G.state.players[m.a];
-      const pb = G.state.players[m.b];
-      const na = esc(pa.name.split(/\s+/)[0]);
-      const nb = esc(pb.name.split(/\s+/)[0]);
-      let winLine = '<p class="vc-week-result-outcome tie">Tie — no weekly win or loss</p>';
-      if (m.winnerSeat >= 0) {
-        const w = G.state.players[m.winnerSeat];
-        const wn = esc(w.name.split(/\s+/)[0]);
-        winLine = `<p class="vc-week-result-outcome win"><b>${wn}</b> wins the weekly matchup</p>`;
-      }
-      return `<section class="vc-week-result-matchup${yours ? ' yours' : ''}">
-        <p class="vc-week-result-label">${yours ? 'Your weekly matchup' : 'Weekly matchup'}</p>
-        <div class="vc-week-result-scoreline">
-          <span class="vc-week-result-school" style="--school:${esc(pa.color)}">${na} <b class="vc-week-result-pts">${m.scoreA}</b></span>
-          <span class="vc-week-result-dash">–</span>
-          <span class="vc-week-result-school" style="--school:${esc(pb.color)}"><b class="vc-week-result-pts">${m.scoreB}</b> ${nb}</span>
-        </div>
-        ${winLine}
-      </section>`;
-    }).join('');
-    const ladder = rev.ranked.map((r) => {
-      const tag = r.seat === seat ? ' you' : '';
-      const wk = r.weekResult === 'W' ? 'Weekly W' : r.weekResult === 'L' ? 'Weekly L' : '—';
-      return `<li class="vc-week-result-row${tag}"><span style="color:${esc(r.color)}">●</span> ${esc(r.name.split(/\s+/)[0])}
-        <b>${r.weekScore}</b> pts · ${wk} · season ${esc(r.seasonRecord)}</li>`;
-    }).join('');
-    const personal = (() => {
+    const yours = rev.matchups.find((m) => m.a === seat || m.b === seat);
+    let primary = '';
+    if (yours) {
+      primary = weeklyScoreboardPanel(
+        yours.a,
+        yours.b,
+        yours.scoreA,
+        yours.scoreB,
+        seat,
+        {
+          title: 'Your weekly matchup',
+          sportId: rev.sportId,
+          final: true,
+          showSeason: true,
+          outcome: `<p class="vc-sb-outcome">${matchupOutcomeHtml(yours)}</p>`,
+        },
+      );
+    } else {
       const me = rev.ranked.find((r) => r.seat === seat);
-      if (!me) return '';
-      const oppM = rev.matchups.find((m) => m.a === seat || m.b === seat);
-      if (!oppM) {
-        return `<p class="vc-week-result-you hint">Bye week — ${me.weekResult === 'L' ? 'weekly loss on points' : me.weekResult === 'W' ? 'weekly win' : 'no weekly decision'}.</p>`;
-      }
-      const oppSeat = oppM.a === seat ? oppM.b : oppM.a;
-      const opp = G.state.players[oppSeat].name.split(/\s+/)[0];
-      const mine = oppM.a === seat ? oppM.scoreA : oppM.scoreB;
-      const theirs = oppM.a === seat ? oppM.scoreB : oppM.scoreA;
-      if (oppM.winnerSeat === seat) {
-        return `<p class="vc-week-result-you">You beat <b>${esc(opp)}</b> <b>${mine}–${theirs}</b> this week — <b>weekly win</b> on your season record.</p>`;
-      }
-      if (oppM.winnerSeat >= 0) {
-        return `<p class="vc-week-result-you">${esc(opp)} took the week <b>${theirs}–${mine}</b> — <b>weekly loss</b> on your record.</p>`;
-      }
-      return `<p class="vc-week-result-you">Tied <b>${esc(opp)}</b> at <b>${mine}–${theirs}</b> — no weekly win or loss.</p>`;
-    })();
+      const wk = me?.weekResult === 'W' ? 'Weekly win' : me?.weekResult === 'L' ? 'Weekly loss' : 'Bye week — no matchup';
+      primary = `<section class="vc-scoreboard"><h3 class="vc-panel-title">Your week</h3>
+        <p class="vc-sb-meta">${sport}</p>
+        <p class="vc-sb-bye">Bye week — no opponent. Season record unchanged unless noted in standings.</p>
+        <p class="vc-sb-outcome">${esc(wk)} · season ${me ? esc(me.seasonRecord) : ''}</p></section>`;
+    }
+    const otherMatchups = rev.matchups
+      .filter((m) => m !== yours)
+      .map((m) => weeklyScoreboardPanel(m.a, m.b, m.scoreA, m.scoreB, seat, {
+        title: 'Other matchup',
+        sportId: rev.sportId,
+        final: true,
+        showSeason: true,
+        compact: true,
+        outcome: `<p class="vc-sb-outcome">${matchupOutcomeHtml(m)}</p>`,
+      }))
+      .join('');
     const needAck = isPassAndPlay()
       ? E.waitingOn(G.state).length > 0
       : E.waitingOn(G.state).includes(humanSeat());
@@ -1502,11 +1547,8 @@
       : '<p class="hint">Continuing…</p>';
     return `<div class="board-panel vc-week-result-board">
       <h2 class="display">Week ${rev.week} — final scores</h2>
-      <p class="vc-compete-lead">${sport} Four rounds are in. Here is who won each weekly matchup.</p>
-      ${personal}
-      <div class="vc-week-result-matchups">${matchups}</div>
-      <h3 class="vc-reveal-week-h">Week standings</h3>
-      <ul class="vc-week-result-ladder">${ladder}</ul>
+      <p class="vc-compete-lead">${sport} Weekly W/L is your points vs your one opponent this week.</p>
+      <div class="vc-week-result-boards">${primary}${otherMatchups}</div>
       ${ackUi}
     </div>`;
   }
