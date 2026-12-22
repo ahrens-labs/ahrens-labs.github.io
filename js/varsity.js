@@ -1032,9 +1032,10 @@
   const deckEl = choosing
     ? `<button type="button" class="${deckCls}" data-draw-deck="1" style="--stack:${Math.min(6, G.state.deck.length)}" title="Tap to draw your next replacement from the deck top">${deckInner}</button>`
     : `<div class="${deckCls}" style="--stack:${Math.min(6, G.state.deck.length)}" title="${G.state.deck.length} cards in deck">${deckInner}</div>`;
+    const deckSlot = `<div class="vc-market-slot vc-deck-slot">${deckEl}<small class="vc-slot-lbl">Draw pile</small></div>`;
     return `<div class="market vc-market-dino"><div class="m-title">Build market</div>
-      <div class="m-row vc-m-row">
-        ${deckEl}
+      <div class="vc-card-strip vc-m-row" role="group" aria-label="Deck and market cards">
+        ${deckSlot}
         ${slots}
       </div>
       ${marketDrawPicksHtml()}

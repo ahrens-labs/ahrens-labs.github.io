@@ -49,7 +49,17 @@ body {
 .toasts { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 80; display: grid; gap: 8px; width: min(420px, 92vw); pointer-events: none; }
 .toast { padding: 0.75rem 1rem; border-radius: 12px; background: #0c2240; color: #eef4ff; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
 
-.vc-app { max-width: 1000px; margin: 0 auto; padding: 12px 14px 48px; }
+.vc-app {
+  --vc-card-w: clamp(148px, 17vw, 196px);
+  --vc-card-gap: 10px;
+  max-width: min(1380px, 100%);
+  margin: 0 auto;
+  padding: 12px clamp(10px, 2.5vw, 22px) 48px;
+}
+.vc-build-board,
+.vc-compete-board {
+  --vc-card-w: clamp(152px, 14.5vw, 200px);
+}
 .vc-banner {
   position: relative; border-radius: 18px; overflow: hidden; margin-bottom: 10px; min-height: 72px;
   background: #0c2240 center/cover no-repeat;
@@ -114,7 +124,7 @@ body {
 .week-pip.done { opacity: 0.55; }
 
 .board-panel {
-  border-radius: 18px; padding: 1rem 1.1rem; background: linear-gradient(165deg, #fff, #e8eef8);
+  border-radius: 18px; padding: 1rem clamp(0.85rem, 2vw, 1.35rem); background: linear-gradient(165deg, #fff, #e8eef8);
   box-shadow: 0 0 0 3px #1f4d8c, 0 10px 24px rgba(0,0,0,.35); margin-bottom: 12px; color: var(--ink);
 }
 .board-panel h2 { margin: 0 0 0.4rem; }
@@ -229,23 +239,22 @@ body {
   font-size: 0.95rem;
   margin-bottom: 0.35rem;
 }
-.vc-m-row {
+.vc-card-strip {
   display: grid;
-  grid-template-columns: minmax(64px, 80px) repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(4, var(--vc-card-w));
+  gap: var(--vc-card-gap);
   align-items: stretch;
+  justify-content: start;
   perspective: 800px;
-}
-@media (max-width: 520px) {
-  .vc-m-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .vc-m-row .deck-back { grid-column: 1 / -1; min-height: 52px; flex-direction: row; gap: 8px; }
 }
 .vc-market-dino .deck-back {
   position: relative;
-  border-radius: 12px;
-  min-height: 120px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 14px;
+  padding: 7px;
+  box-sizing: border-box;
   background:
     radial-gradient(circle at 50% 42%, rgba(255, 224, 138, 0.25), transparent 45%),
     repeating-linear-gradient(45deg, #1f4d8c 0 8px, #0c2240 8px 16px);
@@ -255,26 +264,70 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  box-shadow: 0 2px 0 #061428, calc(var(--stack, 0) * 1px) calc(var(--stack, 0) * 1.5px) 0 -1px #1f4d8c;
+  gap: 4px;
+  box-shadow: 0 4px 0 rgba(15, 35, 63, 0.18), 0 8px 16px rgba(12, 34, 64, 0.12), calc(var(--stack, 0) * 1px) calc(var(--stack, 0) * 1.5px) 0 -1px #1f4d8c;
   font-weight: 800;
 }
 .vc-market-dino .deck-back .deck-lbl { font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: 0.95rem; }
 .vc-market-dino .deck-back small { font-size: 0.72rem; opacity: 0.9; font-weight: 700; }
-.vc-market-slot { min-width: 0; text-align: center; }
+.vc-market-slot {
+  min-width: 0;
+  width: var(--vc-card-w);
+  text-align: center;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  align-items: stretch;
+  gap: 0;
+}
+.vc-market-slot > .dcard-wrap,
+.vc-market-slot > .deck-back {
+  height: 100%;
+  min-height: 0;
+}
 .vc-market-pick-btn { margin: 0.35rem auto 0; display: block; max-width: 100%; }
 .vc-market-slot .dcard-wrap { width: 100%; }
 .vc-market-slot.empty {
-  border: 2px dashed #aab;
-  border-radius: 12px;
-  min-height: 100px;
+  align-self: stretch;
+  border: 3px dashed #aab;
+  border-radius: 14px;
   display: grid;
+  grid-template-rows: 1fr;
   place-items: center;
   opacity: 0.55;
   font-size: 0.8rem;
+  min-height: 100%;
 }
 .vc-slot-lbl { display: block; font-size: 0.72rem; margin-top: 4px; opacity: 0.75; }
-.vc-hand.card-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.vc-build-board .vc-hand.card-grid,
+.vc-compete-board .vc-hand.card-grid {
+  grid-template-columns: repeat(5, var(--vc-card-w));
+  gap: var(--vc-card-gap);
+  justify-content: start;
+}
+.vc-build-board .vc-hand.card-grid .dcard-slot,
+.vc-compete-board .vc-hand.card-grid .dcard-slot {
+  width: var(--vc-card-w);
+  display: flex;
+  flex-direction: column;
+}
+.vc-build-board .dcard-wrap,
+.vc-compete-board .dcard-wrap,
+.vc-build-board .dcard,
+.vc-compete-board .dcard {
+  height: 100%;
+}
+.vc-build-board .dcard,
+.vc-compete-board .dcard {
+  min-height: 100%;
+}
+.vc-build-board .dc-art,
+.vc-compete-board .dc-art {
+  max-width: none;
+}
+.vc-build-board .dc-ab,
+.vc-compete-board .dc-ab {
+  flex: 1;
+}
 .vc-app .dcard.pick { cursor: pointer; }
 .vc-app button.dcard-wrap:hover:not(:disabled) .dcard.pick {
   transform: translateY(-6px) rotate(-1deg) scale(1.02);
@@ -1687,9 +1740,68 @@ body {
   gap: 1rem;
   align-items: start;
 }
-@media (min-width: 780px) {
+@media (min-width: 880px) {
   .vc-page-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+    gap: 1.1rem 1.25rem;
+  }
+}
+@media (max-width: 879px) {
+  .vc-page-grid {
+    grid-template-columns: 1fr;
+  }
+  .vc-side-panel {
+    order: 2;
+  }
+  .vc-main-panel {
+    order: 1;
+  }
+}
+@media (max-width: 720px) {
+  .vc-build-board,
+  .vc-compete-board {
+    --vc-card-w: min(42vw, 168px);
+  }
+  .vc-card-strip {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 6px;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+  .vc-card-strip > .vc-market-slot {
+    flex: 0 0 var(--vc-card-w);
+    scroll-snap-align: start;
+  }
+  .vc-build-board .vc-hand.card-grid,
+  .vc-compete-board .vc-hand.card-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--vc-card-gap);
+  }
+  .vc-build-board .vc-hand.card-grid .dcard-slot,
+  .vc-compete-board .vc-hand.card-grid .dcard-slot {
+    flex: 0 0 var(--vc-card-w);
+    width: var(--vc-card-w);
+  }
+  .vc-build-steps {
+    flex-direction: column;
+  }
+  .vc-build-steps li {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: left;
+  }
+}
+@media (max-width: 400px) {
+  .vc-build-board,
+  .vc-compete-board {
+    --vc-card-w: min(44vw, 156px);
   }
 }
 
