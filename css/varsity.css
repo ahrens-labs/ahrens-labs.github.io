@@ -49,6 +49,12 @@ body {
 .toasts { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 80; display: grid; gap: 8px; width: min(420px, 92vw); pointer-events: none; }
 .toast { padding: 0.75rem 1rem; border-radius: 12px; background: #0c2240; color: #eef4ff; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
 
+.vc-app .brand-logo {
+  object-fit: contain;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
 .vc-app {
   --vc-card-w: clamp(148px, 17vw, 196px);
   --vc-card-gap: 10px;
