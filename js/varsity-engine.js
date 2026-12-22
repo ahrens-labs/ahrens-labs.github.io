@@ -3,7 +3,7 @@
   'use strict';
 
   const Cards = root.VarsityCards;
-  const SAVE_V = 17;
+  const SAVE_V = 18;
   const HAND_SIZE = 5;
   const ROUNDS_PER_WEEK = 4;
   const MARKET_SIZE = 3;
@@ -104,19 +104,6 @@
     })).sort((a, b) => b.wins - a.wins || a.losses - b.losses || a.seat - b.seat);
   }
 
-  function headToHeadBoutWins(state, seatA, seatB) {
-    let wA = 0;
-    let wB = 0;
-    (state.weekResults || []).forEach((bout) => {
-      if (bout.winSeat == null) return;
-      const pair = (bout.a === seatA && bout.b === seatB) || (bout.a === seatB && bout.b === seatA);
-      if (!pair) return;
-      if (bout.winSeat === seatA) wA += 1;
-      else if (bout.winSeat === seatB) wB += 1;
-    });
-    return { wA, wB };
-  }
-
   function recordSeasonBoutHistory(state, bout) {
     if (!bout || bout.historyLogged || bout.winSeat == null || !bout.scored || bout.scored.add == null) return;
     bout.historyLogged = true;
@@ -137,7 +124,6 @@
         oppSeat: opp,
         myTotal: meTot?.total ?? 0,
         oppTotal: oppTot?.total ?? 0,
-        won: bout.winSeat === seat,
         points: bout.winSeat === seat ? bout.scored.add : 0,
       });
     });
@@ -185,16 +171,8 @@
       } else if (bot.weekScore > top.weekScore) {
         winSeats.add(bot.seat);
         loseSeats.add(top.seat);
-      } else {
-        const hh = headToHeadBoutWins(state, top.seat, bot.seat);
-        if (hh.wA > hh.wB) {
-          winSeats.add(top.seat);
-          loseSeats.add(bot.seat);
-        } else if (hh.wB > hh.wA) {
-          winSeats.add(bot.seat);
-          loseSeats.add(top.seat);
-        }
       }
+      /* Tied weekly points: no season W or L (rounds only add points; week decides record). */
     } else if (n === 3) {
       winSeats.add(ranked[0].seat);
       loseSeats.add(ranked[2].seat);
@@ -293,6 +271,9 @@
       ensureRecord(p);
       if (p.weekScore == null) p.weekScore = 0;
       if (!p.gameLog) p.gameLog = [];
+      p.gameLog.forEach((e) => {
+        if (e && e.kind === 'bout' && 'won' in e) delete e.won;
+      });
     });
     if (state.phase === 'compete' && state.competeSub === 'score' && state.lastRoundReveal) {
       state._boutResultAck = (state.players || []).map(() => true);
@@ -406,7 +387,7 @@
     if (state.competeSub === 'score' && allScoreRollsDone(state)) {
       (state.lastRoundReveal.bouts || []).forEach((bout) => {
         const winName = state.players[bout.winSeat].name.split(/\s+/)[0];
-        log(state, `Scoring: ${winName} +${bout.scored.add} (${bout.scored.detail}).`);
+        log(state, `R${(bout.round ?? 0) + 1} points: ${winName} +${bout.scored.add} (${bout.scored.detail}).`);
       });
       state.competeSub = 'reveal';
       state._revealAck = state.players.map(() => false);
@@ -553,7 +534,7 @@
       playA: snapPlay(playA),
       playB: snapPlay(playB),
     };
-    log(state, `R${round + 1}: ${nameA} ${totA.total} vs ${nameB} ${totB.total} — ${winName} wins${extra}; roll to score.`);
+    log(state, `R${round + 1}: ${nameA} ${totA.total} vs ${nameB} ${totB.total} — ${winName} rolls to score${extra}.`);
     state.weekResults.push(bout);
     return bout;
   }
@@ -1644,7 +1625,6 @@
         oppSeat: opp,
         myTotal: meTot?.total ?? 0,
         oppTotal: oppTot?.total ?? 0,
-        won: bout.winSeat === seat,
         points: pending ? null : (bout.winSeat === seat ? bout.scored.add : 0),
         pending,
       });
