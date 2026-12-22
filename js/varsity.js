@@ -736,6 +736,12 @@
     const hs = state.players.findIndex((p) => p && !p.ai);
     if (hs >= 0) state.players[hs].name = stored;
   };
+  const LEAGUE_SIZES = [2, 4];
+
+  function normalizeLeagueSize(n) {
+    return n === 4 ? 4 : 2;
+  }
+
   let setup = {
     mode: 'ai',
     schoolCount: 4,
@@ -1981,10 +1987,13 @@
     return m === 'local' ? ' is-local' : m === 'online' ? ' is-online' : '';
   }
 
-  function countSeg(id, val, min, max) {
-    let btns = '';
-    for (let n = min; n <= max; n++) btns += `<button type="button" class="${val === n ? 'on' : ''}" data-${id}="${n}">${n}</button>`;
-    return `<div class="seg" role="radiogroup">${btns}</div>`;
+  function leagueSizeSeg(id, val, labels) {
+    const cur = normalizeLeagueSize(val);
+    const btns = LEAGUE_SIZES.map((n) => {
+      const text = labels[n] || String(n);
+      return `<button type="button" class="${cur === n ? 'on' : ''}" data-${id}="${n}">${text}</button>`;
+    }).join('');
+    return `<div class="seg vc-league-size-seg" role="radiogroup">${btns}</div>`;
   }
 
   function schoolNameForSeat(i) {
@@ -2003,8 +2012,10 @@
 
   function buildPlayersFromSetup() {
     syncSetupNamesFromDom();
+    setup.schoolCount = normalizeLeagueSize(setup.schoolCount);
+    setup.playerCount = normalizeLeagueSize(setup.playerCount);
     const count = setup.mode === 'local' ? setup.playerCount : setup.schoolCount;
-    const n = Math.min(4, Math.max(2, count | 0));
+    const n = normalizeLeagueSize(count);
     const players = [];
     for (let i = 0; i < n; i++) {
       const human = setup.mode === 'local' || (setup.mode === 'ai' && i === 0);
@@ -2023,6 +2034,8 @@
   function showSetup() {
     G = null;
     syncGameUrl();
+    setup.schoolCount = normalizeLeagueSize(setup.schoolCount);
+    setup.playerCount = normalizeLeagueSize(setup.playerCount);
     const saved = loadSave();
     const mode = ['ai', 'local', 'online'].includes(setup.mode) ? setup.mode : 'ai';
     const localRows = setup.playerCount;
@@ -2048,8 +2061,22 @@
           <button type="button" data-v="local" class="gh-mode${mode === 'local' ? ' on' : ''}"><span>📱</span><b>Same device</b></button>
           <button type="button" data-v="online" class="gh-mode${mode === 'online' ? ' on' : ''}"><span>🌐</span><b>Online</b></button>
         </div>
-        <div class="field ai-only"><span class="label">Opponents</span>${countSeg('school-count', setup.schoolCount, 2, 4)}</div>
-        <div class="field local-only"><span class="label">Players</span>${countSeg('player-count', setup.playerCount, 2, 4)}</div>
+        <div class="field ai-only vc-setup-size">
+          <span class="label">Schools in the season</span>
+          <p class="field-hint">Total schools competing — <b>you</b> plus computer rivals. Not “extra” CPUs on top of you.</p>
+          ${leagueSizeSeg('school-count', setup.schoolCount, {
+            2: '2 · you vs 1 CPU',
+            4: '4 · you vs 3 CPUs',
+          })}
+        </div>
+        <div class="field local-only vc-setup-size">
+          <span class="label">Human players</span>
+          <p class="field-hint">People on this device — <b>no computers</b>. Each player runs one school (2 or 4 only).</p>
+          ${leagueSizeSeg('player-count', setup.playerCount, {
+            2: '2 players',
+            4: '4 players',
+          })}
+        </div>
         <div class="seats local-only">${seatRows(localRows)}</div>
         <button type="button" class="btn big offline-only" id="start">Deal in »</button>
         <a class="btn ghost sm" href="/">Lobby</a>

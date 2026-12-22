@@ -1118,9 +1118,20 @@
     if (state._pendingEndWeek && state.competeSub === 'play') finishRoundReveal(state);
   }
 
+  function normalizeLeagueSize(n) {
+    const c = (n || 0) | 0;
+    return c === 4 ? 4 : 2;
+  }
+
   function newGame(opts) {
     if (!Cards) throw new Error('VarsityCards missing');
-    const players = (opts.players || []).slice(0, 4).map((p, i) => ({
+    let roster = (opts.players || []).slice();
+    const n = normalizeLeagueSize(roster.length);
+    roster = roster.slice(0, n);
+    while (roster.length < n) {
+      roster.push({ name: SCHOOL_NAMES[roster.length], ai: true });
+    }
+    const players = roster.map((p, i) => ({
       name: String(p.name || SCHOOL_NAMES[i]).slice(0, 22),
       ai: !!p.ai,
       color: SCHOOL_COLORS[i],
@@ -1134,21 +1145,8 @@
       weekLosses: 0,
       gameLog: [],
     }));
-    while (players.length < 2) {
-      players.push({
-        name: SCHOOL_NAMES[players.length],
-        ai: true,
-        color: SCHOOL_COLORS[players.length],
-        hand: [],
-        stash: [],
-        coaches: [],
-        wins: 0,
-        losses: 0,
-        weekScore: 0,
-        weekWins: 0,
-        weekLosses: 0,
-        gameLog: [],
-      });
+    if (players.length !== 2 && players.length !== 4) {
+      throw new Error('Varsity Cup requires exactly 2 or 4 schools.');
     }
     const state = {
       v: SAVE_V,

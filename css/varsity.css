@@ -51,6 +51,18 @@ body {
 }
 .btn.sm { padding: 0.4rem 0.7rem; font-size: 0.86rem; border-radius: 10px; }
 .btn.on { outline: 3px solid rgba(232,185,35,.55); }
+.vc-setup-size .field-hint {
+  margin: 0.2rem 0 0.5rem;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.vc-league-size-seg button {
+  white-space: normal;
+  line-height: 1.25;
+  padding: 0.45rem 0.65rem;
+  min-height: 2.6rem;
+}
+
 .panel, .setup-card {
   background: linear-gradient(165deg, #fff, var(--field));
   box-shadow: 0 0 0 3px #1f4d8c, 0 12px 28px rgba(0,0,0,.4);
