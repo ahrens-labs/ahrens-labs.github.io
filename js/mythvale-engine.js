@@ -3,7 +3,8 @@
   'use strict';
 
   const Factions = root.MythvaleFactions;
-  const SAVE_V = 2;
+  const SAVE_V = 3;
+  const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
 
@@ -96,9 +97,15 @@
   }
 
   function spawnCoords(count) {
-    if (count <= 2) return [{ q: -3, r: 1 }, { q: 3, r: -1 }];
-    if (count === 3) return [{ q: -3, r: 1 }, { q: 3, r: -1 }, { q: 0, r: 3 }];
-    return [{ q: -3, r: 0 }, { q: 3, r: 0 }, { q: 0, r: -3 }, { q: 0, r: 3 }];
+    const four = [
+      { q: -4, r: 0 },
+      { q: 4, r: 0 },
+      { q: 0, r: -4 },
+      { q: 0, r: 4 },
+    ];
+    if (count <= 2) return [four[0], four[1]];
+    if (count === 3) return [four[0], four[1], four[2]];
+    return four;
   }
 
   function factionDef(state, seat) {
@@ -370,7 +377,7 @@
       selected: null,
       lastBattle: null,
     };
-    buildBoard(state, 4);
+    buildBoard(state, BOARD_RADIUS);
     const spawns = spawnCoords(count);
     for (let i = 0; i < count; i++) {
       let factionId = roster ? roster[i].factionId : factionPicks[i];
@@ -700,6 +707,7 @@
 
   const api = {
     SAVE_V,
+    BOARD_RADIUS,
     GLORY_MAX,
     TERRAINS,
     GLORY_TARGET,

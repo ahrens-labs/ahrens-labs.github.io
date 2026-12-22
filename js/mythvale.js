@@ -5,7 +5,16 @@
   const F = window.MythvaleFactions;
   const app = document.querySelector('#app');
   const SAVE_KEY = 'mythvale.save';
-  const HEX_R = 17;
+  const ART = {
+    v: 2,
+    cover: '/img/mythvale/cover.webp?v=2',
+    mapBg: '/img/mythvale/map-bg.webp?v=2',
+    terrains: '/img/mythvale/terrains.webp?v=2',
+    icon48: '/img/mythvale/mythvale-favicon-48.png?v=2',
+    icon96: '/img/mythvale/mythvale-favicon-96.png?v=2',
+  };
+  const HEX_R = 24;
+  const TERRAIN_SLICE = 168;
   const read = (k) => {
     try { return localStorage.getItem(k); } catch { return null; }
   };
@@ -21,7 +30,7 @@
   const fac = F.byId[active?.factionId];
     return `<header class="topbar">
       <div class="brand">
-        <img src="/img/mythvale/cover.svg" alt="" class="brand-logo" width="46" height="46">
+        <img src="${ART.icon96}" alt="" class="brand-logo" width="46" height="46">
         <div><h1 class="display">Mythvale</h1><small>Turn ${s.turn} · ${esc(active?.name || '—')}</small></div>
       </div>
       <div class="top-mid"><div class="top-chips"><span class="chip">${fac ? `${fac.icon} ${esc(fac.name)}` : '—'} acts</span><span class="chip">${s.apLeft} AP left</span></div></div>
@@ -45,9 +54,9 @@
   function heroHtml(withTagline) {
     return `${topRow()}
       <div class="gh-hero">
-        <img src="/img/mythvale/cover.svg" alt="Mythvale: golden map tiles under a twilight sky" class="gh-hero-img" onerror="this.style.background='#1a0f2e'">
+        <img src="${ART.cover}" alt="Mythvale: mythical creatures around a painted fantasy valley map" class="gh-hero-img" onerror="this.style.background='#1a0f2e'">
         <div class="gh-shade"></div>
-        <div class="gh-title"><h1 class="display">Mythvale</h1>${withTagline ? '<p>Choose a mythical people, spread across the wild map, and race to Glory. Each creature scores and fights in its own way — long turns, one warrior or structure per tile.</p>' : ''}</div>
+        <div class="gh-title"><h1 class="display">Mythvale</h1>${withTagline ? '<p>Two to four players, each a different mythical people on one big painted map. Long turns, unique scoring rules, and one warrior or structure per tile.</p>' : ''}</div>
       </div>`;
   }
 
@@ -68,7 +77,7 @@
   }
 
   let G = null;
-  let ui = { tool: null, fromId: null };
+  let ui = { tool: null, fromId: null, rulesOpen: false, setupPreviewSeat: 0 };
   let setup = {
     mode: 'ai',
     rivalCount: 1,
@@ -182,17 +191,57 @@
     return pts.join(' ');
   }
 
-  function terrainFill(t) {
-    const m = {
-      plains: 'var(--t-plains)',
-      forest: 'var(--t-forest)',
-      mountain: 'var(--t-mountain)',
-      water: 'var(--t-water)',
-      swamp: 'var(--t-swamp)',
-      ruins: 'var(--t-ruins)',
-      grove: 'var(--t-grove)',
-    };
-    return m[t] || '#888';
+  function terrainPatternId(t) {
+    return `url(#mv-ter-${t})`;
+  }
+
+  function svgTerrainPatterns() {
+    const sheetW = TERRAIN_SLICE * E.TERRAINS.length;
+    return E.TERRAINS.map((t, i) => `<pattern id="mv-ter-${t}" patternUnits="userSpaceOnUse" width="${HEX_R * 2}" height="${HEX_R * 2}">
+      <image href="${ART.terrains}" xlink:href="${ART.terrains}" x="${-i * TERRAIN_SLICE}" y="0" width="${sheetW}" height="${TERRAIN_SLICE}" preserveAspectRatio="xMidYMid slice"/>
+    </pattern>`).join('');
+  }
+
+  function sharedRulesHtml() {
+    return (F.SHARED_RULES || []).map((s) => `<section class="mv-rules-section"><h4>${esc(s.title)}</h4><p>${esc(s.body)}</p></section>`).join('');
+  }
+
+  function factionRulesDetailHtml(fac, opts = {}) {
+    if (!fac) return '';
+    const tgt = opts.gloryTarget != null ? opts.gloryTarget : (E.GLORY_TARGET[fac.id] || 18);
+    const now = opts.gloryNow;
+    const extra = opts.extra || '';
+    return `<div class="mv-rules-block" style="--fc:${fac.color}">
+      <p class="mv-rules-lead">${fac.icon} <b>${esc(fac.name)}</b> — ${esc(fac.tagline)}</p>
+      <dl class="mv-rules-dl">
+        <dt>Goal</dt><dd>Reach <b>${tgt} Glory</b> before anyone else.</dd>
+        <dt>Each turn</dt><dd>${esc(fac.turn)}</dd>
+        <dt>How you score</dt><dd>${esc(fac.scoring)}</dd>
+        <dt>Only your people</dt><dd><ul class="mv-rules-ul">${fac.unique.map((u) => `<li>${esc(u)}</li>`).join('')}</ul></dd>
+      </dl>
+      ${now != null ? `<p class="mv-glory-now"><b>Glory now:</b> ${now} / ${tgt}</p>` : ''}
+      ${extra}
+    </div>`;
+  }
+
+  function rulesModalHtml(seat) {
+    if (!ui.rulesOpen) return '';
+    const p = G.state.players[seat];
+    const fac = F.byId[p.factionId];
+    return `<div class="mv-modal-overlay" data-close-rules>
+      <div class="mv-modal panel" role="dialog" aria-modal="true" aria-labelledby="mv-rules-title">
+        <header class="mv-modal-head">
+          <h2 id="mv-rules-title" class="display">Rules &amp; your people</h2>
+          <button type="button" class="btn sm ghost" data-close-rules>Close</button>
+        </header>
+        <div class="mv-modal-body">
+          <section class="mv-rules-pane"><h3>Shared rules</h3>${sharedRulesHtml()}</section>
+          <section class="mv-rules-pane mv-rules-pane-you"><h3>Your people (${esc(fac?.name || '')})</h3>
+            ${factionRulesDetailHtml(fac, { gloryNow: p.glory, gloryTarget: E.gloryTarget(seat, G.state), extra: p.factionId === 'sphinx' ? `<p class="hint">Riddle tokens: ${p.factionState.riddles || 0}</p>` : '' })}
+          </section>
+        </div>
+      </div>
+    </div>`;
   }
 
   function pieceLabel(tile, state) {
@@ -311,12 +360,17 @@
       const label = pieceLabel(tile, state);
       const mk = markerText(tile);
       return `<g class="hex-g" data-tile="${tile.id}">
-        <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainFill(tile.terrain)}" data-tile="${tile.id}" stroke="${stroke}"/>
+        <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainPatternId(tile.terrain)}" data-tile="${tile.id}" stroke="${stroke}" stroke-width="${tile.owner != null ? 2.5 : 1.5}"/>
         ${label ? `<text class="mv-piece" x="${cx}" y="${cy + 5}" text-anchor="middle">${label}</text>` : ''}
         ${mk ? `<text class="mv-marker" x="${cx}" y="${cy - 10}" text-anchor="middle">${mk}</text>` : ''}
       </g>`;
     }).join('');
-    return `<svg class="mv-board" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="${Math.min(720, w)}" height="${Math.min(520, h)}" role="img" aria-label="Mythvale map">${hexes}</svg>`;
+    const dispW = Math.min(960, w);
+    const dispH = Math.min(720, h);
+    return `<svg class="mv-board" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%" style="max-width:${dispW}px;height:auto;min-height:${Math.min(dispH, 520)}px" role="img" aria-label="Mythvale map">
+      <defs>${svgTerrainPatterns()}</defs>
+      ${hexes}
+    </svg>`;
   }
 
   function specialButtons(seat, s) {
@@ -340,13 +394,12 @@
     const p = G.state.players[seat];
     const fac = F.byId[p.factionId];
     if (!fac) return '';
-    const tgt = E.gloryTarget(seat, G.state);
-    return `<p class="tag">${esc(fac.tagline)}</p>
-      <p><b>Glory:</b> ${p.glory} / ${tgt}</p>
-      <p><b>Turn:</b> ${esc(fac.turn)}</p>
-      <p><b>Scoring:</b> ${esc(fac.scoring)}</p>
-      <ul>${fac.unique.map((u) => `<li>${esc(u)}</li>`).join('')}</ul>
-      ${p.factionId === 'sphinx' ? `<p class="hint">Riddle tokens: ${p.factionState.riddles || 0}</p>` : ''}`;
+    const extra = p.factionId === 'sphinx' ? `<p class="hint">Riddle tokens: ${p.factionState.riddles || 0}</p>` : '';
+    return factionRulesDetailHtml(fac, {
+      gloryNow: p.glory,
+      gloryTarget: E.gloryTarget(seat, G.state),
+      extra,
+    });
   }
 
   function rosterHtml() {
@@ -480,27 +533,32 @@
       : '';
 
     return `${playTopbar()}<div class="mv-app"><div class="mv-meters">
+      <div class="meter"><b>Players</b><span>${s.players.length}</span></div>
       <div class="meter"><b>Your people</b><span>${fac ? `${fac.icon} ${esc(fac.name)}` : '—'}</span></div>
       <div class="meter"><b>Action points</b><span>${s.apLeft}</span></div>
       <div class="meter"><b>Glory</b><span>${p.glory} / ${E.gloryTarget(seat, s)}</span></div>
     </div>
     <div class="mv-play">
-      <div class="mv-board-wrap">${renderBoardSvg(s, seat)}</div>
+      <div class="mv-board-wrap" style="--mv-map-bg:url('${ART.mapBg}')">${renderBoardSvg(s, seat)}</div>
       <div class="mv-side">
         <div class="mv-play-panel">
           <h2 class="display">${s.phase === 'over' ? 'Victory!' : `${fac?.icon || ''} ${esc(fac?.name || 'Turn')}`}</h2>
           <p class="blurb">${phaseBlurb(seat)}</p>
           ${battle}
           ${body}
+          ${s.phase !== 'over' && !waitAi ? '<p class="hint">Tap <b>Rules sheet</b> anytime for full shared rules and your people’s powers.</p>' : ''}
         </div>
-        <div class="mv-faction-card"><h3>Your rules</h3>${factionCard(seat)}</div>
+        <div class="mv-faction-card">
+          <div class="mv-faction-card-head"><h3>Your people</h3><button type="button" class="btn sm ghost" data-open-rules>Rules sheet</button></div>
+          ${factionCard(seat)}
+        </div>
         <div class="mv-faction-card"><h3>Standings</h3><div class="mv-roster">${rosterHtml()}</div></div>
         <div class="log-box"><b>Chronicle</b><ul>${(s.log || []).slice(-10).reverse().map((l) => {
           const who = s.players[l.seat];
           return `<li>${esc(who?.name || '?')}: ${esc(l.msg)}</li>`;
         }).join('')}</ul></div>
       </div>
-    </div></div>`;
+    </div></div>${rulesModalHtml(seat)}`;
   }
 
   function bindPlay() {
@@ -528,6 +586,23 @@
     }
     const again = app.querySelector('[data-act="again"]');
     if (again) again.onclick = () => showSetup();
+    const openRules = app.querySelector('[data-open-rules]');
+    if (openRules) openRules.onclick = () => { ui.rulesOpen = true; render(); };
+    const overlay = app.querySelector('.mv-modal-overlay');
+    if (overlay) {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) {
+          ui.rulesOpen = false;
+          render();
+        }
+      });
+    }
+    app.querySelectorAll('[data-close-rules]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ui.rulesOpen = false;
+        render();
+      });
+    });
   }
 
   function render() {
@@ -593,7 +668,7 @@
       toast('Each player needs a different people.');
       return;
     }
-    ui = { tool: null, fromId: null };
+    ui = { tool: null, fromId: null, rulesOpen: false, setupPreviewSeat: ui.setupPreviewSeat || 0 };
     G = { mode: 'local', gid: newId(), state: E.newGame({ players }), moved: false };
     runAiTurns();
     save();
@@ -607,7 +682,7 @@
       state: data.state,
       moved: data.moved !== false,
     };
-    ui = { tool: null, fromId: null };
+    ui = { tool: null, fromId: null, rulesOpen: false, setupPreviewSeat: 0 };
     save();
     runAiTurns();
     render();
@@ -628,7 +703,8 @@
 
   function showSetup() {
     G = null;
-    ui = { tool: null, fromId: null };
+    const prevPreview = ui.setupPreviewSeat || 0;
+    ui = { tool: null, fromId: null, rulesOpen: false, setupPreviewSeat: prevPreview };
     const saved = loadSave();
     const canResume = !!saved;
     const mode = ['ai', 'local', 'online'].includes(setup.mode) ? setup.mode : 'ai';
@@ -643,9 +719,18 @@
       </div>`);
     }
 
+    const previewIx = Math.min(Math.max(0, ui.setupPreviewSeat), Math.max(0, (mode === 'local' ? setup.playerCount : nActive) - 1));
+    const previewFac = F.byId[setup.seats[previewIx].factionId];
+    const previewLabel = mode === 'ai' && previewIx === 0 ? 'You' : `Player ${previewIx + 1}`;
+
     app.innerHTML = `<div class="setup gh${setupModeClass()}">${heroHtml(true)}
-      <div class="setup-card gh-card panel">
+      <div class="setup-card gh-card panel setup-wide">
         <h2>New match</h2>
+        <p class="muted mv-setup-lead">Painted valley map with <b>91 tiles</b> · <b>2–4 players</b> · each player a different mythical people.</p>
+        <details class="mv-setup-rules" open>
+          <summary class="mv-setup-rules-sum">How Mythvale works</summary>
+          <div class="mv-setup-rules-body">${sharedRulesHtml()}</div>
+        </details>
         ${canResume ? `<div class="gh-resume"><div><b>Match in progress</b><span>Turn ${saved.state.turn}</span></div><button class="btn" id="resume">Continue</button></div>` : ''}
         <div class="gh-modes" id="mode">
           <button type="button" data-v="ai" class="gh-mode${mode === 'ai' ? ' on' : ''}"><span>🤖</span><b>Computer</b><small>You vs mythic rivals</small></button>
@@ -655,13 +740,17 @@
         <div class="field ai-only">
           <span class="label">Computer rivals</span>
           ${countSeg('rivals', setup.rivalCount, 1, 3)}
-          <p class="muted">Total players: you plus ${setup.rivalCount} computer${setup.rivalCount === 1 ? '' : 's'}.</p>
+          <p class="muted"><b>2–4 players total:</b> you plus ${setup.rivalCount} computer rival${setup.rivalCount === 1 ? '' : 's'} (pick a people for each seat).</p>
         </div>
         <div class="field local-only">
           <span class="label">Players on this device</span>
           ${countSeg('player-count', setup.playerCount, 2, 4)}
         </div>
         <div class="seats">${localBlocks.join('')}</div>
+        <div class="mv-setup-preview panel">
+        <h3>People’s rules — ${esc(previewLabel)}</h3>
+        ${factionRulesDetailHtml(previewFac)}
+        </div>
         <div class="online-only field"><p class="gh-online-note">Online duels are not wired up yet.</p></div>
         <button type="button" class="btn big offline-only" id="start">Enter Mythvale <span class="gh-arrow" aria-hidden="true">»</span></button>
         <div class="gh-links"><a class="btn ghost sm" href="/"><span class="gh-arrow" aria-hidden="true">«</span> Game lobby</a></div>
@@ -687,6 +776,7 @@
         if (btn.disabled) return;
         const si = Number(btn.dataset.fseat);
         setup.seats[si].factionId = btn.dataset.fid;
+        ui.setupPreviewSeat = si;
         showSetup();
       };
     });

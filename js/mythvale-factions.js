@@ -168,5 +168,28 @@
   const byId = {};
   FACTIONS.forEach((f) => { byId[f.id] = f; });
 
-  root.MythvaleFactions = { FACTIONS, byId };
+  const SHARED_RULES = [
+    {
+      title: 'Who plays',
+      body: 'Two to four players. Each player picks a different mythical people for the whole match. Pass the device when it is the next player’s turn, or pit yourself against up to three computer rivals.',
+    },
+    {
+      title: 'The wild map',
+      body: 'Everyone shares one big valley map with painted terrain tiles: plains, forests, mountains, water, swamps, ruins, and sacred groves. Each tile holds at most one warrior or one structure — never both, never two warriors.',
+    },
+    {
+      title: 'Your long turn',
+      body: 'On your turn you refresh your people’s powers, then spend action points (AP) on moves. Basic actions most peoples can use: Muster (1 AP) place a warrior on an empty tile you own next to your forces; March (1 AP) move a warrior one tile (fight if you enter an enemy warrior); Build (2 AP) place your people’s structure on the right terrain. When you are done spending AP, press End turn — you score Glory, then the next player goes.',
+    },
+    {
+      title: 'Fighting & owning land',
+      body: 'Moving onto an enemy warrior starts a battle (both sides roll, higher wins; ties favor the defender). Winning removes the loser’s warrior. Owning tiles matters for mustering, scoring, and many special powers.',
+    },
+    {
+      title: 'Glory & victory',
+      body: 'Each people has its own Glory goal and its own ways to earn points during the match. Track Glory on the standings strip. First player to reach their people’s goal wins the vale.',
+    },
+  ];
+
+  root.MythvaleFactions = { FACTIONS, byId, SHARED_RULES };
 }(typeof globalThis !== 'undefined' ? globalThis : window));
