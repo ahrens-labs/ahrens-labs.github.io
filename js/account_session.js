@@ -451,6 +451,8 @@
             path = '/settings';
         } else if (GAME_PAGES.has(slug)) {
             games = true;
+        } else if (slug.includes('/') && GAME_PAGES.has(slug.split('/')[0])) {
+            games = true;
         } else if (onGames && slug === 'index') {
             games = false;
             path = '/';
