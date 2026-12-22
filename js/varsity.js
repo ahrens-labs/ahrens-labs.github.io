@@ -585,7 +585,7 @@
   function heroHtml(withTagline) {
     return `${topRow()}
       <div class="gh-hero">
-        <img src="/img/varsity/cover.webp?v=3" alt="" class="gh-hero-img">
+        <img src="/img/varsity/cover.webp?v=4" alt="" class="gh-hero-img">
         <div class="gh-shade"></div>
         <div class="gh-title"><h1 class="display">Varsity Cup</h1>${withTagline ? '<p>Build a five-card hand each week, then battle through five matchups in that week\'s sport. Stash specialists, gear up players, hire coaches.</p>' : ''}</div>
       </div>`;
