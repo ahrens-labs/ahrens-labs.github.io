@@ -1741,6 +1741,25 @@ body {
 .vc-reveal-week-h { margin: 0.5rem 0 0.25rem; font-size: 1rem; }
 .vc-reveal-week { margin: 0; padding-left: 1.1rem; font-size: 0.92rem; }
 
+.vc-personal-round {
+  margin: 0 0 0.75rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffef8, #fff);
+  box-shadow: inset 4px 0 0 var(--school, var(--gh-accent)), inset 0 0 0 2px rgba(0, 0, 0, 0.06);
+}
+.vc-personal-round-h {
+  margin: 0 0 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.8;
+}
+.vc-personal-round-lead { margin: 0; font-size: 1.05rem; font-weight: 800; }
+.vc-personal-round-detail { margin: 0.35rem 0 0; font-size: 0.9rem; }
+.vc-personal-round-week { margin: 0.45rem 0 0; font-size: 0.85rem; }
+
 .vc-week-result-board { display: grid; gap: 0.85rem; }
 .vc-week-result-you {
   margin: 0;

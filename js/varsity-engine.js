@@ -3,7 +3,7 @@
   'use strict';
 
   const Cards = root.VarsityCards;
-  const SAVE_V = 21;
+  const SAVE_V = 22;
   const HAND_SIZE = 5;
   const ROUNDS_PER_WEEK = 4;
   const MARKET_SIZE = 3;
@@ -349,7 +349,7 @@
     if (state.competeSub !== 'boutResult') return;
     if (boutResultWaiting(state).length) return;
     const bouts = (state.lastRoundReveal && state.lastRoundReveal.bouts) || [];
-    if (bouts.some((b) => !b.scored)) state.competeSub = 'score';
+    if (bouts.some((b) => boutNeedsScoring(b) && !b.scored)) state.competeSub = 'score';
     else {
       state.competeSub = 'reveal';
       state._revealAck = state.players.map(() => false);
@@ -367,14 +367,19 @@
     return !!pendingScoreBout(state, seat);
   }
 
+  function boutNeedsScoring(bout) {
+    return bout && !bout.skipped && bout.winSeat != null;
+  }
+
   function allScoreRollsDone(state) {
     const bouts = (state.lastRoundReveal && state.lastRoundReveal.bouts) || [];
-    return bouts.length > 0 && bouts.every((b) => !!b.scored);
+    return bouts.length > 0 && bouts.every((b) => b.skipped || !!b.scored);
   }
 
   function tryFinishScorePhase(state) {
     if (state.competeSub === 'score' && allScoreRollsDone(state)) {
       (state.lastRoundReveal.bouts || []).forEach((bout) => {
+        if (!bout.scored || bout.winSeat == null) return;
         const winName = state.players[bout.winSeat].name.split(/\s+/)[0];
         log(state, `R${(bout.round ?? 0) + 1} points: ${winName} +${bout.scored.add} (${bout.scored.detail}).`);
       });
@@ -613,6 +618,29 @@
       playB: snapPlay(playB),
     };
     log(state, `R${round + 1}: ${nameA} ${totA.total} vs ${nameB} ${totB.total} — ${winName} rolls to score${extra}.`);
+    state.weekResults.push(bout);
+    return bout;
+  }
+
+  function pushSkippedMatchupBout(state, round, a, b, playA, playB) {
+    const nameA = state.players[a].name.split(/\s+/)[0];
+    const nameB = state.players[b].name.split(/\s+/)[0];
+    const bout = {
+      round,
+      a,
+      b,
+      winSeat: null,
+      skipped: true,
+      totA: emptyContestTotal(),
+      totB: emptyContestTotal(),
+      scored: null,
+      stepBonus: 0,
+      scoreRollsNeeded: 0,
+      scoreRolls: [],
+      playA: snapPlay(playA),
+      playB: snapPlay(playB),
+    };
+    log(state, `R${round + 1}: ${nameA} vs ${nameB} — both sat out; no points this round.`);
     state.weekResults.push(bout);
     return bout;
   }
@@ -1015,7 +1043,10 @@
     pairs.forEach(([a, b]) => {
       const playA = plays[a];
       const playB = plays[b];
-      if (playA.forfeited && playB.forfeited) return;
+      if (playA.forfeited && playB.forfeited) {
+        revealBouts.push(pushSkippedMatchupBout(state, round, a, b, playA, playB));
+        return;
+      }
       if (playA.forfeited || playB.forfeited) {
         const winSeat = playA.forfeited ? b : a;
         const loseSeat = playA.forfeited ? a : b;

@@ -934,10 +934,15 @@
     const oppName = esc(G.state.players[oppSeat].name.split(/\s+/)[0]);
     const sportId = E.weekSport(G.state);
     const rnd = (G.state.lastRoundReveal?.round ?? 0) + 1;
-    const headline = rolls ? 'Higher total — you roll for points' : 'Lower total this round';
-    const lead = rolls
-      ? 'Roll on the scoring chart next. Rounds only add points; your season record comes from the full weekly matchup.'
-      : 'No scoring roll this round. Keep building weekly points — only the week\'s total decides your season W or L.';
+    const satOut = bout.playA?.forfeited && seat === bout.a || bout.playB?.forfeited && seat === bout.b;
+    const headline = satOut
+      ? 'You sat out this round'
+      : (rolls ? 'Higher total — you roll for points' : 'Lower total this round');
+    const lead = satOut
+      ? 'You will still see round results after scoring — <b>+0</b> points this round unless your rival scores from the contest.'
+      : (rolls
+        ? 'Roll on the scoring chart next. Rounds only add points; your season record comes from the full weekly matchup.'
+        : 'No scoring roll this round. You will see <b>+0</b> for this round on the results screen.');
     boutResultOverlayOpen = true;
     const wrap = document.createElement('div');
     wrap.className = 'vc-roll-overlay vc-match-overlay';
@@ -1311,39 +1316,103 @@
     return chunks.length ? `<div class="vc-reveal-cards">${chunks.join('')}</div>` : '<p class="hint">No card played</p>';
   }
 
+  function roundPointsEarned(bout, seat) {
+    if (!bout || bout.skipped || bout.winSeat !== seat || !bout.scored) return 0;
+    return bout.scored.add || 0;
+  }
+
+  function personalRoundRevealHtml(seat, rev) {
+    const pl = G.state.players[seat];
+    const bout = (rev.bouts || []).find((b) => b.a === seat || b.b === seat);
+    let lead = '';
+    let detail = '';
+    if (!bout) {
+      if (!E.inWeeklyMatchup(G.state, seat)) {
+        lead = 'Bye this week — you sat out this round';
+        detail = 'No contest and <b>+0</b> points this round. Cards stay in your hand.';
+      } else {
+        lead = 'No contest involving you this round';
+        detail = '<b>+0</b> points this round.';
+      }
+    } else if (bout.skipped) {
+      lead = 'You sat out — both schools passed';
+      detail = '<b>+0</b> points scored this round.';
+    } else {
+      const play = seat === bout.a ? bout.playA : bout.playB;
+      const satOut = !!(play && play.forfeited);
+      const pts = roundPointsEarned(bout, seat);
+      if (pts > 0) {
+        lead = `You scored <b>+${pts}</b> this round`;
+        detail = bout.scored && bout.scored.detail ? esc(bout.scored.detail) : '';
+      } else if (satOut) {
+        lead = 'You sat out this round';
+        const opp = seat === bout.a ? bout.b : bout.a;
+        const oppName = esc(G.state.players[opp].name.split(/\s+/)[0]);
+        detail = `No card played — <b>+0</b> points this round.${bout.winSeat === opp ? ` ${oppName} could score from the contest.` : ''}`;
+      } else {
+        lead = 'You played — no scoring roll this round';
+        detail = 'Rival had the higher contest total — <b>+0</b> points this round.';
+      }
+    }
+    return `<section class="vc-personal-round" style="--school:${esc(pl.color || '#1f4d8c')}">
+      <h3 class="vc-personal-round-h">Your round</h3>
+      <p class="vc-personal-round-lead">${lead}</p>
+      ${detail ? `<p class="vc-personal-round-detail">${detail}</p>` : ''}
+      <p class="vc-personal-round-week muted-sm">Week total: <b>${pl.weekScore || 0}</b> pts · season ${E.recordLabel(pl)}</p>
+    </section>`;
+  }
+
   function renderRevealSide(seat, play, tot, bout, role) {
     const pl = G.state.players[seat];
-    const rolled = bout.winSeat === seat;
-    const pts = rolled && bout.scored ? bout.scored.add : 0;
+    const satOut = !!(play && play.forfeited);
+    const rolled = !bout.skipped && bout.winSeat === seat;
+    const pts = roundPointsEarned(bout, seat);
     const sc = pl.color || '#1f4d8c';
     const scoreDetail = rolled && bout.scored && bout.scored.detail ? `<span class="vc-reveal-detail">${esc(bout.scored.detail)}</span>` : '';
-    const ptsLine = rolled
-      ? `Scored <b>+${pts}</b> this week ${scoreDetail}`
-      : '<span class="muted-sm">No scoring roll this round</span>';
-    return `<div class="vc-reveal-side${rolled ? ' won' : ''}" style="--school:${esc(sc)}">
+    let ptsLine = '';
+    if (bout.skipped || satOut) {
+      ptsLine = satOut
+        ? 'Sat out — <b>+0</b> points this round'
+        : '<span class="muted-sm">Both sat out — <b>+0</b> points</span>';
+    } else if (pts > 0) {
+      ptsLine = `Scored <b>+${pts}</b> this round ${scoreDetail}`;
+    } else {
+      ptsLine = '<span class="muted-sm">+0 this round — no scoring roll</span>';
+    }
+    const totalLine = satOut || bout.skipped
+      ? '<p class="vc-reveal-total muted-sm">No contest</p>'
+      : `<p class="vc-reveal-total"><b>${tot.total}</b> contest total <span class="muted-sm">(${tot.str} + d6 ${tot.d6})</span></p>`;
+    return `<div class="vc-reveal-side${pts > 0 ? ' won' : ''}" style="--school:${esc(sc)}">
       <p class="vc-reveal-school">${esc(pl.name)}</p>
       ${revealPlayCardsHtml(play)}
-      <p class="vc-reveal-total"><b>${tot.total}</b> contest total <span class="muted-sm">(${tot.str} + d6 ${tot.d6})</span></p>
+      ${totalLine}
       <p class="vc-reveal-pts">${ptsLine}</p>
-      <p class="vc-reveal-pts muted-sm">Season ${E.recordLabel(pl)} — weekly matchup only</p>
     </div>`;
   }
 
   function renderRoundReveal() {
     const rev = G.state.lastRoundReveal;
-    if (!rev || !rev.bouts.length) {
+    if (!rev) {
       return `<div class="board-panel"><p>No round data.</p><button type="button" class="btn" data-reveal="ack">Continue</button></div>`;
     }
+    const viewSeat = isPassAndPlay() ? activeSeat() : humanSeat();
     const sportId = E.weekSport(G.state);
-    const bouts = rev.bouts.map((bout) => {
+    const personal = personalRoundRevealHtml(viewSeat, rev);
+    const bouts = (rev.bouts || []).map((bout) => {
       const sideA = renderRevealSide(bout.a, bout.playA, bout.totA, bout, 'a');
       const sideB = renderRevealSide(bout.b, bout.playB, bout.totB, bout, 'b');
-      const rollName = G.state.players[bout.winSeat].name.split(/\s+/)[0];
+      const na = esc(G.state.players[bout.a].name.split(/\s+/)[0]);
+      const nb = esc(G.state.players[bout.b].name.split(/\s+/)[0]);
+      let sub = 'both sat out';
+      if (!bout.skipped && bout.winSeat != null) {
+        sub = `${esc(G.state.players[bout.winSeat].name.split(/\s+/)[0])} rolls to score`;
+      }
       return `<section class="vc-bout">
-        <p class="vc-bout-head"><b>${esc(G.state.players[bout.a].name.split(/\s+/)[0])}</b> vs <b>${esc(G.state.players[bout.b].name.split(/\s+/)[0])}</b> — ${esc(rollName)} rolls to score</p>
+        <p class="vc-bout-head"><b>${na}</b> vs <b>${nb}</b> — ${sub}</p>
         <div class="vc-bout-grid">${sideA}<div class="vc-bout-vs">VS</div>${sideB}</div>
       </section>`;
     }).join('');
+    const boutBlock = bouts || '<p class="hint">No head-to-head contests this round.</p>';
     const weekRows = G.state.players.map((pl) =>
       `<li><span style="color:${esc(pl.color)}">●</span> ${esc(pl.name.split(/\s+/)[0])}: <b>${pl.weekScore || 0}</b> pts · season ${E.recordLabel(pl)}</li>`
     ).join('');
@@ -1357,9 +1426,10 @@
       ? '<div class="actions"><button type="button" class="btn big" data-reveal="ack">Continue</button></div>'
       : '<p class="hint">Continuing…</p>';
     return `<div class="board-panel vc-round-reveal">
-      <h2 class="display">Round ${rev.round + 1} — played cards</h2>
-      <p class="vc-compete-lead">${sportLabelHtml(sportId)} See what each school played and who scored.</p>
-      ${bouts}
+      <h2 class="display">Round ${rev.round + 1} — round results</h2>
+      <p class="vc-compete-lead">${sportLabelHtml(sportId)} See what you scored this round, then full contest details below.</p>
+      ${personal}
+      ${boutBlock}
       <h3 class="vc-reveal-week-h">Week scoreboard</h3>
       <ul class="vc-reveal-week">${weekRows}</ul>
       ${pending}
