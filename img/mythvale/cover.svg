@@ -1,3 +1,4 @@
+<!-- Legacy vector sketch; lobby uses cover-src.jpg → cover.webp via scripts/mythvale-generate-cover.py -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="Mythvale valley and mythical champions">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
