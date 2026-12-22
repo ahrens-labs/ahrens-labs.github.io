@@ -3,7 +3,7 @@
   'use strict';
 
   const Cards = root.VarsityCards;
-  const SAVE_V = 10;
+  const SAVE_V = 11;
   const WEEKS = 12;
   const HAND_SIZE = 5;
   const ROUNDS_PER_WEEK = 5;
@@ -97,8 +97,38 @@
     if (state.competeSub === 'score' && allScoreRollsDone(state)) tryFinishScorePhase(state);
   }
 
+  function remapLegacyCard(card) {
+    if (!card || !card.defId) return card;
+    const d = Cards.cardDef(card.defId);
+    if (d && d.type !== 'event') return card;
+    const map = Cards.EVENT_TO_GEAR || {};
+    const nid = map[card.defId];
+    return nid ? { ...card, defId: nid } : null;
+  }
+
+  function purgeLegacyEventCards(state) {
+    const fixList = (list) => {
+      const out = [];
+      (list || []).forEach((c) => {
+        const m = remapLegacyCard(c);
+        if (m) out.push(m);
+        else if (c) state.discard.push(c);
+      });
+      return out;
+    };
+    state.deck = fixList(state.deck);
+    state.discard = fixList(state.discard);
+    state.market = (state.market || []).map((c) => (c ? remapLegacyCard(c) : null));
+    (state.players || []).forEach((p) => {
+      p.hand = fixList(p.hand);
+      p.stash = fixList(p.stash);
+      p._buildStash = fixList(p._buildStash);
+    });
+  }
+
   function migrateState(state) {
     if (!state || state.v >= SAVE_V) return;
+    purgeLegacyEventCards(state);
     normalizeBuildFlags(state);
     if (state.phase === 'compete' && !state.competeSub) state.competeSub = 'play';
     if (!state._revealAck) state._revealAck = (state.players || []).map(() => false);
@@ -416,9 +446,6 @@
         if (ga && ga.k === 'ground' && play._oppStr <= 6) str += ga.v || 1;
       }
       str += mods.str;
-    } else if (mainType === 'event') {
-      str = eventPower(main, sportId0, round);
-      if (play._eventBoost) str += play._eventBoost;
     } else if (mainType === 'coach') {
       str = 0;
     } else {
@@ -457,8 +484,8 @@
     if (a.k === 'paint' && play._oppStr <= 6) add({ str: a.v || 2 });
     if (a.k === 'ground' && play._oppStr <= 5) add({ str: a.v || 1 });
     if (a.k === 'wall' && !play._oppHasGear) add({ str: a.v || 2 });
-    if (a.k === 'save' && play._oppMainType === 'event') add({ str: a.v || 2 });
-    if (a.k === 'anti_event' && play._oppMainType === 'event') add({ str: a.v || 2 });
+    if (a.k === 'save' && play._oppMainType === 'coach') add({ str: a.v || 2 });
+    if (a.k === 'anti_event' && play._oppMainType === 'coach') add({ str: a.v || 2 });
     if (a.k === 'dig' && p._lostLastRound) add({ str: a.v || 1 });
   }
 
@@ -494,19 +521,6 @@
     return t;
   }
 
-  function eventPower(card, sportId, round) {
-    const a = card.ability;
-    if (!a) return 0;
-  const k = a.k;
-  if (k === 'scout_week' || k === 'season_top2' || k === 'rival_coach_out' || k === 'next_market'
-    || String(k).startsWith('next_')) return 0;
-    let b = 0;
-    if (a.k === 'boost_self') b += sportBonus(card, sportId) ? (a.v || 2) : Math.min(2, a.v || 2);
-    if (a.k === 'round5' && round >= 4) b += a.v || 4;
-    if (a.k === 'behind') b += a.v || 0;
-    return b;
-  }
-
   function applyMatchMods(state, sportId, round, aSeat, bSeat, playA, playB, totA, totB) {
     const dA = playA.main ? def(playA.main) : null;
     const dB = playB.main ? def(playB.main) : null;
@@ -518,15 +532,6 @@
     if (gA?.ability?.k === 'skip_gear' || gB?.ability?.k === 'skip_gear') {
       playA.gear = null;
       playB.gear = null;
-    }
-
-    if (gA?.ability?.k === 'cancel_event' && dB?.type === 'event') {
-      b.str = 0;
-      b.total = b.d6;
-    }
-    if (gB?.ability?.k === 'cancel_event' && dA?.type === 'event') {
-      a.str = 0;
-      a.total = a.d6;
     }
 
     if (dA?.type === 'player' && dA.ability?.k === 'low_roll') {
@@ -690,7 +695,7 @@
       p._ready = false;
     });
     state._plays = state.players.map(() => null);
-    log(state, `Competition — ${ROUNDS_PER_WEEK} rounds; play one card each (Player+optional Gear, Event, or Coach).`);
+    log(state, `Competition — ${ROUNDS_PER_WEEK} rounds; play a Player (optional Gear) or hire a Coach.`);
   }
 
   function resolveRound(state) {
@@ -920,7 +925,7 @@
         if (a.gearUid && mainD && mainD.type !== 'player') return false;
         if (!a.gearUid && mainD && mainD.type === 'player') return true;
         if (a.gearUid && mainD && mainD.type === 'player') return true;
-        return mainD && mainD.type !== 'player' && !a.gearUid;
+        return mainD && mainD.type === 'coach' && !a.gearUid;
       }
       return false;
     }
@@ -1006,11 +1011,6 @@
       if (ab?.k === 'late' && round >= 2) v += 1.5;
       if (ab?.k === 'round_even' && round % 2 === 1) v += 1;
       if (md.strength >= 8 && round < 2) v -= 0.75;
-    } else if (md.type === 'event') {
-      const ab = md.ability;
-      const plan = ab && String(ab.k).startsWith('next_');
-      v += plan ? (inRoundMatchup(state, seat) ? 0.8 : 3.2) : 1.2;
-      if (ab?.k === 'next_draw' || ab?.k === 'next_train') v += 0.5;
     } else if (md.type === 'coach') {
       const coachCount = (p.coaches || []).length;
       v = 4 + (round <= 1 ? 2.5 : round <= 3 ? 1 : -0.5);
@@ -1218,7 +1218,7 @@
           p.hand.forEach((g) => {
             if (g.uid !== c.uid && def(g)?.type === 'gear') out.push({ t: 'play', mainUid: c.uid, gearUid: g.uid });
           });
-        } else {
+        } else if (d.type === 'coach') {
           out.push({ t: 'play', mainUid: c.uid });
         }
       });

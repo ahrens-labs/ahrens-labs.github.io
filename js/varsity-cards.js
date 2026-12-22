@@ -1,4 +1,4 @@
-// Varsity Cup — shared card catalog (Players, Events, Gears, Coaches).
+// Varsity Cup — shared card catalog (Players, Gears, Coaches).
 (function (root) {
   'use strict';
 
@@ -48,9 +48,6 @@
     if (!sg) return true;
     return def.gender === sg;
   }
-  function e(id, name, sports, ability, person) {
-    return { id, type: 'event', name, person: person || null, sports: sports || null, ability };
-  }
   function g(id, name, sports, ability, person) {
     return { id, type: 'gear', name, person: person || null, sports: sports || null, ability };
   }
@@ -71,13 +68,13 @@
     p('pl_bbb_sg', 'Ava Chen', 6, ['basketball_g'], { k: 'hot_hand', v: 1, text: '+1 if your d6 is 5+.' }, 'Shooting guard', 'g'),
     p('pl_bbg_c', 'Zara Ndiaye', 8, ['basketball_g'], { k: 'paint', v: 2, text: '+2 vs opponents with strength ≤6.' }, 'Center', 'g'),
     p('pl_bbg_f', 'Priya Sharma', 6, ['basketball_g'], { k: 'tie', text: 'Win tied contests.' }, 'Forward', 'g'),
-    p('pl_soc_fw', 'Leo Martinez', 8, ['soccer_b'], { k: 'save', v: 2, text: '+2 if opponent played an Event.' }, 'Striker', 'b'),
+    p('pl_soc_fw', 'Leo Martinez', 8, ['soccer_b'], { k: 'save', v: 2, text: '+2 if opponent played a Coach.' }, 'Striker', 'b'),
     p('pl_soc_mid_b', 'Ben Okonkwo', 7, ['soccer_b'], { k: 'tie', text: 'Win ties on total strength.' }, 'Midfielder', 'b'),
-    p('pl_soc_gk', 'Noah Granger', 6, ['soccer_b'], { k: 'save', v: 2, text: '+2 if opponent played an Event.' }, 'Goalkeeper', 'b'),
-    p('pl_soc_wing_b', 'Tristan Cole', 6, ['soccer_b'], { k: 'anti_event', v: 2, text: '+2 vs opponent Events.' }, 'Winger', 'b'),
+    p('pl_soc_gk', 'Noah Granger', 6, ['soccer_b'], { k: 'save', v: 2, text: '+2 if opponent played a Coach.' }, 'Goalkeeper', 'b'),
+    p('pl_soc_wing_b', 'Tristan Cole', 6, ['soccer_b'], { k: 'anti_event', v: 2, text: '+2 vs opponent Coaches.' }, 'Winger', 'b'),
     p('pl_soc_fw_g', 'Elena Morris', 8, ['soccer_g'], { k: 'with_gear', v: 2, text: '+2 when you attach Gear.' }, 'Striker', 'g'),
     p('pl_soc_mid', 'Emma Falk', 7, ['soccer_g'], { k: 'tie', text: 'Win ties on total strength.' }, 'Midfielder', 'g'),
-    p('pl_soc_gk_g', 'Zoe Granger', 6, ['soccer_g'], { k: 'save', v: 2, text: '+2 if opponent played an Event.' }, 'Goalkeeper', 'g'),
+    p('pl_soc_gk_g', 'Zoe Granger', 6, ['soccer_g'], { k: 'save', v: 2, text: '+2 if opponent played a Coach.' }, 'Goalkeeper', 'g'),
     p('pl_soc_wing', 'Sofia Ruiz', 6, ['soccer_g'], { k: 'power_run', v: 1, text: '+1 while you lead the week scoreboard.' }, 'Winger', 'g'),
     p('pl_vb_set', 'Hannah Kline', 7, ['volleyball_g'], { k: 'round_even', v: 1, text: '+1 on even-numbered rounds.' }, 'Setter', 'g'),
     p('pl_vb_ace', 'Chloe Park', 6, ['volleyball_g'], { k: 'd6_high', v: 2, text: '+2 when your d6 is 6.' }, 'Outside hitter', 'g'),
@@ -89,7 +86,7 @@
     p('pl_bb_bat', 'Ryan Cooper', 7, ['baseball_b'], { k: 'win_bonus', text: 'If you win, +1 run on score roll step.' }, 'Designated hitter', 'b'),
     p('pl_bb_1b', 'Owen Blake', 6, ['baseball_b'], { k: 'ground', v: 1, text: '+1 vs low-strength foes.' }, 'First base', 'b'),
     p('pl_sb_slap', 'Taylor Brooks', 7, ['softball_g'], { k: 'ground', v: 1, text: '+1 vs low-strength opponents.' }, 'Slapper', 'g'),
-    p('pl_sb_catch', 'Casey Lin', 6, ['softball_g'], { k: 'anti_event', v: 2, text: '+2 vs Events.' }, 'Catcher', 'g'),
+    p('pl_sb_catch', 'Casey Lin', 6, ['softball_g'], { k: 'anti_event', v: 2, text: '+2 vs Coaches.' }, 'Catcher', 'g'),
     p('pl_sb_1b', 'Lily Blake', 6, ['softball_g'], { k: 'ground', v: 1, text: '+1 vs low-strength foes.' }, 'First base', 'g'),
     p('pl_trk_spr', 'Andre Wallace', 8, ['track_b'], { k: 'upset', v: 2, text: '+2 vs strength 8+ opponents.' }, 'Sprinter', 'b'),
     p('pl_trk_hur_b', 'Connor Price', 6, ['track_b'], { k: 'round_even', v: 1, text: '+1 on even rounds.' }, 'Hurdler', 'b'),
@@ -123,14 +120,14 @@
     p('pl_soc_def_g', 'Valentina Reyes', 6, ['soccer_g'], { k: 'tie', text: 'Win tied contests.' }, 'Center back', 'g'),
     p('pl_soc_stu_b', 'Rafael Mendez', 5, ['soccer_b'], { k: 'random', v: 1, text: '+0–1 random before roll.' }, 'Substitute', 'b'),
     p('pl_soc_stu_g', 'Abby Lawson', 5, ['soccer_g'], { k: 'random', v: 1, text: '+0–1 random before roll.' }, 'Substitute', 'g'),
-    p('pl_vb_mid', 'Grace Kim', 7, ['volleyball_g'], { k: 'save', v: 2, text: '+2 if opponent played an Event.' }, 'Middle blocker', 'g'),
+    p('pl_vb_mid', 'Grace Kim', 7, ['volleyball_g'], { k: 'save', v: 2, text: '+2 if opponent played a Coach.' }, 'Middle blocker', 'g'),
     p('pl_vb_opp', 'Serena Cole', 6, ['volleyball_g'], { k: 'd6_high', v: 1, text: '+1 when d6 ≥5.' }, 'Opposite hitter', 'g'),
     p('pl_vb_pin', 'Paige North', 6, ['volleyball_g'], { k: 'dig', v: 1, text: '+1 if you lost last round.' }, 'Pin hitter', 'g'),
     p('pl_flag_rb', 'Jade Soto', 6, ['flag_g'], { k: 'grit', v: 1, text: '+1 always.' }, 'Flag running back', 'g'),
     p('pl_flag_wr', 'Megan Vu', 6, ['flag_g'], { k: 'hot_hand', v: 1, text: '+1 if your d6 is 5+.' }, 'Flag receiver', 'g'),
-    p('pl_wres_mw', 'Adrian Hall', 8, ['wrestling_b'], { k: 'anti_event', v: 2, text: '+2 vs opponent Events.' }, 'Middleweight', 'b'),
+    p('pl_wres_mw', 'Adrian Hall', 8, ['wrestling_b'], { k: 'anti_event', v: 2, text: '+2 vs opponent Coaches.' }, 'Middleweight', 'b'),
     p('pl_wres_lw', 'Felix Ortiz', 6, ['wrestling_b'], { k: 'with_gear', v: 2, text: '+2 when you attach Gear.' }, 'Lightweight', 'b'),
-    p('pl_bb_c', 'Cameron Steele', 7, ['baseball_b'], { k: 'anti_event', v: 1, text: '+1 vs Events.' }, 'Catcher', 'b'),
+    p('pl_bb_c', 'Cameron Steele', 7, ['baseball_b'], { k: 'anti_event', v: 1, text: '+1 vs Coaches.' }, 'Catcher', 'b'),
     p('pl_bb_cf', 'Parker Dunn', 6, ['baseball_b'], { k: 'power_run', v: 1, text: '+1 while you lead the week scoreboard.' }, 'Center fielder', 'b'),
     p('pl_bb_util', 'Isaac Rowan', 5, ['baseball_b'], { k: 'grit', v: 1, text: '+1 always.' }, 'Utility', 'b'),
     p('pl_sb_p', 'Hailey Tran', 8, ['softball_g'], { k: 'round_even', v: 1, text: '+1 on even-numbered rounds.' }, 'Pitcher', 'g'),
@@ -157,40 +154,6 @@
     p('pl_util_o', 'Willow Chang', 5, null, { k: 'random', v: 2, text: '+0–2 random before roll.' }, 'Spark plug', 'g'),
     p('pl_util_p', 'Carmen Delgado', 4, null, { k: 'upset', v: 2, text: '+2 if opponent strength ≥8.' }, 'Underclassman', 'g'),
     p('pl_util_q', 'Harper Quinn', 6, null, null, 'Tryout', 'g'),
-  ];
-
-  /** Planning cards — invest in next build / season, not this round's matchup. */
-  const EVENTS = [
-    e('ev_injury', 'Training Room Block', null, { k: 'next_stash', v: 1, text: 'Next build: +1 stash slot this week.' }),
-    e('ev_hype', 'Booster Night', null, { k: 'season_top2', v: 1, text: 'Finish top 2 this week: +1 season point.' }),
-    e('ev_rain', 'Schedule Watch', null, { k: 'scout_week', text: 'See next week\'s sport in the season log.' }),
-    e('ev_tech', 'Film Archive', null, { k: 'next_discard', v: 1, text: 'Next build: discard up to 3 cards.' }),
-    e('ev_protest', 'Transfer Portal Peek', null, { k: 'next_recover', text: 'Next build: add 1 card from the discard pile.' }),
-    e('ev_band', 'Halftime Plan', null, { k: 'next_draw', text: 'After this round: draw 1 (hand max 5).' }),
-    e('ev_rival', 'Long Game', null, { k: 'next_train', v: 1, text: 'This week: +1 STR on players you play.' }),
-    e('ev_steal', 'Gear Locker', null, { k: 'next_recover_gear', text: 'Next build: reclaim 1 Gear from discard if any.' }),
-    e('ev_substitute', 'Fresh Legs', null, { k: 'next_draw', text: 'After this round: draw 1 (hand max 5).' }),
-    e('ev_lockdown', 'Roster Depth', null, { k: 'next_stash', v: 1, text: 'Next build: +1 stash slot this week.' }),
-    e('ev_curve', 'Batting Cage Rental', null, { k: 'next_train', v: 1, text: 'This week: +1 STR on players you play.' }),
-    e('ev_net', 'Net Practice', null, { k: 'next_stash', v: 1, text: 'Next build: +1 stash slot this week.' }),
-    e('ev_pin', 'Mat Room Key', null, { k: 'next_coach_draw', text: 'Next Coach you play: draw 1 card.' }),
-    e('ev_spike', 'Spirit Camp', null, { k: 'next_coach_draw', text: 'Next Coach you play: draw 1 card.' }),
-    e('ev_trail', 'Course Walk', null, { k: 'scout_week', text: 'See next week\'s sport in the log.' }),
-    e('ev_beam', 'Open Gym Slot', null, { k: 'next_peek', text: 'Next build: peek top deck card (logged).' }),
-    e('ev_home', 'Facility Upgrade', null, { k: 'next_market', text: 'Next build: refills market when you discard.' }),
-    e('ev_fumble', 'Two-a-Day', null, { k: 'next_discard', v: 1, text: 'Next build: discard up to 3 cards.' }),
-    e('ev_timeout', 'Whiteboard Week', null, { k: 'next_peek', text: 'Next build: peek top deck card (logged).' }),
-    e('ev_dismiss', 'Compliance Audit', null, { k: 'rival_coach_out', text: 'Remove newest rival Coach in play.' }),
-    e('ev_double', 'Double Enrollment', null, { k: 'next_draw', v: 2, text: 'After this round: draw 2 (hand max 5).' }),
-    e('ev_media', 'Press Coverage', null, { k: 'season_top2', v: 1, text: 'Top 2 this week: +1 season point.' }),
-    e('ev_slump', 'Mental Reset', null, { k: 'next_recover', text: 'Next build: add 1 card from discard.' }),
-    e('ev_mirror', 'Alumni Clinic', null, { k: 'next_train', v: 1, text: 'This week: +1 STR on players you play.' }),
-    e('ev_grass', 'Turf Care', null, { k: 'next_recover_gear', text: 'Next build: reclaim 1 Gear from discard if any.' }),
-    e('ev_rally', 'Pep Club Drive', null, { k: 'next_market', text: 'Next build: refills market when you discard.' }),
-    e('ev_snow', 'Indoor Plan B', null, { k: 'next_peek', text: 'Next build: peek top deck card.' }),
-    e('ev_scout', 'Recruiting Board', null, { k: 'scout_week', text: 'See next week\'s sport.' }),
-    e('ev_announcer', 'Sports Media Class', null, { k: 'next_discard', v: 1, text: 'Next build: discard up to 3.' }),
-    e('ev_delay', 'Late Bus', null, { k: 'next_draw', text: 'After this round: draw 1.' }),
   ];
 
   /** Generic equipment — situational contest tricks (no sport gate on +STR). */
@@ -224,8 +187,72 @@
     g('ge_bottle', 'Recovery Bottle', null, { k: 'heal', text: 'Next build: +1 stash slot.' }),
     g('ge_scarf', 'Home Scarf', null, { k: 'home', v: 1, text: '+1 for home seat (low index).' }),
     g('ge_pins', 'Rival Scouting Clips', null, { k: 'foe_weak', v: 2, text: 'Foe −2 if they won last round.' }),
-    g('ge_whistle', 'Film Clicker', null, { k: 'cancel_event', text: 'Cancel opponent Event (no effect).' }),
+    g('ge_whistle', 'Film Clicker', null, { k: 'intel', v: 2, text: 'Opponent d6 −2 (min 1).' }),
+    g('ge_tape_roll', 'Athletic Tape Roll', null, { k: 'str', v: 2, text: '+2 strength.' }),
+    g('ge_booster_pin', 'Booster Club Pin', null, { k: 'score_chart', v: 1, text: '+1 scoring step if you win.' }),
+    g('ge_weather_shell', 'Sideline Rain Shell', null, { k: 'intel', v: 1, text: 'Opponent d6 −1 (min 1).' }),
+    g('ge_film_tablet', 'Film Room Tablet', null, { k: 'focus', v: 2, text: 'If their total leads, they −2 strength.' }),
+    g('ge_rally_sign', 'Foam Rally Sign', null, { k: 'weaken', v: 1, text: 'Opponent player −1 strength.' }),
+    g('ge_halftime_bell', 'Halftime Timer', null, { k: 'd6', v: 1, text: 'Your d6 +1.' }),
+    g('ge_rival_clipboard', 'Rival Scout Notes', null, { k: 'foe_weak', v: 2, text: 'Foe −2 if they won last round.' }),
+    g('ge_equipment_bag', 'Travel Equipment Bag', null, { k: 'steal_gear', text: 'Ignore opponent gear; you +1 strength.' }),
+    g('ge_substitute_bib', 'Fresh Sub Bib', null, { k: 'boost_self', v: 2, text: '+2 strength this round.' }),
+    g('ge_roster_sheet', 'Depth Chart', null, { k: 'cap', text: 'Opponent player strength max 7.' }),
+    g('ge_cage_ball', 'Weighted Cage Ball', null, { k: 'ground', v: 2, text: '+2 vs opponents with strength ≤6.' }),
+    g('ge_net_tension', 'Net Tension Gauge', null, { k: 'skip_gear', text: 'Neither gear bonus applies.' }),
+    g('ge_mat_grip', 'Mat Grip Tape', null, { k: 'tie_win', text: 'Win tied contests.' }),
+    g('ge_spirit_ribbon', 'Spirit Ribbon', null, { k: 'home', v: 2, text: '+2 for home seat (low index).' }),
+    g('ge_trail_watch', 'Split-Time Watch', null, { k: 'str', v: 1, text: '+1 strength.' }),
+    g('ge_beam_powder', 'Beam Chalk Block', null, { k: 'random', v: 2, text: '+0–2 random strength.' }),
+    g('ge_facility_key', 'Facilities Key Ring', null, { k: 'home', v: 1, text: '+1 for home seat (low index).' }),
+    g('ge_sled_harness', 'Conditioning Harness', null, { k: 'weaken', v: 2, text: 'Opponent player −2 strength.' }),
+    g('ge_timeout_board', 'Timeout Whiteboard', null, { k: 'intel', v: 2, text: 'Opponent d6 −2 (min 1).' }),
+    g('ge_compliance_tag', 'Compliance Armband', null, { k: 'cap', text: 'Opponent player strength max 6.' }),
+    g('ge_double_laces', 'Double-Tied Laces', null, { k: 'd6_high', v: 2, text: 'If d6 ≥ 4, +2 strength.' }),
+    g('ge_media_pass', 'Press Pass Lanyard', null, { k: 'score_chart', v: 1, text: '+1 scoring step if you win.' }),
+    g('ge_reset_bands', 'Resistance Bands', null, { k: 'boost_self', v: 1, text: '+1 strength this round.' }),
+    g('ge_alumni_patch', 'Alumni Letter Patch', null, { k: 'boost_self', v: 2, text: '+2 strength this round.' }),
+    g('ge_turf_brush', 'Turf Brush', null, { k: 'ground', v: 1, text: '+1 vs opponents with strength ≤6.' }),
+    g('ge_pep_banner', 'Pep Club Banner', null, { k: 'tie_win', text: 'Win tied contests.' }),
+    g('ge_indoor_spikes', 'Indoor Track Spikes', null, { k: 'floor', text: 'Opponent d6 counts as at least 3.' }),
+    g('ge_scout_glasses', 'Scout Binoculars', null, { k: 'intel', v: 1, text: 'Opponent d6 −1 (min 1).' }),
+    g('ge_announcer_headset', 'Broadcast Headset', null, { k: 'focus', v: 2, text: 'If their total leads, they −2 strength.' }),
+    g('ge_team_snack', 'Team Snack Pack', null, { k: 'random', v: 1, text: '+0–1 random strength.' }),
   ];
+
+  /** Legacy save migration: old event ids in hands/decks become gear. */
+  const EVENT_TO_GEAR = {
+    ev_injury: 'ge_tape_roll',
+    ev_hype: 'ge_booster_pin',
+    ev_rain: 'ge_weather_shell',
+    ev_tech: 'ge_film_tablet',
+    ev_protest: 'ge_rally_sign',
+    ev_band: 'ge_halftime_bell',
+    ev_rival: 'ge_rival_clipboard',
+    ev_steal: 'ge_equipment_bag',
+    ev_substitute: 'ge_substitute_bib',
+    ev_lockdown: 'ge_roster_sheet',
+    ev_curve: 'ge_cage_ball',
+    ev_net: 'ge_net_tension',
+    ev_pin: 'ge_mat_grip',
+    ev_spike: 'ge_spirit_ribbon',
+    ev_trail: 'ge_trail_watch',
+    ev_beam: 'ge_beam_powder',
+    ev_home: 'ge_facility_key',
+    ev_fumble: 'ge_sled_harness',
+    ev_timeout: 'ge_timeout_board',
+    ev_dismiss: 'ge_compliance_tag',
+    ev_double: 'ge_double_laces',
+    ev_media: 'ge_media_pass',
+    ev_slump: 'ge_reset_bands',
+    ev_mirror: 'ge_alumni_patch',
+    ev_grass: 'ge_turf_brush',
+    ev_rally: 'ge_pep_banner',
+    ev_snow: 'ge_indoor_spikes',
+    ev_scout: 'ge_scout_glasses',
+    ev_announcer: 'ge_announcer_headset',
+    ev_delay: 'ge_team_snack',
+  };
 
   const COACHES = [
     c('co_hc', 'Victor Hale', 'Head coach', null, { k: 'all_str', v: 1, text: 'Your players +1 strength every round.' }),
@@ -242,7 +269,7 @@
     c('co_rival', 'Pat Nolan', 'Rival analyst', null, { k: 'rival_weak', v: 1, text: 'Rivals\' players −1 strength.' }),
     c('co_recruit', 'Dana Ortiz', 'Recruiting coordinator', null, { k: 'market', text: 'Refill market when you discard in build.' }),
     c('co_ad', 'Frank Calder', 'Athletic director', null, { k: 'stash', text: 'Stash limit +1 this week (3 max).' }),
-    c('co_trainer', 'Dr. Kim Park', 'Sports medicine', null, { k: 'event_draw', text: 'Planning Events draw 1 extra card when played.' }),
+    c('co_trainer', 'Dr. Kim Park', 'Sports medicine', null, { k: 'team_d6', v: 1, text: 'Your team\'s d6 rolls +1.' }),
     c('co_scout', 'Ray Delgado', 'Video scout', null, { k: 'peek_market', text: 'See extra face-up market card each build.' }),
     c('co_captain', 'Aiden Cruz', 'Player captain', null, { k: 'all_str', v: 1, text: 'Your players +1 strength every round.' }),
     c('co_halftime', 'Mo Watkins', 'Halftime coach', null, { k: 'round3', v: 2, text: 'Rounds 3–5: your players +2.' }),
@@ -250,51 +277,13 @@
     c('co_youth', 'Tyler James', 'JV pipeline', null, { k: 'weak_buff', text: 'Strength ≤5 players count as 7.' }),
   ];
 
-  const CARD_PEOPLE = {
-    ev_injury: 'Athletic trainers',
-    ev_hype: 'Booster club',
-    ev_rain: 'Athletics office',
-    ev_tech: 'Video staff',
-    ev_protest: 'Compliance office',
-    ev_band: 'Athletic department',
-    ev_rival: 'Senior captains',
-    ev_steal: 'Equipment manager',
-    ev_substitute: 'JV call-ups',
-    ev_lockdown: 'Roster coordinator',
-    ev_curve: 'Diamond sports staff',
-    ev_net: 'Volleyball program',
-    ev_pin: 'Wrestling room',
-    ev_spike: 'Spirit squad',
-    ev_trail: 'Distance coaches',
-    ev_beam: 'Gymnastics staff',
-    ev_home: 'Facilities crew',
-    ev_fumble: 'Strength staff',
-    ev_timeout: 'Coaching staff',
-    ev_dismiss: 'League office',
-    ev_double: 'Registrar',
-    ev_media: 'Student media',
-    ev_slump: 'Sports psych',
-    ev_mirror: 'Alumni network',
-    ev_grass: 'Grounds crew',
-    ev_rally: 'Pep club',
-    ev_snow: 'Facilities',
-    ev_scout: 'Recruiting office',
-    ev_announcer: 'Broadcast club',
-    ev_delay: 'Transportation',
-  };
-
-  const ALL_DEFS = [...PLAYERS, ...EVENTS, ...GEARS, ...COACHES];
-  ALL_DEFS.forEach((d) => {
-    if (d.type === 'gear') return;
-    if (!d.person && CARD_PEOPLE[d.id]) d.person = CARD_PEOPLE[d.id];
-  });
+  const ALL_DEFS = [...PLAYERS, ...GEARS, ...COACHES];
   const BY_ID = Object.create(null);
   ALL_DEFS.forEach((d) => { BY_ID[d.id] = d; });
 
-  /** One copy per player; events/gear/coaches stay singleton too. */
+  /** One copy per player; gear/coaches stay singleton too. */
   const RECIPE = [];
   PLAYERS.forEach((pl) => RECIPE.push([pl.id, 1]));
-  EVENTS.forEach((ev) => RECIPE.push([ev.id, 1]));
   GEARS.forEach((ge) => RECIPE.push([ge.id, 1]));
   COACHES.forEach((co) => RECIPE.push([co.id, 1]));
 
@@ -307,7 +296,7 @@
     return out;
   }
 
-  const CARD_IMG_V = 14;
+  const CARD_IMG_V = 15;
 
   function cardArtUrl(defId) {
     const def = BY_ID[defId];
@@ -325,6 +314,7 @@
     CARD_IMG_V,
     sportGender,
     playerEligibleForSport,
+    EVENT_TO_GEAR,
   };
   root.VarsityCards = api;
 })(typeof window !== 'undefined' ? window : globalThis);

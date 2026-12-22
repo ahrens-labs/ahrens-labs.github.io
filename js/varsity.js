@@ -34,7 +34,6 @@
 
   const TYPE_STYLE = {
     player: { label: 'Player', cls: 't-player' },
-    event: { label: 'Event', cls: 't-event' },
     gear: { label: 'Gear', cls: 't-gear' },
     coach: { label: 'Coach', cls: 't-coach' },
   };
@@ -217,8 +216,7 @@
   function cardTypeHelp(type) {
     const m = {
       player: 'Contest card — played in a round. Boys players only in boys sports; girls only in girls sports. Your strength plus a d6 is compared to your rival.',
-      event: 'Planning card — played instead of a player this round. Sets up future builds or season points; contest strength is usually just your d6.',
-      gear: 'Equipment — not played alone. Select a player to play, then attach one gear from your hand for its bonus.',
+      gear: 'Equipment — attach to a player you play this round (tap the player, then tap one gear). Gear is never played alone.',
       coach: 'Sideline hire — played to your bench. Coaches stay active and boost your team while they remain in play.',
     };
     return m[type] || '';
@@ -241,38 +239,9 @@
     return phrase ? `when this week's sport is ${phrase}` : '';
   }
 
-  function eventAbilityShort(d, a) {
-    const v = a.v;
-    const wk = sportNamesPhrase(d);
-    const tag = wk ? ` · ${wk}` : '';
-    switch (a.k) {
-      case 'boost_self':
-        return `+${v || 2} STR this round${tag}`;
-      case 'round5':
-        return `Round 5: +${v || 4} STR`;
-      case 'behind':
-        return `+${v || 3} STR if behind${tag}`;
-      case 'weaken':
-        return `Foe −${v || 1} STR${tag}`;
-      case 'cap':
-        return `Foe player max 7 STR${tag}`;
-      case 'win_tie':
-        return `+${v || 1} STR, win ties${tag}`;
-      default:
-        break;
-    }
-    if (a.text && a.text.length <= 52 && !wk) return a.text;
-    if (a.text && a.text.length <= 44) return a.text;
-    return null;
-  }
-
   function abilityShort(d) {
     const a = d.ability;
     if (!a) return d.type === 'player' ? 'No special ability' : '';
-    if (d.type === 'event') {
-      const line = eventAbilityShort(d, a);
-      if (line) return line;
-    }
     if (a.text && a.text.length <= 52) return a.text;
     const long = explainAbility(d);
     let line = long.split(/\s*\(/)[0].trim();
@@ -297,17 +266,7 @@
     }
     if (k === 'boost_self') {
       const amt = v || 2;
-      const partial = Math.min(2, amt);
-      if (d.type === 'event') {
-        if (w) {
-          return `Adds ${amt} to this event's contest total ${w}; if it's a different sport this week, adds ${partial} instead. (No printed STR — effect plus your d6.)`;
-        }
-        return `Adds ${amt} to this event's contest total this round, then add your d6. Events have no printed strength.`;
-      }
       return `Adds ${amt} to your contest strength this round.`;
-    }
-    if (k === 'round5') {
-      return `In round 5 only, adds ${v || 4} to this event's contest strength. Works any weekly sport — the basketball flavor is theme only.`;
     }
     if (k === 'str') {
       if (d.type === 'gear') {
@@ -341,8 +300,8 @@
     if (k === 'paint') return `Adds +${v || 2} contest strength vs opponents whose player strength is 6 or less.`;
     if (k === 'tie') return 'If contest totals tie, you win the tie.';
     if (k === 'tie_win') return 'If contest totals tie, you win the tie.';
-    if (k === 'save') return `If your opponent played an event, adds +${v || 2} contest strength.`;
-    if (k === 'anti_event') return `Adds +${v || 2} contest strength when facing an opponent event.`;
+    if (k === 'save') return `If your opponent played a coach, adds +${v || 2} contest strength.`;
+    if (k === 'anti_event') return `Adds +${v || 2} contest strength when facing an opponent coach.`;
     if (k === 'with_gear') return `If you also attach gear to this player, adds +${v || 2} contest strength.`;
     if (k === 'power_run') return `Adds +${v || 1} contest strength for each point you lead on the weekly scoreboard.`;
     if (k === 'upset') return `Adds +${v || 3} contest strength if the opposing player strength is 8+.`;
@@ -357,12 +316,10 @@
     if (k === 'spirit') return 'Win tied contests; if you win, cheer spirit scoring gets +5.';
     if (k === 'reroll_lose') return 'The loser of the contest must reroll their d6 and keep the lower result.';
     if (k === 'reroll_win') return 'If you lose the contest, you may reroll your d6 once.';
-    if (k === 'cancel_event') return 'Negates the opponent\'s event if they played one this round.';
     if (k === 'steal_gear') return 'Ignore opponent gear; you also gain +1 contest strength.';
     if (k === 'draw') return 'After this round, draw one card toward next build (hand still capped at 5).';
     if (k === 'cap') return 'Opponent player contest strength cannot exceed 7 this round.';
     if (k === 'win_tie') return 'Adds bonus strength and you win tied contests (wrestling-themed).';
-    if (k === 'behind') return `If you are behind on weekly score, adds +${v || 3} to this event's contest strength.`;
     if (k === 'home') return `Adds +${v || 1} contest strength for lower seat order (home side).`;
     if (k === 'both_reroll') return 'Both players reroll d6; higher strength side is favored.';
     if (k === 'peek') return 'After the round, peek at the deck and may swap one market card.';
@@ -384,7 +341,6 @@
     if (k === 'rival_weak') return `Rival schools' players lose ${v || 1} contest strength.`;
     if (k === 'market') return 'Refills the market when you discard during build.';
     if (k === 'stash') return 'Increases your stash limit by 1 during build (3 cards max).';
-    if (k === 'events') return 'Your event cards gain +1 contest strength.';
     if (k === 'peek_market') return 'See one extra face-up market card each build.';
     if (k === 'util') return 'Untagged utility players get stronger bonus values.';
     if (k === 'season') return 'Earn +1 season point when you finish top 2 in a week.';
@@ -402,9 +358,6 @@
     const out = [];
     if (d.type === 'player' && d.strength != null) {
       out.push(`Printed contest strength (STR): ${d.strength}. Bonuses and your d6 die roll are added to this for the round total.`);
-    }
-    if (d.type === 'event') {
-      out.push('Events have no printed strength — contest total is effect bonuses plus your d6 only.');
     }
     if (d.type === 'coach') {
       out.push('Playing this hires the coach to your sideline. Your contest d6 for this round is rolled automatically (strength 0 + d6 vs your rival).');
@@ -425,9 +378,6 @@
   }
 
   function cardModalSportsExtra(d) {
-    if (d.type === 'event' && d.sports && d.sports.length) {
-      return `<p class="vc-event-theme"><b>Theme weeks:</b> ${sportNamesPhrase(d)} — bigger bonus on those weeks only. This is not a sport you play alongside a player.</p>`;
-    }
     if (d.type === 'player' || d.type === 'gear' || d.type === 'coach') {
       if (!d.sports || !d.sports.length) return '';
       return `<p class="vc-card-modal-sportlbl"><b>Sport tags</b></p><div class="vc-card-modal-sports">${sportScopeHtml(d)}</div>`;
@@ -446,7 +396,7 @@
         <button type="button" class="vc-card-modal-close btn ghost sm" data-close-log>Close</button>
         <h2 id="vc-season-log-title" class="display">Season log</h2>
         <p class="vc-log-modal-lead">Full history for this season (newest first).</p>
-        <ul class="vc-season-log-list">${rows || '<li class="vc-log-empty">No events yet — build your hand and start competing.</li>'}</ul>
+        <ul class="vc-season-log-list">${rows || '<li class="vc-log-empty">No matchups yet — build your hand and start competing.</li>'}</ul>
       </div>
     </div>`;
   }
@@ -479,7 +429,7 @@
   }
 
   function cardAccent(d) {
-    const map = { player: '#1f4d8c', event: '#c62828', gear: '#2e7d32', coach: '#6a1b9a' };
+    const map = { player: '#1f4d8c', gear: '#2e7d32', coach: '#6a1b9a' };
     return map[d.type] || '#1f4d8c';
   }
 
@@ -524,7 +474,7 @@
     const heldExtra = opts.heldRole === 'stash' ? ' held-stash' : opts.heldRole === 'discard' ? ' held-discard' : '';
     const heldExtraMain = opts.heldRole === 'main' ? ' held-main' : opts.heldRole === 'gear' ? ' held-gear' : '';
     const ab = esc(abilityCardLine(d));
-    const showSportsRow = d.type !== 'event' && (d.type === 'player' || (d.sports && d.sports.length));
+    const showSportsRow = d.type === 'player' || (d.sports && d.sports.length);
     const sportsRow = showSportsRow
       ? `<div class="dc-sports"><span class="dc-sports-lbl">Sport</span><span class="spec-line">${sportScopeHtml(d)}</span></div>`
       : '';
@@ -1391,7 +1341,7 @@
           }
           if (d.type === 'gear') {
             playUi.gear = playUi.gear === uid ? null : uid;
-          } else {
+          } else if (d.type === 'player' || d.type === 'coach') {
             playUi.main = playUi.main === uid ? null : uid;
             if (d.type !== 'player') playUi.gear = null;
           }
