@@ -278,7 +278,16 @@ def main() -> None:
     (ROOT / "img" / "varsity" / "card-src").mkdir(parents=True, exist_ok=True)
     players_only = "--players-only" in sys.argv
     coaches_only = "--coaches-only" in sys.argv
+    new_gear_only = "--new-gear-batch" in sys.argv
     fresh_players = "--fresh-players" in sys.argv
+    NEW_GEAR_BATCH = (
+        "ge_tape_roll", "ge_booster_pin", "ge_weather_shell", "ge_film_tablet", "ge_rally_sign",
+        "ge_halftime_bell", "ge_rival_clipboard", "ge_equipment_bag", "ge_substitute_bib", "ge_roster_sheet",
+        "ge_cage_ball", "ge_net_tension", "ge_mat_grip", "ge_spirit_ribbon", "ge_trail_watch",
+        "ge_beam_powder", "ge_facility_key", "ge_sled_harness", "ge_timeout_board", "ge_compliance_tag",
+        "ge_double_laces", "ge_media_pass", "ge_reset_bands", "ge_alumni_patch", "ge_turf_brush",
+        "ge_pep_banner", "ge_indoor_spikes", "ge_scout_glasses", "ge_announcer_headset", "ge_team_snack",
+    )
     only_id = None
     if "--only" in sys.argv:
         only_id = sys.argv[sys.argv.index("--only") + 1]
@@ -287,6 +296,8 @@ def main() -> None:
         cards = [c for c in cards if c.ctype == "player"]
     if coaches_only:
         cards = [c for c in cards if c.ctype == "coach"]
+    if new_gear_only:
+        cards = [c for c in cards if c.cid in NEW_GEAR_BATCH]
     if only_id:
         cards = [c for c in cards if c.cid == only_id]
     ill_count = 0

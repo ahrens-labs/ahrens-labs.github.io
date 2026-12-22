@@ -124,8 +124,9 @@ def scene_for(card: dict, appearance: str) -> str:
 
     if t == "gear":
         return (
-            f"Hero product shot of {name} sports equipment for {sports}, centered on plain background, "
-            f"slight 3/4 angle, clean highlights, no person wearing it unless natural for scale"
+            f"Hero product shot of {name}, high school varsity sports gear or accessory, "
+            f"single object centered on plain soft blue-gray gradient background, slight 3/4 angle, "
+            f"clean highlights, equipment only — no people, no athletes, no crowds, no game action scenes"
         )
 
     if t == "coach":
