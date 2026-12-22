@@ -218,24 +218,6 @@ body {
     0 20px 32px rgba(12, 34, 64, 0.28);
   background: linear-gradient(180deg, #fff, #ffebee);
 }
-.vc-app button.dcard-wrap.on .dcard.held-main,
-.vc-app .dcard-slot.sel-main button.dcard-wrap.on .dcard.pick {
-  box-shadow:
-    0 12px 0 rgba(12, 34, 64, 0.07),
-    0 0 0 4px var(--gh-accent),
-    0 0 0 8px rgba(232, 185, 35, 0.48),
-    0 20px 32px rgba(12, 34, 64, 0.28);
-}
-.vc-app button.dcard-wrap.on .dcard.held-gear,
-.vc-app .dcard-slot.sel-gear button.dcard-wrap.on .dcard.pick {
-  box-shadow:
-    0 12px 0 rgba(12, 34, 64, 0.07),
-    0 0 0 4px #2e7d32,
-    0 0 0 8px rgba(46, 125, 50, 0.4),
-    0 20px 32px rgba(12, 34, 64, 0.28);
-  background: linear-gradient(180deg, #fff, #e8f5e9);
-}
-
 .vc-app .dcard {
   --tc: var(--vc-boys);
   position: relative;
@@ -376,10 +358,18 @@ body {
   flex: 1;
 }
 .vc-app .dcard.pick { cursor: pointer; }
-.vc-app button.dcard-wrap:hover:not(:disabled) .dcard.pick {
+.vc-app button.dcard-wrap:hover:not(:disabled):not(.on) .dcard.pick {
   transform: translateY(-6px) rotate(-1deg) scale(1.02);
-  box-shadow: 0 12px 0 rgba(12, 34, 64, 0.08), 0 0 0 3px var(--gh-accent), 0 16px 26px rgba(12, 34, 64, 0.22);
-  z-index: 1;
+  box-shadow: 0 12px 0 rgba(12, 34, 64, 0.08), 0 0 0 3px color-mix(in srgb, var(--gh-accent) 65%, #fff), 0 16px 26px rgba(12, 34, 64, 0.22);
+  z-index: 2;
+}
+.vc-app button.dcard-wrap.on:hover:not(:disabled) .dcard.pick {
+  transform: translateY(-12px) scale(1.045);
+  box-shadow:
+    0 12px 0 rgba(12, 34, 64, 0.08),
+    0 0 0 4px var(--gh-accent),
+    0 0 0 8px rgba(232, 185, 35, 0.42),
+    0 22px 34px rgba(12, 34, 64, 0.3);
 }
 .vc-app button.dcard-wrap:hover:not(:disabled) .dcard.pick .dc-art img { transform: scale(1.08); }
 
@@ -1581,85 +1571,6 @@ body {
 }
 .vc-hand-head h3 { margin: 0; }
 
-.vc-card-sel-badge {
-  position: absolute;
-  top: 2px;
-  right: 6px;
-  z-index: 6;
-  padding: 0.22rem 0.55rem;
-  border-radius: 9px;
-  font: 800 0.72rem/1.1 "Lilita One", var(--ahrens-ui-font), sans-serif;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: #10233f;
-  background: linear-gradient(180deg, #ffe082, #e8b923);
-  box-shadow: 0 2px 0 #8a6a12, 0 0 0 2px #fff, 0 4px 10px rgba(0, 0, 0, 0.22);
-  pointer-events: none;
-}
-.vc-card-sel-badge.gear,
-.vc-card-sel-badge.stash {
-  color: #fff;
-  background: linear-gradient(180deg, #66bb6a, #2e7d32);
-  box-shadow: 0 2px 0 #1b5e20, 0 0 0 2px #fff, 0 4px 10px rgba(0, 0, 0, 0.22);
-}
-.vc-card-sel-badge.discard {
-  color: #fff;
-  background: linear-gradient(180deg, #ef5350, #c62828);
-  box-shadow: 0 2px 0 #8e0000, 0 0 0 2px #fff, 0 4px 10px rgba(0, 0, 0, 0.22);
-}
-.vc-card-sel-badge.main {
-  color: #10233f;
-}
-
-.vc-play-selection {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0.35rem 0 0.55rem;
-  padding: 0.5rem 0.65rem;
-  border-radius: 12px;
-  background: rgba(31, 77, 140, 0.08);
-  box-shadow: inset 0 0 0 2px rgba(31, 77, 140, 0.18);
-}
-.vc-sel-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.35rem 0.65rem;
-  border-radius: 999px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  line-height: 1.25;
-  color: #3d4f63;
-  background: rgba(255, 255, 255, 0.75);
-  box-shadow: inset 0 0 0 1.5px rgba(31, 77, 140, 0.2);
-}
-.vc-sel-pill.empty {
-  border-radius: 10px;
-  font-weight: 600;
-  color: #5a6d88;
-  background: rgba(255, 255, 255, 0.6);
-}
-.vc-sel-pill.hint {
-  font-size: 0.82rem;
-  font-weight: 600;
-  opacity: 0.9;
-}
-.vc-sel-pill.on {
-  font-weight: 700;
-  color: #0c2240;
-  background: #fff;
-  box-shadow: inset 0 0 0 2px var(--gh-accent), 0 2px 8px rgba(232, 185, 35, 0.35);
-}
-.vc-sel-pill.on.gear {
-  box-shadow: inset 0 0 0 2px #2e7d32, 0 2px 8px rgba(46, 125, 50, 0.28);
-}
-.vc-sel-lbl {
-  font: 800 0.7rem/1 "Lilita One", var(--ahrens-ui-font), sans-serif;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  opacity: 0.85;
-}
 .vc-pick-mode { display: flex; flex-wrap: wrap; gap: 6px; }
 .vc-pick-mode .btn.on {
   background: #1f4d8c;

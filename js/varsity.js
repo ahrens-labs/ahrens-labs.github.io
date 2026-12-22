@@ -520,24 +520,6 @@
     return E.playerEligibleForSport(d, E.weekSport(G.state));
   }
 
-  const SELECTION_BADGE = { main: 'Main play', gear: 'Gear', stash: 'Stash', discard: 'Discard' };
-
-  function playSelectionBar(hand, playUi) {
-    const mainC = (hand || []).find((c) => c.uid === playUi.main);
-    const gearC = (hand || []).find((c) => c.uid === playUi.gear);
-    const mainD = mainC ? E.cardDef(mainC) : null;
-    const gearD = gearC ? E.cardDef(gearC) : null;
-    const mainPill = mainD
-      ? `<span class="vc-sel-pill on main"><span class="vc-sel-lbl">Main</span> ${esc(mainD.name)}</span>`
-      : '<span class="vc-sel-pill empty">No main card — tap a player, coach, or (with a player main) gear</span>';
-    const gearPill = mainD && mainD.type === 'player'
-      ? (gearD
-        ? `<span class="vc-sel-pill on gear"><span class="vc-sel-lbl">Gear</span> ${esc(gearD.name)}</span>`
-        : '<span class="vc-sel-pill hint">Optional: tap a gear card to attach</span>')
-      : '';
-    return `<div class="vc-play-selection" aria-live="polite">${mainPill}${gearPill}</div>`;
-  }
-
   function cardHtml(card, opts = {}) {
     const d = E.cardDef(card);
     if (!d) return '';
@@ -562,13 +544,12 @@
       : (d.person ? d.person : null);
     const roleLine = sub ? `<div class="dc-role">${esc(sub)}</div>` : '';
     const heldExtra = opts.heldRole === 'stash' ? ' held-stash' : opts.heldRole === 'discard' ? ' held-discard' : '';
-    const heldExtraMain = opts.heldRole === 'main' ? ' held-main' : opts.heldRole === 'gear' ? ' held-gear' : '';
     const ab = esc(abilityCardLine(d));
     const showSportsRow = d.type === 'player' || (d.sports && d.sports.length);
     const sportsRow = showSportsRow
       ? `<div class="dc-sports"><span class="dc-sports-lbl">Sport</span><span class="spec-line">${sportScopeHtml(d)}</span></div>`
       : '';
-    const inner = `<div class="dcard ${ts.cls}${genderCls} pick${sel ? ' held' : ''}${heldExtra}${heldExtraMain}${specialist ? ' specialist' : ''}${ineligible ? ' ineligible-week' : ''}" title="${esc(d.name)}">
+    const inner = `<div class="dcard ${ts.cls}${genderCls} pick${sel ? ' held' : ''}${heldExtra}${specialist ? ' specialist' : ''}${ineligible ? ' ineligible-week' : ''}" title="${esc(d.name)}">
       <span class="dc-tag">${ts.label}</span>
       <div class="dc-head"><div class="dc-name-block"><div class="dc-name ${nameCls}">${esc(d.name)}</div>${roleLine}</div>${pts}</div>
       <div class="dc-art" style="--sc:${sc}"><img class="${d.type === 'player' ? 'pl-portrait' : ''}" src="${art}" alt="" loading="lazy" draggable="false"></div>
@@ -578,11 +559,8 @@
     if (opts.noBtn) return inner;
     const infoBtn = opts.noInfo ? '' : `<button type="button" class="dcard-info" data-card-info="${card.uid}" aria-label="Details for ${esc(d.name)}">?</button>`;
     const wrapDis = dis || ineligible;
-    const role = opts.heldRole || (opts.selected ? 'pick' : '');
-    const selBadge = opts.selected
-      ? `<span class="vc-card-sel-badge${role ? ` ${role}` : ''}">${SELECTION_BADGE[opts.heldRole] || 'Selected'}</span>`
-      : '';
-    return `<div class="dcard-slot${sel ? ' on' : ''}${role ? ` sel-${role}` : ''}${ineligible ? ' ineligible' : ''}">${infoBtn}${selBadge}<button type="button" class="dcard-wrap${sel}" data-card="${card.uid}" ${wrapDis ? 'disabled' : ''} aria-pressed="${opts.selected ? 'true' : 'false'}">${inner}</button></div>`;
+    const roleCls = opts.heldRole === 'stash' ? ' sel-stash' : opts.heldRole === 'discard' ? ' sel-discard' : '';
+    return `<div class="dcard-slot${sel ? ' on' : ''}${roleCls}${ineligible ? ' ineligible' : ''}">${infoBtn}<button type="button" class="dcard-wrap${sel}" data-card="${card.uid}" ${wrapDis ? 'disabled' : ''} aria-pressed="${opts.selected ? 'true' : 'false'}">${inner}</button></div>`;
   }
 
   const topRow = (extra = '') =>
@@ -1345,16 +1323,12 @@
     const hand = (p.hand || []).map((c) => {
       const mainSel = playUi.main === c.uid;
       const gearSel = playUi.gear === c.uid;
-      let heldRole = null;
-      if (gearSel) heldRole = 'gear';
-      else if (mainSel) heldRole = 'main';
-      return cardHtml(c, { selected: mainSel || gearSel, heldRole });
+      return cardHtml(c, { selected: mainSel || gearSel });
     }).join('');
     return `<section class="vc-main-panel">
       <p class="vc-compete-lead">${sportLabelHtml(sportId)} Pick one card to play${inMatch ? '' : ' (you are not in this round’s head-to-head — card still counts for future coach hires)'}.</p>
       <p class="hint vc-compete-hint">Gray athletes cannot play in this week’s gender sport. <b>?</b> opens details. Cards left after this play: <b>${handCount}</b>.</p>
-      <div class="vc-hand-head"><h3>Play a card</h3><span class="hint">Main + optional gear on a player</span></div>
-      ${playSelectionBar(p.hand, playUi)}
+      <div class="vc-hand-head"><h3>Play a card</h3><span class="hint">? opens details</span></div>
       <div class="card-grid vc-hand vc-hand-scroll">${hand}</div>
       <div class="actions vc-play-actions">
         <button type="button" class="btn" data-play="submit" ${!playUi.main ? 'disabled' : ''}>Play selected</button>
