@@ -2,36 +2,38 @@
 /open-link /link/dashboard 302
 /deck.html /deck 301
 /classify.html /classify 301
-/varsity /varsity.html 200
-/mythvale /mythvale.html 200
-/varsity.html /varsity 301
-/mythvale.html /mythvale 301
-/mythvale/rules /mythvale?rules=1 200
-/varsity/rules /varsity?rules=1 200
-/dino /dino-board-game.html 200
-/atlantis /atlantis.html 200
-/oakhaven /oakhaven.html 200
-/cauldron /cauldron.html 200
-/heroes /heroes.html 200
-/masquerade /masquerade.html 200
-/whiteout /whiteout.html 200
+
+# Play URLs: do not use 200 rewrites to *.html when the path matches Pages’ extensionless URL
+# (e.g. /oakhaven ↔ oakhaven.html) — that causes ERR_TOO_MANY_REDIRECTS on ahrensgames.com.
+
+/mythvale/rules /mythvale?rules=1 301
+/varsity/rules /varsity?rules=1 301
+
+# Dino entry file is dino-board-game.html (extensionless /dino-board-game on Pages).
+/dino /dino-board-game 301
 /dino-board-game.html /dino 301
+
 /atlantis.html /atlantis 301
 /oakhaven.html /oakhaven 301
 /cauldron.html /cauldron 301
 /heroes.html /heroes 301
 /masquerade.html /masquerade 301
 /whiteout.html /whiteout 301
-/dino/rules /board-game-rules.html?game=dino 200
-/oakhaven/rules /board-game-rules.html?game=hearthhold 200
-/atlantis/rules /board-game-rules.html?game=atlantis 200
-/cauldron/rules /board-game-rules.html?game=cauldron 200
-/heroes/rules /board-game-rules.html?game=heroes 200
-/masquerade/rules /board-game-rules.html?game=masquerade 200
-/whiteout/rules /board-game-rules.html?game=whiteout 200
-/hearthhold.html /oakhaven.html 301
+/varsity.html /varsity 301
+/mythvale.html /mythvale 301
+
+/dino/rules /board-game-rules?game=dino 301
+/oakhaven/rules /board-game-rules?game=hearthhold 301
+/atlantis/rules /board-game-rules?game=atlantis 301
+/cauldron/rules /board-game-rules?game=cauldron 301
+/heroes/rules /board-game-rules?game=heroes 301
+/masquerade/rules /board-game-rules?game=masquerade 301
+/whiteout/rules /board-game-rules?game=whiteout 301
+
+/hearthhold.html /oakhaven 301
 /hearthhold /oakhaven 301
 /board-games.html /ahrens-games 301
 /board-games /ahrens-games 301
+/ahrens-games / 301
 /ahrensfantasy /ahrens-fantasy/ 301
 /ahrensfantasy/ /ahrens-fantasy/ 301
