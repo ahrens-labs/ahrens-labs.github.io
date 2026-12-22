@@ -179,7 +179,7 @@
     },
     {
       title: 'Your long turn',
-      body: 'Each turn follows the track: Birds (refresh your people’s powers), Day (spend action points on actions — costs are shown in parentheses), Evening (score Glory and special goals when you press End turn). Basics: Muster (1+ AP) on an empty owned hex next to your warriors; March (1+ AP) one hex — fight if you enter an enemy; Build (2 AP) your structure on the right terrain. Water cannot be marched onto.',
+      body: 'Each turn has three steps on the turn ladder under the map: Omen (your people’s powers refresh at the start), Deeds (spend action points — costs in parentheses on the buttons), Ledger (press Close turn to tally Glory and pass the vale). Basics: Muster (1+ AP) on an empty owned hex next to your warriors; March (1+ AP) one hex — fight if you enter an enemy; Build (2 AP) your structure on the right terrain. Water cannot be marched onto.',
     },
     {
       title: 'Fighting & owning land',

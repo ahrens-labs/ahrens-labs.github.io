@@ -255,18 +255,74 @@
     return pts.join(' ');
   }
 
-  function turnTrackHtml(seat, s) {
-    const birds = E.refreshLines(s, seat).join(' · ');
+  function ledgerStepNote(seat, s) {
+    const fid = s.players[seat]?.factionId;
+    const notes = {
+      dragon: 'Bank gems from Hoards into Glory.',
+      unicorn: 'Blessed groves you hold add Glory.',
+      elf: 'Forest outposts add Glory.',
+      goblin: 'Warriors on ruins add Glory.',
+      phoenix: 'Pairs of ash markers add Glory.',
+      griffin: 'Uncontested summits add Glory.',
+      kraken: 'Tentacle water you own adds Glory.',
+      fairy: 'Sparkled plains add Glory.',
+      troll: 'Mountain passes you hold add Glory.',
+      sphinx: 'Use supplies and riddle exchanges when you choose.',
+    };
+    return notes[fid] || 'Tally Glory from your people\'s rules.';
+  }
+
+  function turnBoardHtml(seat, s, { blurbHtml, actionsHtml }) {
+    const p = s.players[seat];
+    const fac = F.byId[p?.factionId];
+    const omen = E.refreshLines(s, seat).join(' · ');
     const max = s.apMax || s.apLeft || 4;
-    const dots = Array.from({ length: max }, (_, i) =>
-      `<span class="mv-ap-dot${i < s.apLeft ? ' left' : ' spent'}"></span>`).join('');
-    return `<div class="mv-turn-track" aria-label="Turn structure like Root: Birds, Day, Evening">
-      <div class="mv-track-phase done"><span class="mv-track-ico">🐦</span><div><b>Birds</b><small>${esc(birds)}</small></div></div>
-      <div class="mv-track-connector" aria-hidden="true"></div>
-      <div class="mv-track-phase on"><span class="mv-track-ico">☀️</span><div><b>Day</b><small>Spend AP — costs on buttons</small><div class="mv-ap-row">${dots}</div></div></div>
-      <div class="mv-track-connector" aria-hidden="true"></div>
-      <div class="mv-track-phase"><span class="mv-track-ico">🌆</span><div><b>Evening</b><small>End turn → score Glory</small></div></div>
-    </div>`;
+    const apChips = Array.from({ length: max }, (_, i) =>
+      `<span class="mv-ap-chip${i < s.apLeft ? ' left' : ' spent'}"></span>`).join('');
+    const ledger = ledgerStepNote(seat, s);
+
+    return `<section class="mv-turn-board panel" aria-labelledby="mv-turn-board-title">
+      <header class="mv-turn-board-head">
+        <div>
+          <p class="mv-turn-board-kicker">Round ${s.turn}</p>
+          <h2 id="mv-turn-board-title" class="display">${fac?.icon || ''} Your turn — ${esc(fac?.name || p?.name || '')}</h2>
+        </div>
+        <p class="mv-turn-board-summary">Turn ladder: <b>Omen</b> (powers woke up) → <b>Deeds</b> (spend AP on the map) → <b>Ledger</b> (close turn and score).</p>
+      </header>
+      <ol class="mv-turn-lane" aria-label="Turn ladder">
+        <li class="mv-turn-step done">
+          <span class="mv-turn-peg" aria-hidden="true">1</span>
+          <div class="mv-turn-step-body">
+            <h3>Omen</h3>
+            <p class="mv-turn-step-lead">Happened when your turn began.</p>
+            <p class="mv-turn-step-detail">${esc(omen)}</p>
+          </div>
+        </li>
+        <li class="mv-turn-join" aria-hidden="true"></li>
+        <li class="mv-turn-step current" aria-current="step">
+          <span class="mv-turn-peg" aria-hidden="true">2</span>
+          <div class="mv-turn-step-body">
+            <h3>Deeds</h3>
+            <p class="mv-turn-step-lead">Pick a tool, then tap highlighted hexes on the map.</p>
+            <div class="mv-ap-tray" aria-label="${s.apLeft} of ${max} action points left">
+              ${apChips}<span class="mv-ap-count"><b>${s.apLeft}</b> / ${max} AP</span>
+            </div>
+          </div>
+        </li>
+        <li class="mv-turn-join" aria-hidden="true"></li>
+        <li class="mv-turn-step next">
+          <span class="mv-turn-peg" aria-hidden="true">3</span>
+          <div class="mv-turn-step-body">
+            <h3>Ledger</h3>
+            <p class="mv-turn-step-lead">When you are finished, press <strong>Close turn</strong>.</p>
+            <p class="mv-turn-step-detail">${esc(ledger)}</p>
+          </div>
+        </li>
+      </ol>
+      <div class="mv-turn-now blurb">${blurbHtml}</div>
+      ${terrainKeyHtml()}
+      ${actionsHtml}
+    </section>`;
   }
 
   function terrainKeyHtml() {
@@ -599,7 +655,7 @@
         : 'Tap a highlighted target.';
     }
     if (ui.tool) return `Using <b>${esc(ui.tool.replace(/_/g, ' '))}</b> — tap a highlighted hex.`;
-    return 'Follow the turn track: spend Day AP with the tools below, then <b>End turn</b> for Evening scoring.';
+    return 'You are on <b>Deeds</b>: pick March, Muster, Build, or a special power below, then tap the map. When out of plans, <b>Close turn</b> for the Ledger.';
   }
 
   function onHexClick(tileId) {
@@ -724,7 +780,7 @@
         : `<button type="button" class="btn sm" data-act-key="${b.act?.t === 'prophesy' ? 'prophesy' : 'riddle'}">${esc(b.label)}</button>`
       )).join('')}
       <button type="button" class="btn sm ghost" data-tool="">Clear tool</button>
-      <button type="button" class="btn sm" data-act-key="end">End turn (Evening)</button>
+      <button type="button" class="btn sm" data-act-key="end">Close turn (Ledger)</button>
     </div>${mobDirs}`;
 
     const body = s.phase === 'over'
@@ -747,6 +803,11 @@
       </div>`
       : '';
 
+    const turnBoard = (s.phase !== 'over' && !waitAi)
+      ? turnBoardHtml(seat, s, { blurbHtml: phaseBlurb(seat), actionsHtml: toolRow })
+      : '';
+    const sideBody = s.phase === 'over' || waitAi ? body : '';
+
     return `${playTopbar()}<div class="mv-app"><div class="mv-meters">
       <div class="meter"><b>Players</b><span>${s.players.length}</span></div>
       <div class="meter"><b>Your people</b><span>${fac ? `${fac.icon} ${esc(fac.name)}` : '—'}</span></div>
@@ -754,16 +815,17 @@
       <div class="meter"><b>Glory</b><span>${p.glory} / ${E.gloryTarget(seat, s)}</span></div>
     </div>
     <div class="mv-play">
-      <div class="mv-board-wrap" style="--mv-map-bg:url('${ART.mapBg}')">${renderBoardSvg(s, seat)}</div>
+      <div class="mv-map-stack">
+        <div class="mv-board-wrap" style="--mv-map-bg:url('${ART.mapBg}')">${renderBoardSvg(s, seat)}</div>
+        ${turnBoard}
+      </div>
       <div class="mv-side">
         <div class="mv-play-panel">
-          <h2 class="display">${s.phase === 'over' ? 'Victory!' : `${fac?.icon || ''} ${esc(fac?.name || 'Turn')}`}</h2>
-          ${s.phase === 'over' ? '' : turnTrackHtml(seat, s)}
-          <p class="blurb">${phaseBlurb(seat)}</p>
-          ${s.phase === 'over' ? '' : terrainKeyHtml()}
+          ${s.phase === 'over' ? '<h2 class="display">Victory!</h2>' : waitAi ? `<h2 class="display">${fac?.icon || ''} ${esc(fac?.name || 'Rival')}</h2>` : ''}
           ${battle}
-          ${body}
-          ${s.phase !== 'over' && !waitAi ? `<p class="hint">Use <b>Rules</b> in the top bar for general rules, or <b>Your powers</b> for your people.</p>` : ''}
+          ${sideBody}
+          ${s.phase !== 'over' && !waitAi ? `<p class="hint">Turn ladder and tools are under the map. <b>Rules</b> in the bar · <b>Your powers</b> below.</p>` : ''}
+          ${s.phase !== 'over' && waitAi ? `<p class="hint">Use <b>Rules</b> or <b>Your powers</b> while you wait.</p>` : ''}
         </div>
         <div class="mv-faction-card">
           <div class="mv-faction-card-head"><h3>Your people</h3><button type="button" class="btn sm ghost" data-open-rules>Your powers</button></div>

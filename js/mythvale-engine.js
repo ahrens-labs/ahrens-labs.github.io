@@ -312,7 +312,7 @@
     state.freeSmash = fid === 'troll';
     state.raidUsed = false;
     p.factionState.freeArrow = fid === 'elf';
-    state.turnPhase = 'day';
+    state.turnPhase = 'deeds';
     state.subPhase = 'actions';
     state.selected = { warriorTile: null, targetTile: null };
 
