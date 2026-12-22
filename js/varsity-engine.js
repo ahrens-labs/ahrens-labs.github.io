@@ -1,12 +1,11 @@
-// Varsity Cup — card-driven season (hand build + 5-round weekly contests).
+// Varsity Cup — card-driven season (hand build + 4-round weekly contests).
 (function (root) {
   'use strict';
 
   const Cards = root.VarsityCards;
-  const SAVE_V = 12;
-  const WEEKS = 12;
+  const SAVE_V = 13;
   const HAND_SIZE = 5;
-  const ROUNDS_PER_WEEK = 5;
+  const ROUNDS_PER_WEEK = 4;
   const MARKET_SIZE = 3;
   const STASH_MAX = 2;
   const WEEKLY_POINTS = [5, 3, 2, 1];
@@ -33,6 +32,12 @@
   const SCHOOL_COLORS = ['#1f4d8c', '#8b1e1e', '#1a6b3c', '#6b3a8c'];
   const SCHOOL_NAMES = ['Northridge High', 'Cedar Valley', 'Riverbend Prep', 'Summit Academy'];
   const SPORT_KEYS = Object.keys(SPORTS);
+  const WEEKS = SPORT_KEYS.length;
+
+  function seasonWeeks(state) {
+    const n = state && state.calendar && state.calendar.length;
+    return n > 0 ? n : WEEKS;
+  }
 
   function rnd(state) {
     let t = (state.seed = (state.seed + 0x6d2b79f5) | 0);
@@ -86,12 +91,10 @@
     }
     if (sub === 'play' && state.players.every((p) => p._ready)) {
       state.competeSub = 'roll';
-      state.players.forEach((_, i) => ensureCoachContestD6(state, i));
       tryFinishRollPhase(state);
       return;
     }
     if (state.competeSub === 'roll') {
-      state.players.forEach((_, i) => ensureCoachContestD6(state, i));
       tryFinishRollPhase(state);
     }
     if (state.competeSub === 'boutResult') tryFinishBoutResultPhase(state);
@@ -152,6 +155,7 @@
         state.competeSub = 'score';
       }
     }
+    ensureFullSportCalendar(state);
     state.v = SAVE_V;
   }
 
@@ -164,35 +168,17 @@
     return { main: snapCard(play.main), gear: snapCard(play.gear), d6: play.d6 };
   }
 
-  function isCoachPlay(play) {
-    const d = play && play.main ? def(play.main) : null;
-    return !!(d && d.type === 'coach');
-  }
-
-  /** Coach hires skip the manual d6 popup; contest die is rolled when the coach is played. */
-  function ensureCoachContestD6(state, seat) {
-    const pl = state._plays && state._plays[seat];
-    if (!pl || !isCoachPlay(pl)) return;
-    if (pl.d6 == null || pl.d6 < 1 || pl.d6 > 6) pl.d6 = rollD6(state);
-  }
-
   function needsD6Roll(state, seat) {
     const pl = state._plays && state._plays[seat];
     if (!(state.players[seat] && state.players[seat]._ready && pl)) return false;
-    if (isCoachPlay(pl)) {
-      ensureCoachContestD6(state, seat);
-      return false;
-    }
     return pl.d6 == null || pl.d6 < 1 || pl.d6 > 6;
   }
 
   function allContestDiceRolled(state) {
     return state.players.every((p, i) => {
       if (!p._ready) return false;
-      ensureCoachContestD6(state, i);
       const pl = state._plays[i];
       if (!pl) return true;
-      if (isCoachPlay(pl)) return true;
       return pl.d6 != null && pl.d6 >= 1 && pl.d6 <= 6;
     });
   }
@@ -293,13 +279,23 @@
     return Cards ? Cards.playerEligibleForSport(def, sportId) : true;
   }
 
+  function ensureFullSportCalendar(state) {
+    if (!state || state.phase === 'over' || !state.calendar) return;
+    const cal = state.calendar;
+    const played = new Set(cal.map((r) => r.sportId));
+    const missing = SPORT_KEYS.filter((id) => !played.has(id));
+    if (!missing.length) return;
+    shuffle(state, missing);
+    let w = cal.length + 1;
+    missing.forEach((sportId) => {
+      cal.push({ week: w++, sportId });
+    });
+  }
+
   function buildCalendar(state) {
-    const cal = [];
-    for (let w = 1; w <= WEEKS; w++) {
-      const sportId = SPORT_KEYS[rint(state, SPORT_KEYS.length)];
-      cal.push({ week: w, sportId });
-    }
-    return cal;
+    const order = SPORT_KEYS.slice();
+    shuffle(state, order);
+    return order.map((sportId, i) => ({ week: i + 1, sportId }));
   }
 
   function initDeck(state) {
@@ -408,7 +404,6 @@
         [[0, 2], [1, 3]],
         [[0, 3], [1, 2]],
         [[0, 1], [2, 3]],
-        [[0, 2], [1, 3]],
       ];
       pairs.push(...sched[round % sched.length]);
     }
@@ -841,6 +836,7 @@
       state.competeSub = 'play';
     }
     if (state.competeSub === 'score' && allScoreRollsDone(state)) tryFinishScorePhase(state);
+    if (state._pendingEndWeek && state.competeSub === 'play') finishRoundReveal(state);
   }
 
   function endWeek(state) {
@@ -854,7 +850,7 @@
     });
     log(state, `Week ${state.week} standings: ${ranked.map((r, i) => `${r.name} ${r.weekScore} (${WEEKLY_POINTS[i] || 0} pts)`).join(', ')}`);
     state.week += 1;
-    if (state.week > WEEKS) {
+    if (state.week > seasonWeeks(state)) {
       const final = state.players.map((p, i) => ({ seat: i, name: p.name, points: p.seasonPoints || 0 }))
         .sort((a, b) => b.points - a.points);
       state.result = { ranked: final };
@@ -900,7 +896,7 @@
     state.calendar = buildCalendar(state);
     initDeck(state);
     refillMarket(state);
-    log(state, `Varsity Cup card season — ${players.length} schools, ${WEEKS} weeks, shared deck.`);
+    log(state, `Varsity Cup card season — ${players.length} schools, ${WEEKS} sports (${WEEKS} weeks), shared deck.`);
     startBuildPhase(state);
     return state;
   }
@@ -1204,7 +1200,6 @@
         : `${who} sat out round ${rnd} with no cards left.`);
       if (state.players.every((x) => x._ready)) {
         state.competeSub = 'roll';
-        state.players.forEach((_, i) => ensureCoachContestD6(state, i));
         tryFinishRollPhase(state);
       }
       return { ok: true };
@@ -1214,13 +1209,10 @@
       const main = removeFromHand(p, a.mainUid);
       let gear = null;
       if (a.gearUid) gear = removeFromHand(p, a.gearUid);
-      const mainD = def(main);
-      const d6 = mainD && mainD.type === 'coach' ? rollD6(state) : null;
-      state._plays[seat] = { main, gear, d6 };
+      state._plays[seat] = { main, gear, d6: null };
       p._ready = true;
       if (state.players.every((x) => x._ready)) {
         state.competeSub = 'roll';
-        state.players.forEach((_, i) => ensureCoachContestD6(state, i));
         tryFinishRollPhase(state);
       }
       return { ok: true };
@@ -1455,6 +1447,7 @@
   const api = {
     SAVE_V,
     WEEKS,
+    seasonWeeks,
     HAND_SIZE,
     ROUNDS_PER_WEEK,
     MARKET_SIZE,

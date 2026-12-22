@@ -39,6 +39,16 @@ body {
 .btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
 .btn.big { padding: 0.85rem 1.35rem; font-size: 1.08rem; }
 .btn.ghost { background: rgba(255,255,255,.12); color: #eef4ff; box-shadow: inset 0 0 0 1.5px rgba(200,220,255,.35); }
+/* Secondary actions on light panels (not the dark top bar). */
+.btn.outline {
+  color: #0c2240;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px #5a7aa8;
+}
+.btn.outline:hover {
+  background: #eef4ff;
+  filter: none;
+}
 .btn.sm { padding: 0.4rem 0.7rem; font-size: 0.86rem; border-radius: 10px; }
 .btn.on { outline: 3px solid rgba(232,185,35,.55); }
 .panel, .setup-card {
@@ -150,6 +160,9 @@ body {
   gap: 10px;
   margin-top: 8px;
 }
+.vc-app .card-grid .dcard-slot.on {
+  z-index: 3;
+}
 .vc-app .card-grid .dcard-slot.on .dcard-wrap .dcard.held {
   box-shadow: 0 0 0 3px var(--gh-accent), 0 6px 14px rgba(0, 0, 0, 0.18);
 }
@@ -175,24 +188,52 @@ body {
   border-radius: 14px;
 }
 .vc-app button.dcard-wrap:disabled { cursor: not-allowed; opacity: 0.55; filter: grayscale(0.4); }
+.vc-app button.dcard-wrap.on .dcard.pick {
+  transform: translateY(-10px) scale(1.04);
+}
 .vc-app button.dcard-wrap.on .dcard.held,
 .vc-app button.dcard-wrap.on .mini.held {
-  box-shadow: 0 0 0 3px var(--gh-accent), 0 6px 14px rgba(0, 0, 0, 0.18);
-  background: linear-gradient(180deg, #fff, color-mix(in srgb, var(--gh-accent) 12%, #fff));
+  box-shadow:
+    0 12px 0 rgba(12, 34, 64, 0.07),
+    0 0 0 4px var(--gh-accent),
+    0 0 0 8px rgba(232, 185, 35, 0.42),
+    0 20px 32px rgba(12, 34, 64, 0.28);
+  background: linear-gradient(180deg, #fffef5, color-mix(in srgb, var(--gh-accent) 18%, #fff));
 }
-.vc-app button.dcard-wrap.on .dcard.held-stash {
-  box-shadow: 0 0 0 3px #2e7d32, 0 6px 14px rgba(0, 0, 0, 0.18);
+.vc-app button.dcard-wrap.on .dcard.held-stash,
+.vc-app .dcard-slot.sel-stash button.dcard-wrap.on .dcard.pick {
+  box-shadow:
+    0 12px 0 rgba(12, 34, 64, 0.07),
+    0 0 0 4px #2e7d32,
+    0 0 0 8px rgba(46, 125, 50, 0.35),
+    0 20px 32px rgba(12, 34, 64, 0.28);
   background: linear-gradient(180deg, #fff, #e8f5e9);
 }
-.vc-app button.dcard-wrap.on .dcard.held-discard {
-  box-shadow: 0 0 0 3px #c62828, 0 6px 14px rgba(0, 0, 0, 0.18);
+.vc-app button.dcard-wrap.on .dcard.held-discard,
+.vc-app .dcard-slot.sel-discard button.dcard-wrap.on .dcard.pick {
+  box-shadow:
+    0 12px 0 rgba(12, 34, 64, 0.07),
+    0 0 0 4px #c62828,
+    0 0 0 8px rgba(198, 40, 40, 0.32),
+    0 20px 32px rgba(12, 34, 64, 0.28);
   background: linear-gradient(180deg, #fff, #ffebee);
 }
-.vc-app button.dcard-wrap.on .dcard.held-main {
-  box-shadow: 0 0 0 3px var(--gh-accent), 0 6px 14px rgba(0, 0, 0, 0.18);
+.vc-app button.dcard-wrap.on .dcard.held-main,
+.vc-app .dcard-slot.sel-main button.dcard-wrap.on .dcard.pick {
+  box-shadow:
+    0 12px 0 rgba(12, 34, 64, 0.07),
+    0 0 0 4px var(--gh-accent),
+    0 0 0 8px rgba(232, 185, 35, 0.48),
+    0 20px 32px rgba(12, 34, 64, 0.28);
 }
-.vc-app button.dcard-wrap.on .dcard.held-gear {
-  box-shadow: 0 0 0 3px #2e7d32, 0 0 0 6px rgba(46, 125, 50, 0.25), 0 6px 14px rgba(0, 0, 0, 0.18);
+.vc-app button.dcard-wrap.on .dcard.held-gear,
+.vc-app .dcard-slot.sel-gear button.dcard-wrap.on .dcard.pick {
+  box-shadow:
+    0 12px 0 rgba(12, 34, 64, 0.07),
+    0 0 0 4px #2e7d32,
+    0 0 0 8px rgba(46, 125, 50, 0.4),
+    0 20px 32px rgba(12, 34, 64, 0.28);
+  background: linear-gradient(180deg, #fff, #e8f5e9);
 }
 
 .vc-app .dcard {
@@ -677,14 +718,30 @@ body {
 .panel .btn.ghost,
 .setup-card .btn.ghost,
 .pick-grid .btn.ghost,
+.board-panel .btn.ghost,
+.board-panel .actions .btn.ghost,
+.vc-main-panel .btn.ghost,
+.vc-play-actions .btn.ghost,
+.vc-build-actions .btn.ghost,
+.vc-compete-board .btn.ghost,
 .gh-card .btn.ghost,
 .gh-links .btn.ghost {
-  color: var(--ink);
+  color: #0c2240;
   background: #fff;
-  box-shadow: inset 0 0 0 2px var(--gh-line);
+  box-shadow: inset 0 0 0 2px #5a7aa8;
+}
+.panel .btn.ghost:hover,
+.setup-card .btn.ghost:hover,
+.board-panel .btn.ghost:hover,
+.vc-play-actions .btn.ghost:hover,
+.vc-build-actions .btn.ghost:hover {
+  background: #eef4ff;
+  filter: none;
 }
 .panel .btn.ghost.on,
-.setup-card .btn.ghost.on {
+.setup-card .btn.ghost.on,
+.board-panel .btn.ghost.on,
+.vc-main-panel .btn.ghost.on {
   color: #0c2240;
   background: #fff8e1;
   outline: 3px solid rgba(232, 185, 35, 0.55);
@@ -1192,49 +1249,43 @@ body {
   to { transform: none; }
 }
 
-.vc-contest-venue-wrap .vc-roll-overlay {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 30;
-  display: flex;
-  justify-content: center;
-  padding: 0 10px 10px;
-  pointer-events: none;
-  background: transparent;
-}
+.vc-contest-venue-wrap .vc-roll-overlay,
 .vc-roll-overlay {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   z-index: 200;
-  display: flex;
-  justify-content: center;
-  padding: 0 12px max(12px, env(safe-area-inset-bottom));
-  pointer-events: none;
-  background: transparent;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  box-sizing: border-box;
+  background: rgba(8, 22, 42, 0.62);
+  backdrop-filter: blur(3px);
+  animation: vc-roll-fade-in 0.2s ease;
 }
 .vc-roll-card {
-  width: min(380px, 96vw);
-  border-radius: 16px;
-  padding: 0.85rem 1rem 1rem;
+  width: min(420px, 96vw);
+  max-height: min(92vh, 640px);
+  overflow-y: auto;
+  border-radius: 18px;
+  padding: 1.1rem 1.2rem 1.15rem;
   text-align: center;
   color: var(--ink);
   background: linear-gradient(165deg, #fff, var(--field));
-  box-shadow: 0 0 0 3px #1f4d8c, 0 12px 32px rgba(0, 0, 0, 0.42);
-  pointer-events: auto;
-  transform-origin: center bottom;
+  box-shadow: 0 0 0 3px #1f4d8c, 0 18px 40px rgba(0, 0, 0, 0.45);
+  transform-origin: center center;
   animation: vc-roll-in 0.28s var(--vc-pop);
 }
-.vc-roll-card.out { animation: vc-roll-out 0.24s ease forwards; }
+.vc-roll-card.out { animation: vc-roll-out 0.22s ease forwards; }
+@keyframes vc-roll-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 @keyframes vc-roll-in {
-  from { opacity: 0; transform: translateY(12px) scale(0.96); }
+  from { opacity: 0; transform: scale(0.94); }
   to { opacity: 1; transform: none; }
 }
 @keyframes vc-roll-out {
-  to { opacity: 0; transform: translateY(10px) scale(0.94); }
+  to { opacity: 0; transform: scale(0.92); }
 }
 .vc-roll-card h2 { margin: 0 0 0.35rem; font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: 1.35rem; }
 .vc-roll-sub { margin: 0 0 0.5rem; font-size: 0.92rem; color: var(--vc-muted); font-weight: 600; }
@@ -1529,6 +1580,86 @@ body {
   margin-top: 0.75rem;
 }
 .vc-hand-head h3 { margin: 0; }
+
+.vc-card-sel-badge {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  z-index: 6;
+  padding: 0.22rem 0.55rem;
+  border-radius: 9px;
+  font: 800 0.72rem/1.1 "Lilita One", var(--ahrens-ui-font), sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #10233f;
+  background: linear-gradient(180deg, #ffe082, #e8b923);
+  box-shadow: 0 2px 0 #8a6a12, 0 0 0 2px #fff, 0 4px 10px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+}
+.vc-card-sel-badge.gear,
+.vc-card-sel-badge.stash {
+  color: #fff;
+  background: linear-gradient(180deg, #66bb6a, #2e7d32);
+  box-shadow: 0 2px 0 #1b5e20, 0 0 0 2px #fff, 0 4px 10px rgba(0, 0, 0, 0.22);
+}
+.vc-card-sel-badge.discard {
+  color: #fff;
+  background: linear-gradient(180deg, #ef5350, #c62828);
+  box-shadow: 0 2px 0 #8e0000, 0 0 0 2px #fff, 0 4px 10px rgba(0, 0, 0, 0.22);
+}
+.vc-card-sel-badge.main {
+  color: #10233f;
+}
+
+.vc-play-selection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0.35rem 0 0.55rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 12px;
+  background: rgba(31, 77, 140, 0.08);
+  box-shadow: inset 0 0 0 2px rgba(31, 77, 140, 0.18);
+}
+.vc-sel-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #3d4f63;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: inset 0 0 0 1.5px rgba(31, 77, 140, 0.2);
+}
+.vc-sel-pill.empty {
+  border-radius: 10px;
+  font-weight: 600;
+  color: #5a6d88;
+  background: rgba(255, 255, 255, 0.6);
+}
+.vc-sel-pill.hint {
+  font-size: 0.82rem;
+  font-weight: 600;
+  opacity: 0.9;
+}
+.vc-sel-pill.on {
+  font-weight: 700;
+  color: #0c2240;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--gh-accent), 0 2px 8px rgba(232, 185, 35, 0.35);
+}
+.vc-sel-pill.on.gear {
+  box-shadow: inset 0 0 0 2px #2e7d32, 0 2px 8px rgba(46, 125, 50, 0.28);
+}
+.vc-sel-lbl {
+  font: 800 0.7rem/1 "Lilita One", var(--ahrens-ui-font), sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
 .vc-pick-mode { display: flex; flex-wrap: wrap; gap: 6px; }
 .vc-pick-mode .btn.on {
   background: #1f4d8c;

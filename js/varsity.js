@@ -362,10 +362,10 @@
     if (k === 'weaken') {
       return `Lowers the opponent's contest strength by ${v || 2} this round (only if they played a player).`;
     }
-    if (k === 'clutch') return `Adds +${v || 2} contest strength in rounds 4–5.`;
-    if (k === 'late') return `Adds +${v || 1} contest strength in rounds 3–5.`;
+    if (k === 'clutch') return `Adds +${v || 2} contest strength in round 4.`;
+    if (k === 'late') return `Adds +${v || 1} contest strength in rounds 3–4.`;
     if (k === 'round_even') return `On even-numbered rounds, adds +${v || 1} contest strength.`;
-    if (k === 'round3') return `In rounds 3–5, adds +${v || 2} contest strength (coach effect).`;
+    if (k === 'round3') return `In rounds 3–4, adds +${v || 2} contest strength (coach effect).`;
     if (k === 'grit') return `Always adds +${v || 1} contest strength.`;
     if (k === 'hot_hand') return `If your d6 is 5 or 6, adds +${v || 1} contest strength.`;
     if (k === 'paint') return `Adds +${v || 2} contest strength vs opponents whose player strength is 6 or less.`;
@@ -431,7 +431,7 @@
       out.push(`Printed contest strength (STR): ${d.strength}. Bonuses and your d6 die roll are added to this for the round total.`);
     }
     if (d.type === 'coach') {
-      out.push('Playing this hires the coach to your sideline. Your contest d6 for this round is rolled automatically (strength 0 + d6 vs your rival).');
+      out.push('Playing this hires the coach to your sideline. You still roll a contest d6 this round (0 player strength + d6 vs your rival).');
     }
     if (d.type === 'player') {
       const g = d.gender === 'g' ? 'Girls' : 'Boys';
@@ -519,6 +519,24 @@
     return E.playerEligibleForSport(d, E.weekSport(G.state));
   }
 
+  const SELECTION_BADGE = { main: 'Main play', gear: 'Gear', stash: 'Stash', discard: 'Discard' };
+
+  function playSelectionBar(hand, playUi) {
+    const mainC = (hand || []).find((c) => c.uid === playUi.main);
+    const gearC = (hand || []).find((c) => c.uid === playUi.gear);
+    const mainD = mainC ? E.cardDef(mainC) : null;
+    const gearD = gearC ? E.cardDef(gearC) : null;
+    const mainPill = mainD
+      ? `<span class="vc-sel-pill on main"><span class="vc-sel-lbl">Main</span> ${esc(mainD.name)}</span>`
+      : '<span class="vc-sel-pill empty">No main card — tap a player, coach, or (with a player main) gear</span>';
+    const gearPill = mainD && mainD.type === 'player'
+      ? (gearD
+        ? `<span class="vc-sel-pill on gear"><span class="vc-sel-lbl">Gear</span> ${esc(gearD.name)}</span>`
+        : '<span class="vc-sel-pill hint">Optional: tap a gear card to attach</span>')
+      : '';
+    return `<div class="vc-play-selection" aria-live="polite">${mainPill}${gearPill}</div>`;
+  }
+
   function cardHtml(card, opts = {}) {
     const d = E.cardDef(card);
     if (!d) return '';
@@ -559,7 +577,11 @@
     if (opts.noBtn) return inner;
     const infoBtn = opts.noInfo ? '' : `<button type="button" class="dcard-info" data-card-info="${card.uid}" aria-label="Details for ${esc(d.name)}">?</button>`;
     const wrapDis = dis || ineligible;
-    return `<div class="dcard-slot${sel ? ' on' : ''}${ineligible ? ' ineligible' : ''}">${infoBtn}<button type="button" class="dcard-wrap${sel}" data-card="${card.uid}" ${wrapDis ? 'disabled' : ''}>${inner}</button></div>`;
+    const role = opts.heldRole || (opts.selected ? 'pick' : '');
+    const selBadge = opts.selected
+      ? `<span class="vc-card-sel-badge${role ? ` ${role}` : ''}">${SELECTION_BADGE[opts.heldRole] || 'Selected'}</span>`
+      : '';
+    return `<div class="dcard-slot${sel ? ' on' : ''}${role ? ` sel-${role}` : ''}${ineligible ? ' ineligible' : ''}">${infoBtn}${selBadge}<button type="button" class="dcard-wrap${sel}" data-card="${card.uid}" ${wrapDis ? 'disabled' : ''} aria-pressed="${opts.selected ? 'true' : 'false'}">${inner}</button></div>`;
   }
 
   const topRow = (extra = '') =>
@@ -611,7 +633,7 @@
       <div class="gh-hero">
         <img src="/img/varsity/cover.webp?v=4" alt="" class="gh-hero-img">
         <div class="gh-shade"></div>
-        <div class="gh-title"><h1 class="display">Varsity Cup</h1>${withTagline ? '<p>Build a five-card hand each week, then battle through five matchups in that week\'s sport. Stash specialists, gear up players, hire coaches.</p>' : ''}</div>
+        <div class="gh-title"><h1 class="display">Varsity Cup</h1>${withTagline ? '<p>Build a five-card hand each week, then battle through four matchups in that week\'s sport. Every season hits all 16 varsity sports once. Stash specialists, gear up players, hire coaches.</p>' : ''}</div>
       </div>`;
   }
 
@@ -695,7 +717,7 @@
       mode: humans > 1 ? 'local' : 'ai',
       names: (s.players || []).map((p) => p.name),
       round: s.week || 1,
-      rounds: E.WEEKS,
+      rounds: E.seasonWeeks(s),
       moved: true,
     });
   }
@@ -984,10 +1006,14 @@
       if (seat < 0) return;
       const pl = G.state.players[seat];
       const play = G.state._plays[seat];
+      const mainD = play?.main ? Cards.cardDef(play.main.defId) : null;
+      const coachRoll = mainD?.type === 'coach';
       showVcDiceRoll({
         title: 'Contest d6',
         subtitle: `${esc(pl.name.split(/\s+/)[0])} — round ${(G.state.round || 0) + 1}`,
-        prompt: 'Roll for this matchup (strength + d6 vs your rival).',
+        prompt: coachRoll
+          ? 'You played a coach — roll the d6 for this contest (0 strength + die vs your rival).'
+          : 'Roll for this matchup (strength + d6 vs your rival).',
         onRoll: () => {
           const res = E.apply(G.state, seat, { t: 'rollD6' });
           if (!res.ok) return res;
@@ -1218,11 +1244,11 @@
       const stashN = buildUi.stash.size;
       stepCopy = `<p class="vc-build-step-lead"><b>Step 2 — Stash (optional, 0–${stashLeft}).</b> Tap hand cards to stash (${stashCap} max per week), then press <b>Stash &amp; draw</b>. You will pick deck vs market for each replacement next.</p>`;
       stepActions = `<button type="button" class="btn" data-build="stash">${stashN ? `Stash ${stashN} &amp; draw` : 'Continue (stash 0)'}</button>
-        <button type="button" class="btn ghost sm" data-build="back-discard">Back to discard step</button>`;
+        <button type="button" class="btn outline sm" data-build="back-discard">Back to discard step</button>`;
     } else {
       stepCopy = `<p class="vc-build-step-lead"><b>Step 3 — Lock your hand.</b> You have 5 cards. Start this week's contests when ready.${stashedNow ? ` <b>${stashedNow}</b> card(s) set aside for next week.` : ''}</p>`;
       stepActions = `<button type="button" class="btn" data-build="confirm" ${p.hand.length !== 5 ? 'disabled' : ''}>Lock hand &amp; compete</button>
-        <button type="button" class="btn ghost sm" data-build="back-stash">Back to stash step</button>`;
+        <button type="button" class="btn outline sm" data-build="back-stash">Back to stash step</button>`;
     }
     const main = `<section class="vc-main-panel">
       ${stepsBar}
@@ -1231,7 +1257,7 @@
       ${marketHtml()}
       <div class="vc-hand-head"><h3>Your hand (${p.hand.length}/5)</h3><span class="hint">? = card details</span></div>
       <div class="card-grid vc-hand">${hand}</div>
-      <div class="actions vc-build-actions">${buildUi.choosingDraws ? '<button type="button" class="btn ghost" data-build="cancel-draws">Cancel draw choices</button>' : stepActions}</div>
+      <div class="actions vc-build-actions">${buildUi.choosingDraws ? '<button type="button" class="btn outline" data-build="cancel-draws">Cancel draw choices</button>' : stepActions}</div>
     </section>`;
     return `<div class="board-panel vc-build-board">
       <header class="vc-board-head"><h2 class="display">Build hand</h2><p class="vc-board-sub">${esc(p.name)}</p></header>
@@ -1311,7 +1337,7 @@
       return `<li>${esc(pl.name.split(/\s+/)[0])}: rolled ✓</li>`;
     }).join('');
     const rollUi = rollSeat >= 0
-      ? '<p class="hint">Use the dice roller when it pops up — tap <b>Roll</b>, then <b>Continue</b>.</p>'
+      ? '<p class="hint">The dice roller is front and center — tap <b>Roll</b>, then <b>Continue</b>.</p>'
       : '<p class="hint">Waiting for other schools to roll…</p>';
     const seat = uiSeat();
     const panel = `<p class="vc-compete-lead">${sportLabelHtml(sportId)} Everyone who played a card rolls a d6 for this matchup.</p>
@@ -1329,7 +1355,7 @@
     const round = rev ? rev.round + 1 : (G.state.round || 0);
     const boutSeat = uiBoutResultSeat();
     const seat = boutSeat >= 0 ? boutSeat : uiSeat();
-    const lead = uiBoutResultSeat() >= 0
+    const lead = boutSeat >= 0
       ? '<p class="hint">Your win or loss banner will appear — tap <b>Continue</b> when ready.</p>'
       : '<p class="hint">Other schools are viewing their matchup results…</p>';
     const panel = `<p class="vc-compete-lead">${sportLabelHtml(sportId)} Contest totals are in.</p>${lead}`;
@@ -1403,11 +1429,12 @@
       <p class="vc-compete-lead">${sportLabelHtml(sportId)} Pick one card to play${inMatch ? '' : ' (you are not in this round’s head-to-head — card still counts for future coach hires)'}.</p>
       <p class="hint vc-compete-hint">Gray athletes cannot play in this week’s gender sport. <b>?</b> opens details. Cards left after this play: <b>${handCount}</b>.</p>
       <div class="vc-hand-head"><h3>Play a card</h3><span class="hint">Main + optional gear on a player</span></div>
+      ${playSelectionBar(p.hand, playUi)}
       <div class="card-grid vc-hand vc-hand-scroll">${hand}</div>
       <div class="actions vc-play-actions">
         <button type="button" class="btn" data-play="submit" ${!playUi.main ? 'disabled' : ''}>Play selected</button>
-        <button type="button" class="btn ghost" data-play="skip" title="Keep your hand for later rounds this week">Sit out (save cards)</button>
-        <button type="button" class="btn ghost sm" data-play="clear">Clear</button>
+        <button type="button" class="btn outline" data-play="skip" title="Keep your hand for later rounds this week">Sit out (save cards)</button>
+        <button type="button" class="btn outline sm" data-play="clear">Clear</button>
       </div>
     </section>`;
   }
