@@ -664,8 +664,8 @@
         ? 'March <b>(1+ AP)</b>: tap your warrior, then a highlighted hex. Mountains and wild hexes cost extra; water is blocked.'
         : 'Tap a highlighted hex (AP cost shown on hover via highlights).';
     }
-    if (ui.tool === 'muster') return 'Muster <b>(1+ AP)</b>: tap a highlighted empty hex you own (next to warriors).';
-    if (ui.tool === 'build') return 'Build <b>(2 AP)</b>: tap a highlighted hex for your structure.';
+    if (ui.tool === 'muster') return 'Muster <b>(1+ AP)</b>: tap a highlighted empty hex with <b>your</b> border, tint, and badge (next to warriors).';
+    if (ui.tool === 'build') return 'Build <b>(2 AP)</b>: tap a highlighted hex you own (your colors on the border).';
     if (ui.tool === 'gleam_rush') {
       return ui.fromId == null
         ? 'Gleam rush <b>(2 AP)</b>: tap your warrior in forest, then destination up to 3 forest steps away.'
