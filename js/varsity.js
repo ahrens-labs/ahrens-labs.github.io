@@ -1245,7 +1245,7 @@
         <p class="vc-compete-lead">${sportLabelHtml(sportId)}</p>
         <p class="vc-status-msg">${msg}</p>
         <div class="actions">
-          <button type="button" class="btn" data-play="skip">Sit out round</button>
+          <button type="button" class="btn" data-play="skip">Continue — sit out</button>
         </div>
       </section>`;
     }
@@ -1268,6 +1268,7 @@
       <div class="card-grid vc-hand">${hand}</div>
       <div class="actions vc-play-actions">
         <button type="button" class="btn" data-play="submit" ${!playUi.main ? 'disabled' : ''}>Play selected</button>
+        <button type="button" class="btn ghost" data-play="skip" title="Keep your hand for later rounds this week">Sit out (save cards)</button>
         <button type="button" class="btn ghost sm" data-play="clear">Clear</button>
       </div>
     </section>`;

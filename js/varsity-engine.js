@@ -77,6 +77,13 @@
     if (!state || state.phase !== 'compete') return;
     if (!state.competeSub) state.competeSub = 'play';
     const sub = competeSub(state);
+    if (sub === 'play') {
+      state.players.forEach((p, i) => {
+        if (p._ready || !p.ai) return;
+        const plays = actionsFor(state, i).filter((a) => a.t === 'play' && legal(state, i, a));
+        if (!plays.length && legal(state, i, { t: 'skipPlay' })) apply(state, i, { t: 'skipPlay' });
+      });
+    }
     if (sub === 'play' && state.players.every((p) => p._ready)) {
       state.competeSub = 'roll';
       state.players.forEach((_, i) => ensureCoachContestD6(state, i));
@@ -903,7 +910,7 @@
     if (state.phase === 'compete') {
       if (competeSub(state) !== 'play') return false;
       if (p._ready) return false;
-      if (a.t === 'skipPlay') return !(p.hand || []).length;
+      if (a.t === 'skipPlay') return true;
       if (a.t === 'play') {
         if (!a.mainUid || !findInHand(p, a.mainUid)) return false;
         if (a.gearUid && !findInHand(p, a.gearUid)) return false;
@@ -1019,15 +1026,7 @@
     const sportId = weekSport(state);
     const round = state.round || 0;
     const acts = actionsFor(state, seat).filter((a) => legal(state, seat, a) && a.t === 'play');
-    if (!acts.length) {
-      const fallback = state.players[seat].hand.find((c) => {
-        const d = def(c);
-        if (!d) return false;
-        if (d.type === 'player') return playerEligibleForSport(d, sportId);
-        return true;
-      }) || state.players[seat].hand[0];
-      return fallback ? { t: 'play', mainUid: fallback.uid } : null;
-    }
+    if (!acts.length) return { t: 'skipPlay' };
     let best = acts[0];
     let bestV = -Infinity;
     acts.forEach((a) => {
@@ -1136,10 +1135,14 @@
     }
     if (state.phase === 'compete' && a.t === 'skipPlay') {
       const p = state.players[seat];
-      if ((p.hand || []).length) return { ok: false, error: 'You still have cards to play.' };
+      const held = (p.hand || []).length;
       state._plays[seat] = null;
       p._ready = true;
-      log(state, `${p.name.split(/\s+/)[0]} sat out round ${(state.round || 0) + 1} with no cards left.`);
+      const who = p.name.split(/\s+/)[0];
+      const rnd = (state.round || 0) + 1;
+      log(state, held
+        ? `${who} sat out round ${rnd} and kept ${held} card${held === 1 ? '' : 's'} for later.`
+        : `${who} sat out round ${rnd} with no cards left.`);
       if (state.players.every((x) => x._ready)) {
         state.competeSub = 'roll';
         state.players.forEach((_, i) => ensureCoachContestD6(state, i));
@@ -1203,11 +1206,8 @@
       out.push({ t: 'rollScore' });
     }
     if (state.phase === 'compete' && competeSub(state) === 'play' && !state.players[seat]._ready) {
+      out.push({ t: 'skipPlay' });
       const p = state.players[seat];
-      if (!(p.hand || []).length) {
-        out.push({ t: 'skipPlay' });
-        return out;
-      }
       const sportId = weekSport(state);
       p.hand.forEach((c) => {
         const d = def(c);
