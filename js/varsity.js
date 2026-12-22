@@ -135,7 +135,6 @@
     ensureBuildUiWeek();
     if (!p._buildDiscardUsed) buildUi.step = 'discard';
     else if (!p._buildStashDone) buildUi.step = 'stash';
-    else buildUi.step = 'lock';
   }
 
   function findCardInstance(uid) {
@@ -1144,7 +1143,8 @@
     if (G.state.phase === 'build' && a.t === 'discardDraw') {
       buildUiAfterAction(week, 'stash');
     } else if (G.state.phase === 'build' && a.t === 'stash') {
-      buildUiAfterAction(week, 'lock');
+      if (G.state._buildLocks[who]) resetBuildUiWeek(G.state.week);
+      else buildUiAfterAction(week, 'stash');
     } else if (G.state.phase === 'build' && a.t === 'reopenDiscard') {
       buildUiAfterAction(week, 'discard');
     } else if (G.state.phase === 'build' && a.t === 'reopenStash') {
@@ -1262,11 +1262,10 @@
     const discardDone = p._buildDiscardUsed;
     const stepsBar = `<ol class="vc-build-steps">
       <li class="${step === 'discard' ? 'on' : discardDone ? 'done' : ''}"><span>1</span> Discard</li>
-      <li class="${step === 'stash' ? 'on' : stashedNow || step === 'lock' ? 'done' : ''}"><span>2</span> Stash</li>
-      <li class="${step === 'lock' ? 'on' : ''}"><span>3</span> Lock</li>
+      <li class="${step === 'stash' ? 'on' : stashedNow || locked ? 'done' : ''}"><span>2</span> Stash</li>
     </ol>`;
     if (locked) {
-      const main = `<section class="vc-main-panel vc-status-panel"><p class="vc-status-msg">Hand locked — waiting for other schools…</p>${stashNote}</section>`;
+      const main = `<section class="vc-main-panel vc-status-panel"><p class="vc-status-msg">Hand ready — waiting for other schools…</p>${stashNote}</section>`;
       return `<div class="board-panel vc-build-board">
         <header class="vc-board-head"><h2 class="display">Build hand</h2><p class="vc-board-sub">${esc(p.name)}</p></header>
         ${vcPageGrid(main, vcSidebar(seat))}
@@ -1282,13 +1281,9 @@
       stepActions = `<button type="button" class="btn" data-build="discard">${discN ? `Discard ${discN} &amp; draw` : 'Continue (discard 0)'}</button>`;
     } else if (step === 'stash') {
       const stashN = buildUi.stash.size;
-      stepCopy = `<p class="vc-build-step-lead"><b>Step 2 — Stash (optional, 0–${stashLeft}).</b> Tap hand cards to stash (${stashCap} max per week), then press <b>Stash &amp; draw</b>. You will pick deck vs market for each replacement next.</p>`;
-      stepActions = `<button type="button" class="btn" data-build="stash">${stashN ? `Stash ${stashN} &amp; draw` : 'Continue (stash 0)'}</button>
+      stepCopy = `<p class="vc-build-step-lead"><b>Step 2 — Stash (optional, 0–${stashLeft}).</b> Tap cards to stash (${stashCap} max per week), then continue. You'll pick deck vs market for replacements — then this week’s competition starts.</p>`;
+      stepActions = `<button type="button" class="btn" data-build="stash">${stashN ? `Stash ${stashN} &amp; draw` : 'Continue without stashing'}</button>
         <button type="button" class="btn outline sm" data-build="back-discard">Back to discard step</button>`;
-    } else {
-      stepCopy = `<p class="vc-build-step-lead"><b>Step 3 — Lock your hand.</b> You have 5 cards. Start this week's contests when ready.${stashedNow ? ` <b>${stashedNow}</b> card(s) set aside for next week.` : ''}</p>`;
-      stepActions = `<button type="button" class="btn" data-build="confirm" ${p.hand.length !== 5 ? 'disabled' : ''}>Lock hand &amp; compete</button>
-        <button type="button" class="btn outline sm" data-build="back-stash">Back to stash step</button>`;
     }
     const main = `<section class="vc-main-panel">
       ${stepsBar}
@@ -1649,8 +1644,6 @@
     app.querySelectorAll('[data-build="back-discard"]').forEach((b) => {
       b.onclick = () => act({ t: 'reopenDiscard' });
     });
-    const backStash = app.querySelector('[data-build="back-stash"]');
-    if (backStash) backStash.onclick = () => act({ t: 'reopenStash' });
     const discBtn = app.querySelector('[data-build="discard"]');
     if (discBtn) discBtn.onclick = () => {
       if (!canHumanAct()) return;
@@ -1692,12 +1685,6 @@
         }
       };
     });
-    const confirmBtn = app.querySelector('[data-build="confirm"]');
-    if (confirmBtn) confirmBtn.onclick = () => {
-      if (!canHumanAct()) return;
-      act({ t: 'confirmBuild' });
-    };
-
     const playSubmit = app.querySelector('[data-play="submit"]');
     if (playSubmit) playSubmit.onclick = () => {
       if (!playUi.main) return;

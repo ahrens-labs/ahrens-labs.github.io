@@ -1284,13 +1284,28 @@
     return best;
   }
 
+  function finishBuildLock(state, seat) {
+    const p = state.players[seat];
+    if (state._buildLocks[seat]) return { ok: true };
+    if (!p._buildDiscardUsed || !p._buildStashDone) {
+      return { ok: false, error: 'Finish discard and stash first.' };
+    }
+    if (p.hand.length !== HAND_SIZE) return { ok: false, error: 'Need exactly 5 cards.' };
+    p.stash = (p._buildStash || []).slice(0, buildStashCap(state, seat));
+    while (p.hand.length > HAND_SIZE) state.discard.push(p.hand.pop());
+    p._stashBonusNextBuild = 0;
+    state._buildLocks[seat] = true;
+    if (allBuildDone(state)) startCompetePhase(state);
+    return { ok: true };
+  }
+
   function applyBuildAction(state, seat, a) {
     const p = state.players[seat];
     if (a.t === 'stash') {
       const uids = a.uids || [];
       if (!uids.length) {
         p._buildStashDone = true;
-        return { ok: true };
+        return finishBuildLock(state, seat);
       }
       const room = buildStashRoom(state, seat);
       if (uids.length > room) return { ok: false, error: `You can stash up to ${room} more this week.` };
@@ -1309,7 +1324,7 @@
       }
       if (p.hand.length !== HAND_SIZE) return { ok: false, error: 'Hand size error after stash.' };
       p._buildStashDone = true;
-      return { ok: true };
+      return finishBuildLock(state, seat);
     }
     if (a.t === 'discardDraw') {
       const disc = (a.discardUids || []).map((u) => removeFromHand(p, u)).filter(Boolean);
@@ -1334,17 +1349,12 @@
       return { ok: true };
     }
     if (a.t === 'reopenStash') {
+      if (state._buildLocks[seat]) return { ok: false, error: 'Already ready for competition.' };
       p._buildStashDone = false;
       return { ok: true };
     }
     if (a.t === 'confirmBuild') {
-      if (p.hand.length !== HAND_SIZE) return { ok: false, error: 'Need exactly 5 cards.' };
-      p.stash = (p._buildStash || []).slice(0, buildStashCap(state, seat));
-      while (p.hand.length > HAND_SIZE) state.discard.push(p.hand.pop());
-      p._stashBonusNextBuild = 0;
-      state._buildLocks[seat] = true;
-      if (allBuildDone(state)) startCompetePhase(state);
-      return { ok: true };
+      return finishBuildLock(state, seat);
     }
     return { ok: false };
   }
@@ -1542,8 +1552,6 @@
         const skip = pick({ t: 'stash', uids: [], draws: [] });
         if (skip) return skip;
       }
-      const lock = pick({ t: 'confirmBuild' });
-      if (lock) return lock;
     }
 
     if (state.phase === 'compete' && state.competeSub === 'reveal') {
@@ -1613,9 +1621,6 @@
     if (!p._buildDiscardUsed) step({ t: 'discardDraw', discardUids: [], draws: [] });
     if (!p._buildDiscardUsed) return false;
     if (!p._buildStashDone) step({ t: 'stash', uids: [], draws: [] });
-    if (!p._buildStashDone) return false;
-    if (p.hand.length !== HAND_SIZE) topUpPlayerHand(state, seat);
-    if (p.hand.length === HAND_SIZE && !state._buildLocks[seat]) step({ t: 'confirmBuild' });
     return !!state._buildLocks[seat];
   }
 
