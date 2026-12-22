@@ -99,6 +99,13 @@
     }
     if (state.competeSub === 'boutResult') tryFinishBoutResultPhase(state);
     if (state.competeSub === 'score' && allScoreRollsDone(state)) tryFinishScorePhase(state);
+    tryFinishRevealPhase(state);
+  }
+
+  function tryFinishRevealPhase(state) {
+    if (!state || state.phase !== 'compete' || state.competeSub !== 'reveal') return;
+    if (!state._revealAck || !state._revealAck.every(Boolean)) return;
+    finishRoundReveal(state);
   }
 
   function remapLegacyCard(card) {

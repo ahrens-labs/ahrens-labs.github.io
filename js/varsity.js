@@ -1309,12 +1309,17 @@
     const weekRows = G.state.players.map((pl) =>
       `<li><span style="color:${esc(pl.color)}">●</span> ${esc(pl.name.split(/\s+/)[0])}: <b>${pl.weekScore || 0}</b> this week</li>`
     ).join('');
-    const pending = G.state._pendingEndWeek ? '<p class="hint">That was the last round this week — continue for weekly standings.</p>' : '';
+    const seasonFinale = G.state._pendingEndWeek && G.state.week >= E.seasonWeeks(G.state);
+    const pending = G.state._pendingEndWeek
+      ? (seasonFinale
+        ? '<p class="hint vc-finals-hint">Final round complete — continue for <b>Varsity Cup</b> results.</p>'
+        : '<p class="hint">That was the last round this week — continue for weekly standings.</p>')
+      : '';
     const needAck = isPassAndPlay()
       ? E.waitingOn(G.state).length > 0
       : E.waitingOn(G.state).includes(humanSeat());
     const ackUi = needAck
-      ? '<div class="actions"><button type="button" class="btn big" data-reveal="ack">Continue</button></div>'
+      ? `<div class="actions"><button type="button" class="btn big" data-reveal="ack">${seasonFinale ? 'See final standings' : 'Continue'}</button></div>`
       : '<p class="hint">Continuing…</p>';
     return `<div class="board-panel vc-round-reveal">
       <h2 class="display">Round ${rev.round + 1} — played cards</h2>
@@ -1461,10 +1466,21 @@
 
   function renderOver() {
     const ranked = G.state.result.ranked;
-    return `<div class="board-panel">
-      <h2 class="display">Varsity Cup champion</h2>
-      <p><b>${esc(ranked[0].name)}</b> with ${ranked[0].points} season points.</p>
-      <ol>${ranked.map((r) => `<li>${esc(r.name)} — ${r.points}</li>`).join('')}</ol>
+    const humanIx = ranked.findIndex((r) => !G.state.players[r.seat]?.ai);
+    const you = humanIx >= 0 ? ranked[humanIx] : null;
+    const place = humanIx >= 0 ? humanIx + 1 : null;
+    const placeOrd = place === 1 ? '1st' : place === 2 ? '2nd' : place === 3 ? '3rd' : place === 4 ? '4th' : '';
+    const youLine = you
+      ? `<p class="vc-finals-you">You finished <b>${placeOrd}</b> with <b>${you.points}</b> season points.</p>`
+      : '';
+    return `<div class="board-panel vc-finals-panel">
+      <h2 class="display">Varsity Cup — final standings</h2>
+      <p class="vc-finals-champ"><b>${esc(ranked[0].name)}</b> wins the cup with ${ranked[0].points} season points.</p>
+      ${youLine}
+      <ol class="vc-finals-list">${ranked.map((r, i) => {
+        const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '';
+        return `<li><span class="vc-finals-rank">${medal || `${i + 1}.`}</span> ${esc(r.name)} — <b>${r.points}</b> pts</li>`;
+      }).join('')}</ol>
       <button type="button" class="btn big" data-act="again">New season</button>
     </div>`;
   }
@@ -1476,8 +1492,10 @@
     applyStoredSchoolName(G.state);
     let body = '';
     if (G.state.phase === 'build') body = renderBuild();
-    else if (G.state.phase === 'compete') body = renderCompete();
-    else if (G.state.phase === 'over') body = renderOver();
+    else if (G.state.phase === 'compete') {
+      body = renderCompete();
+      if (G.state.phase === 'over') body = renderOver();
+    } else if (G.state.phase === 'over') body = renderOver();
 
     app.innerHTML = `${playTopbar()}<div class="vc-app">
       <div class="vc-dash">${standingsHtml()}${calendarHtml()}</div>
@@ -1650,7 +1668,7 @@
       act({ t: 'skipPlay' });
     };
 
-    queueDicePrompt();
+    if (G.state.phase === 'compete') queueDicePrompt();
 
     const revealAck = app.querySelector('[data-reveal="ack"]');
     if (revealAck) revealAck.onclick = () => {
@@ -1666,7 +1684,9 @@
       }
       G.moved = true;
       tick();
-    };
+    } else if (G.state.phase === 'compete' && G.state.competeSub === 'reveal' && !E.waitingOn(G.state).length) {
+      tick();
+    }
 
     const home = app.querySelector('[data-act="home"]');
     if (home) home.onclick = async () => { if (await askLeaveSetup()) showSetup(); };
