@@ -13,6 +13,17 @@
     mythvale: { name: 'Mythvale', icon: '🐉', page: '/mythvale', img: '/img/mythvale/cover.webp?v=2', logo: '/img/mythvale-favicon-128.png?v=3', adminOnly: true },
     varsity: { name: 'Varsity Cup', icon: '🏆', page: '/varsity', img: '/img/varsity/cover.webp?v=4', logo: '/img/varsity-logo.png?v=4', adminOnly: true },
   };
+  const syncGameUrls = () => {
+    const U = window.AhrensGameUrls;
+    if (!U) return;
+    Object.keys(GAMES).forEach((key) => {
+      const p = U.play(key);
+      if (p) GAMES[key].page = p;
+      const r = U.rules(key);
+      if (r) GAMES[key].rulesPage = r;
+    });
+  };
+  syncGameUrls();
   const isAdmin = () => (window.AhrensGamesAdmin && window.AhrensGamesAdmin.isAdmin)
     ? window.AhrensGamesAdmin.isAdmin()
     : (() => {

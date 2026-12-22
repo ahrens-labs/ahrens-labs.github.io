@@ -399,7 +399,7 @@ export class DinoGame {
   async remind(record) {
     await sendDueReminders(this.env, record, {
       title: 'Dino Dynasty',
-      page: 'dino-board-game.html',
+      page: 'dino',
       id: record.id,
       userIdOf: (i) => record.players[i] && record.players[i].userId,
       others: (i) => record.players.filter((p, j) => j !== i).map((p) => p.username),

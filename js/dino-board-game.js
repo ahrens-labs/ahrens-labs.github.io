@@ -4048,7 +4048,7 @@
     : online
     ? '<div class="btn-row"><button class="btn big" data-act="olRematch">🦖 Rematch</button><button class="btn big ghost" data-act="onlineLeave">🏠 My games</button></div>'
     : state.past
-    ? '<div class="btn-row"><a class="btn big" href="/game-history.html?game=dino">🏆 Back to history</a><a class="btn big ghost" href="/dino-board-game.html">🦖 Play</a></div>'
+    ? '<div class="btn-row"><a class="btn big" href="/game-history.html?game=dino">🏆 Back to history</a><a class="btn big ghost" href="/dino">🦖 Play</a></div>'
     : '<button class="btn big" data-act="newGame">🥚 Play again</button>'}
       ${state.sim ? '' : `<div class="btn-row"><button class="btn ghost" data-act="replayReveal">🎬 Replay the reveal</button>${state.past ? '' : '<a class="btn ghost" href="/game-history.html?game=dino">🏆 Game history</a>'}</div>`}`;
   }
@@ -4746,7 +4746,7 @@
     }
     if (act === 'newGame') {
       if (state && state.past) {
-        location.href = '/dino-board-game.html';
+        location.href = '/dino';
         return;
       }
       // The current park stays saved: it's listed under Your games in the game lobby.

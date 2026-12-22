@@ -8,12 +8,12 @@
   const FRESH_MS = 30 * 1000;
   const PAGE = 25;
   const GAMES = {
-    dino: { name: 'Dino Dynasty', icon: '🦖', page: '/dino-board-game.html', history: '/game-history.html?game=dino', logo: '/img/dino-favicon-128.png?v=2', view: '🦖 View the parks' },
-    hearthhold: { name: 'Oakhaven', icon: '🏰', page: '/oakhaven.html', history: '/game-history.html?game=hearthhold', logo: '/img/oakhaven-favicon-128.png?v=2', view: '🏘️ View the villages' },
-    atlantis: { name: 'Atlantis Expedition', icon: '🔱', page: '/atlantis.html', history: '/game-history.html?game=atlantis', logo: '/img/atlantis-favicon-128.png?v=3', view: '🗺️ View the chart' },
-    cauldron: { name: 'Cauldron Lane', icon: '⚗️', page: '/cauldron.html', history: '/game-history.html?game=cauldron', logo: '/img/cauldron-favicon-128.png?v=3', view: '⚗️ View the lane' },
-    heroes: { name: 'Hero League', icon: '🦸', page: '/heroes.html', history: '/game-history.html?game=heroes', logo: '/img/heroes-favicon-128.png?v=3', view: '🦸 See the teams' },
-    masquerade: { name: 'The Masquerade Court', icon: '🎭', page: '/masquerade.html', history: '/game-history.html?game=masquerade', logo: '/img/masquerade-favicon-128.png?v=3', view: '🎭 See the ballroom' },
+    dino: { name: 'Dino Dynasty', icon: '🦖', page: '/dino', history: '/game-history.html?game=dino', logo: '/img/dino-favicon-128.png?v=2', view: '🦖 View the parks' },
+    hearthhold: { name: 'Oakhaven', icon: '🏰', page: '/oakhaven', history: '/game-history.html?game=hearthhold', logo: '/img/oakhaven-favicon-128.png?v=2', view: '🏘️ View the villages' },
+    atlantis: { name: 'Atlantis Expedition', icon: '🔱', page: '/atlantis', history: '/game-history.html?game=atlantis', logo: '/img/atlantis-favicon-128.png?v=3', view: '🗺️ View the chart' },
+    cauldron: { name: 'Cauldron Lane', icon: '⚗️', page: '/cauldron', history: '/game-history.html?game=cauldron', logo: '/img/cauldron-favicon-128.png?v=3', view: '⚗️ View the lane' },
+    heroes: { name: 'Hero League', icon: '🦸', page: '/heroes', history: '/game-history.html?game=heroes', logo: '/img/heroes-favicon-128.png?v=3', view: '🦸 See the teams' },
+    masquerade: { name: 'The Masquerade Court', icon: '🎭', page: '/masquerade', history: '/game-history.html?game=masquerade', logo: '/img/masquerade-favicon-128.png?v=3', view: '🎭 See the ballroom' },
   };
   const KIND = { ai: '🤖 vs computer', local: '👥 same device', online: '🌐 online' };
   const LEVELS = { easy: 'Easy', normal: 'Normal', medium: 'Normal', hard: 'Hard', brutal: 'Brutal' };

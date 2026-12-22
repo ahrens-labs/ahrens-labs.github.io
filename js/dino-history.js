@@ -89,8 +89,8 @@
     const score = typeof h.myScore === 'number' ? `<b class="hs">${h.myScore}–${h.oppScore}</b>` : '<b class="hs">—</b>';
     const why = reasonText(h);
     let view = '<small class="muted">Board not saved</small>';
-    if (h.kind === 'online' && h.gameId) view = `<a class="btn sm ghost" href="/dino-board-game.html?game=${encodeURIComponent(h.gameId)}">View board</a>`;
-    else if (h.board) view = `<a class="btn sm ghost" href="/dino-board-game.html?past=${encodeURIComponent(h.id)}">View board</a>`;
+    if (h.kind === 'online' && h.gameId) view = `<a class="btn sm ghost" href="/dino?game=${encodeURIComponent(h.gameId)}">View board</a>`;
+    else if (h.board) view = `<a class="btn sm ghost" href="/dino?past=${encodeURIComponent(h.id)}">View board</a>`;
     return `<li class="hrow">
       <span class="hi">${icon}</span>
       <div class="hmain"><div class="ht">${title}</div><small>${when(h.finishedAt)}${why ? ` · ${why}` : ''}</small></div>
@@ -114,8 +114,8 @@
 
   function render() {
     const head = `<header class="hist-top">
-      <a class="brand" href="/dino-board-game.html"><img class="brand-logo" src="${IMG}trex.webp" alt=""><div><h1>Dino Dynasty</h1><small>Game history</small></div></a>
-      <a class="btn sm" href="/dino-board-game.html">🦖 Play</a>
+      <a class="brand" href="/dino"><img class="brand-logo" src="${IMG}trex.webp" alt=""><div><h1>Dino Dynasty</h1><small>Game history</small></div></a>
+      <a class="btn sm" href="/dino">🦖 Play</a>
     </header>`;
     if (signedOut) {
       const back = encodeURIComponent('dino-history.html');

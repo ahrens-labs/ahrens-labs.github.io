@@ -4,13 +4,13 @@
 // classes when they start, so the open state lives on <html>.
 (function () {
   const GAMES = [
-    { href: '/dino-board-game.html?home', name: 'Dino Dynasty', icon: '/img/dino-favicon-48.png', page: 'dino-board-game' },
-    { href: '/oakhaven.html?home', name: 'Oakhaven', icon: '/img/oakhaven-favicon-48.png', page: 'oakhaven' },
-    { href: '/atlantis.html?home', name: 'Atlantis Expedition', icon: '/img/atlantis-favicon-48.png', page: 'atlantis' },
-    { href: '/cauldron.html?home', name: 'Cauldron Lane', icon: '/img/cauldron-favicon-48.png', page: 'cauldron' },
-    { href: '/heroes.html?home', name: 'Hero League', icon: '/img/heroes-favicon-48.png', page: 'heroes' },
-    { href: '/masquerade.html?home', name: 'The Masquerade Court', icon: '/img/masquerade-favicon-48.png', page: 'masquerade' },
-    { href: '/whiteout.html', name: 'Whiteout Station', icon: '/img/whiteout-favicon-48.png?v=1', page: 'whiteout', adminOnly: true },
+    { href: '/dino?home', name: 'Dino Dynasty', icon: '/img/dino-favicon-48.png', page: 'dino-board-game' },
+    { href: '/oakhaven?home', name: 'Oakhaven', icon: '/img/oakhaven-favicon-48.png', page: 'oakhaven' },
+    { href: '/atlantis?home', name: 'Atlantis Expedition', icon: '/img/atlantis-favicon-48.png', page: 'atlantis' },
+    { href: '/cauldron?home', name: 'Cauldron Lane', icon: '/img/cauldron-favicon-48.png', page: 'cauldron' },
+    { href: '/heroes?home', name: 'Hero League', icon: '/img/heroes-favicon-48.png', page: 'heroes' },
+    { href: '/masquerade?home', name: 'The Masquerade Court', icon: '/img/masquerade-favicon-48.png', page: 'masquerade' },
+    { href: '/whiteout', name: 'Whiteout Station', icon: '/img/whiteout-favicon-48.png?v=1', page: 'whiteout', adminOnly: true },
     { href: '/mythvale?home', name: 'Mythvale', icon: '/img/mythvale-favicon-48.png?v=3', page: 'mythvale', adminOnly: true },
     { href: '/varsity?home', name: 'Varsity Cup', icon: '/img/varsity-favicon-48.png?v=4', page: 'varsity', adminOnly: true },
   ];
@@ -23,7 +23,10 @@
   if (!isAdmin()) {
     for (let i = GAMES.length - 1; i >= 0; i--) if (GAMES[i].adminOnly) GAMES.splice(i, 1);
   }
-  const here = (location.pathname.split('/').pop() || 'ahrens-games').replace(/\.html$/, '');
+  const pathSlug = (location.pathname.split('/').pop() || 'ahrens-games').replace(/\.html$/, '');
+  const urlGameId = window.AhrensGameUrls?.gameIdFromPath(location.pathname);
+  const menuPageForGameId = { dino: 'dino-board-game', hearthhold: 'oakhaven' };
+  const here = urlGameId ? (menuPageForGameId[urlGameId] || urlGameId) : pathSlug;
   const cur = (page) => (page === here ? ' aria-current="page" class="on"' : '');
 
   const css = document.createElement('style');

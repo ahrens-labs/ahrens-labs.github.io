@@ -427,7 +427,7 @@
     // a one-minute sealed token in the URL fragment (/api/session/handoff, then /api/session/redeem on arrival).
     const LABS_HOST = 'ahrenslabs.com';
     const GAMES_HOST = 'ahrensgames.com';
-    const GAME_PAGES = new Set(['atlantis', 'cauldron', 'dino-board-game', 'dino-history', 'game-history', 'hearthhold', 'heroes', 'mythvale', 'masquerade', 'oakhaven', 'varsity', 'whiteout']);
+    const GAME_PAGES = new Set(['atlantis', 'cauldron', 'dino', 'dino-board-game', 'dino-history', 'game-history', 'hearthhold', 'heroes', 'mythvale', 'masquerade', 'oakhaven', 'varsity', 'whiteout', 'board-game-rules']);
     const SHARED_PAGES = new Set(['account', 'reset-password']);
     const HANDOFF_PARAM = 'al-handoff';
     const KEPT_HASH_PARAM = 'al-hash';

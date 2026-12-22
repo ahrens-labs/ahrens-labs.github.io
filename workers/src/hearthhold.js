@@ -434,7 +434,7 @@ export class HearthholdGame {
   async remind(record) {
     await sendDueReminders(this.env, record, {
       title: 'Oakhaven',
-      page: 'oakhaven.html',
+      page: 'oakhaven',
       id: record.id,
       userIdOf: (i) => record.players[i] && record.players[i].userId,
       others: (i) => record.players.filter((p, j) => j !== i).map((p) => p.username),

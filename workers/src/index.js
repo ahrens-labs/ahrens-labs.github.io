@@ -10507,7 +10507,7 @@ async function sendDinoChallengeEmail(env, { to, recipientName, challengerName, 
   const modeLine = quick
     ? 'Quick game: the invite expires in 90 seconds if you don’t answer, then up to 2 minutes per move once you accept — play it together while you’re both online.'
     : 'Long game: no time limit. Take your turn whenever you see it’s your move — it can run over days.';
-  const gameUrl = `${gamesPublicBase(env)}/dino-board-game.html?game=${encodeURIComponent(gameId)}`;
+  const gameUrl = `${gamesPublicBase(env)}/dino?game=${encodeURIComponent(gameId)}`;
   const challengerHtml = escapeHtmlEmail(challenger);
   const urlHtml = escapeHtmlEmail(gameUrl);
   const subject = `${challenger} challenged you to a game of Dino Dynasty`;
@@ -10658,7 +10658,7 @@ async function sendHearthholdChallengeEmail(env, { to, recipientName, challenger
   if (!to || !isLikelyRealEmail(to)) return;
   const challenger = String(challengerName || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Someone';
   const recipient = String(recipientName || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'there';
-  const gameUrl = `${gamesPublicBase(env)}/oakhaven.html?game=${encodeURIComponent(gameId)}`;
+  const gameUrl = `${gamesPublicBase(env)}/oakhaven?game=${encodeURIComponent(gameId)}`;
   const urlHtml = escapeHtmlEmail(gameUrl);
   const quick = mode === 'quick';
   const pace = quick

@@ -1,21 +1,13 @@
-// Per-game Rules / Play URLs and top-bar tab links.
+// Per-game Rules / Play tabs (uses AhrensGameUrls).
 (() => {
   'use strict';
 
-  const GAMES = {
-    mythvale: { rules: '/mythvale/rules', play: '/mythvale', title: 'Mythvale' },
-    varsity: { rules: '/varsity/rules', play: '/varsity', title: 'Varsity Cup' },
-    whiteout: { rules: '/whiteout/rules', play: '/whiteout.html', title: 'Whiteout Station' },
-    dino: { rules: '/dino-board-game/rules', play: '/dino-board-game.html', title: 'Dino Dynasty' },
-    hearthhold: { rules: '/oakhaven/rules', play: '/oakhaven.html', title: 'Oakhaven' },
-    atlantis: { rules: '/atlantis/rules', play: '/atlantis.html', title: 'Atlantis Expedition' },
-    cauldron: { rules: '/cauldron/rules', play: '/cauldron.html', title: 'Cauldron Lane' },
-    heroes: { rules: '/heroes/rules', play: '/heroes.html', title: 'Hero League' },
-    masquerade: { rules: '/masquerade/rules', play: '/masquerade.html', title: 'The Masquerade Court' },
-  };
+  const U = () => window.AhrensGameUrls;
 
   function gamePaths(gameId) {
-    return GAMES[gameId] || null;
+    const reg = U()?.get(gameId);
+    if (!reg) return null;
+    return { rules: reg.rules, play: reg.play, title: reg.title };
   }
 
   function normalizePath(path) {
@@ -23,16 +15,20 @@
   }
 
   function isRulesPath(gameId) {
-    const g = GAMES[gameId];
+    const g = gamePaths(gameId);
     if (!g) return false;
     const path = normalizePath(location.pathname);
     if (path === normalizePath(g.rules)) return true;
     const q = new URLSearchParams(location.search);
-    return q.get('rules') === '1' || (q.has('rules') && q.get('rules') !== '0');
+    if (q.get('rules') === '1' || (q.has('rules') && q.get('rules') !== '0')) {
+      const reg = U()?.get(gameId);
+      return !!reg?.rulesInApp;
+    }
+    return false;
   }
 
   function tabs(gameId, active) {
-    const g = GAMES[gameId];
+    const g = gamePaths(gameId);
     if (!g) return '';
     const playOn = active === 'play' ? ' on' : '';
     const rulesOn = active === 'rules' ? ' on' : '';
@@ -43,7 +39,7 @@
   }
 
   function shareUrl(gameId) {
-    const g = GAMES[gameId];
+    const g = gamePaths(gameId);
     if (!g) return '';
     try {
       return new URL(g.rules, location.origin).href;
@@ -52,5 +48,19 @@
     }
   }
 
-  window.GameRulesNav = { GAMES, gamePaths, isRulesPath, tabs, shareUrl };
+  window.GameRulesNav = {
+    get GAMES() {
+      const reg = U()?.REGISTRY || {};
+      const out = {};
+      Object.keys(reg).forEach((k) => {
+        const r = reg[k];
+        out[k] = { rules: r.rules, play: r.play, title: r.title };
+      });
+      return out;
+    },
+    gamePaths,
+    isRulesPath,
+    tabs,
+    shareUrl,
+  };
 })();

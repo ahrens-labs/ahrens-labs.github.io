@@ -7,13 +7,13 @@
   const API_BASE = window.AHRENS_LABS_API_BASE || 'https://chess-accounts.matthewahrens.workers.dev';
   const GAMES_HOST = 'ahrensgames.com';
   const GAMES = {
-    dino: { name: 'Dino Dynasty', icon: '🦖', page: '/dino-board-game.html', respond: '/api/dino/respond' },
-    hearthhold: { name: 'Oakhaven', icon: '🏰', page: '/oakhaven.html', respond: '/api/oakhaven/respond' },
-    atlantis: { name: 'Atlantis Expedition', icon: '🔱', page: '/atlantis.html', respond: '/api/atlantis/respond' },
-    cauldron: { name: 'Cauldron Lane', icon: '⚗️', page: '/cauldron.html', respond: '/api/cauldron/respond' },
-    heroes: { name: 'Hero League', icon: '🦸', page: '/heroes.html', respond: '/api/heroes/respond' },
-    masquerade: { name: 'The Masquerade Court', icon: '🎭', page: '/masquerade.html', respond: '/api/masquerade/respond' },
-    whiteout: { name: 'Whiteout Station', icon: '❄️', page: '/whiteout.html', respond: '/api/whiteout/respond' },
+    dino: { name: 'Dino Dynasty', icon: '🦖', page: '/dino', respond: '/api/dino/respond' },
+    hearthhold: { name: 'Oakhaven', icon: '🏰', page: '/oakhaven', respond: '/api/oakhaven/respond' },
+    atlantis: { name: 'Atlantis Expedition', icon: '🔱', page: '/atlantis', respond: '/api/atlantis/respond' },
+    cauldron: { name: 'Cauldron Lane', icon: '⚗️', page: '/cauldron', respond: '/api/cauldron/respond' },
+    heroes: { name: 'Hero League', icon: '🦸', page: '/heroes', respond: '/api/heroes/respond' },
+    masquerade: { name: 'The Masquerade Court', icon: '🎭', page: '/masquerade', respond: '/api/masquerade/respond' },
+    whiteout: { name: 'Whiteout Station', icon: '❄️', page: '/whiteout', respond: '/api/whiteout/respond' },
   };
   const SHOWN_KEY = 'ahrensChallenge.shown';
   const openToasts = new Map();
