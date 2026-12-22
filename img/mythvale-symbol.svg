@@ -1,8 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Mythvale">
-  <!-- Simple game symbol: golden vale star over twin peaks (readable at 16px) -->
-  <path fill="#3d2066" d="M8 108h112L64 52Z"/>
-  <path fill="#5a3d8c" d="M18 108h44L52 72Zm66 0H72l14-36Z"/>
-  <path fill="#e8c84a" stroke="#c9a227" stroke-width="3" stroke-linejoin="round"
-    d="M64 18l12 28h-10l2 22-8-16-8 16 2-22H52L64 18z"/>
-  <circle cx="64" cy="34" r="6" fill="#fff6d8" opacity="0.85"/>
+  <!-- Simple territory hex + golden spark (transparent background, readable at 16px) -->
+  <path fill="#6b3fa8" stroke="#c9a227" stroke-width="7" stroke-linejoin="round"
+    d="M64 20 104.2 43.25v41.5L64 108 23.8 84.75v-41.5Z"/>
+  <path fill="#e8c84a" d="M64 50 74 64 64 78 54 64Z"/>
 </svg>
