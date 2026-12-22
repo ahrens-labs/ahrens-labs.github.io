@@ -13,6 +13,17 @@
     icon96: '/img/mythvale-favicon-96.png?v=4',
   };
   const HEX_R = 24;
+  const TERRAIN_GLYPH = {
+    plains: 'mv-plains',
+    forest: 'mv-forest',
+    mountain: 'mv-mountain',
+    water: 'mv-water',
+    swamp: 'mv-swamp',
+    ruins: 'mv-ruins',
+    grove: 'mv-grove',
+  };
+  const GLYPH_HREF = '/img/mythvale/terrain-glyphs.svg';
+  const apTag = (n, free) => (free ? '(free)' : `(${n} AP)`);
   const read = (k) => {
     try { return localStorage.getItem(k); } catch { return null; }
   };
@@ -96,7 +107,7 @@
   }
 
   let G = null;
-  let ui = { tool: null, fromId: null, rulesOpen: false, setupPreviewSeat: 0 };
+  let ui = { tool: null, fromId: null, swapA: null, rulesOpen: false, setupPreviewSeat: 0 };
   let setup = {
     mode: 'ai',
     rivalCount: 1,
@@ -188,7 +199,7 @@
       return false;
     }
     G.moved = true;
-    ui = { tool: null, fromId: null };
+    ui = { tool: null, fromId: null, swapA: null };
     runAiTurns();
     save();
     render();
@@ -208,6 +219,30 @@
       pts.push(`${(cx + rad * Math.cos(ang)).toFixed(1)},${(cy + rad * Math.sin(ang)).toFixed(1)}`);
     }
     return pts.join(' ');
+  }
+
+  function turnTrackHtml(seat, s) {
+    const birds = E.refreshLines(s, seat).join(' · ');
+    const max = s.apMax || s.apLeft || 4;
+    const dots = Array.from({ length: max }, (_, i) =>
+      `<span class="mv-ap-dot${i < s.apLeft ? ' left' : ' spent'}"></span>`).join('');
+    return `<div class="mv-turn-track" aria-label="Turn structure like Root: Birds, Day, Evening">
+      <div class="mv-track-phase done"><span class="mv-track-ico">🐦</span><div><b>Birds</b><small>${esc(birds)}</small></div></div>
+      <div class="mv-track-connector" aria-hidden="true"></div>
+      <div class="mv-track-phase on"><span class="mv-track-ico">☀️</span><div><b>Day</b><small>Spend AP — costs on buttons</small><div class="mv-ap-row">${dots}</div></div></div>
+      <div class="mv-track-connector" aria-hidden="true"></div>
+      <div class="mv-track-phase"><span class="mv-track-ico">🌆</span><div><b>Evening</b><small>End turn → score Glory</small></div></div>
+    </div>`;
+  }
+
+  function terrainKeyHtml() {
+    return `<div class="mv-terrain-key">${E.TERRAINS.map((t) => {
+      const r = E.TERRAIN_RULES[t];
+      let note = '';
+      if (t === 'water') note = ' · no march';
+      else if (r.marchExtra) note = ` · march/muster +${r.marchExtra} AP`;
+      return `<span title="${esc(r.note)}">${esc(r.label)}${note}</span>`;
+    }).join('')}</div>`;
   }
 
   function terrainFill(t) {
@@ -319,18 +354,13 @@
       if (from) {
         E.neighbors(from).forEach((n) => {
           const t = E.tileAt(state, n.q, n.r);
-          if (t && E.canMarchTo(state, seat, sel, t.id)) hl.add(t.id);
+          if (t && E.legal(state, seat, { t: 'march', fromId: sel, toId: t.id })) hl.add(t.id);
         });
       }
     }
     if (ui.tool === 'muster') {
       state.tiles.forEach((t) => {
-        if (t.owner === seat && E.emptyHex(t) && E.neighbors(t).some((n) => {
-          const nt = E.tileAt(state, n.q, n.r);
-          return nt && ((nt.piece && nt.piece.seat === seat) || nt.owner === seat);
-        })) {
-          if (E.legal(state, seat, { t: 'muster', tileId: t.id })) hl.add(t.id);
-        }
+        if (E.legal(state, seat, { t: 'muster', tileId: t.id })) hl.add(t.id);
       });
     }
     if (ui.tool === 'build') {
@@ -342,17 +372,32 @@
         });
       }
     }
-    const specials = {
-      bless_grove: 'bless_grove',
-      sparkle: 'sparkle',
-      tentacle: 'tentacle',
-      kindle: 'kindle',
-    };
-    if (specials[ui.tool]) {
+    const tileSpecials = ['bless_grove', 'sparkle', 'tentacle', 'kindle', 'bulwark', 'raid'];
+    if (tileSpecials.includes(ui.tool)) {
       state.tiles.forEach((t) => {
         if (E.legal(state, seat, { t: ui.tool, tileId: t.id })) hl.add(t.id);
       });
     }
+    const pickTo = ['soar', 'pixie_lift', 'gleam_rush', 'undertow'];
+    if (pickTo.includes(ui.tool) && ui.fromId != null) {
+      const from = state.tiles[ui.fromId];
+      state.tiles.forEach((t) => {
+        if (ui.tool === 'gleam_rush' && E.gleamPathExists(state, seat, ui.fromId, t.id)) hl.add(t.id);
+        if (ui.tool === 'soar' && E.legal(state, seat, { t: 'soar', fromId: ui.fromId, toId: t.id })) hl.add(t.id);
+        if (ui.tool === 'pixie_lift' && E.legal(state, seat, { t: 'pixie_lift', fromId: ui.fromId, toId: t.id })) hl.add(t.id);
+        if (ui.tool === 'undertow' && E.legal(state, seat, { t: 'undertow', fromId: ui.fromId, toId: t.id })) hl.add(t.id);
+      });
+      if (from) hl.add(from.id);
+    }
+    if (ui.tool === 'glamour_swap') {
+      state.tiles.forEach((t) => {
+        if (!t.piece || t.piece.kind !== 'warrior') return;
+        if (ui.swapA == null) hl.add(t.id);
+        else if (t.id !== ui.swapA && E.legal(state, seat, { t: 'glamour_swap', aId: ui.swapA, bId: t.id })) hl.add(t.id);
+      });
+      if (ui.swapA != null) hl.add(ui.swapA);
+    }
+    if (ui.tool === 'mob_shift' && ui.fromId != null) hl.add(ui.fromId);
     if (ui.tool === 'flame_sweep' && sel != null) {
       E.neighbors(state.tiles[sel]).forEach((n) => {
         const t = E.tileAt(state, n.q, n.r);
@@ -404,8 +449,11 @@
       ].filter(Boolean).join(' ');
       const label = pieceLabel(tile, state);
       const mk = markerText(tile);
+      const gid = TERRAIN_GLYPH[tile.terrain] || 'mv-plains';
+      const gsz = HEX_R * 1.15;
       return `<g class="hex-g" data-tile="${tile.id}">
         <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainFill(tile.terrain)}" data-tile="${tile.id}" stroke="${stroke}" stroke-width="${tile.owner != null ? 2.5 : 1.5}"/>
+        <use class="mv-terrain-glyph" href="${GLYPH_HREF}#${gid}" xlink:href="${GLYPH_HREF}#${gid}" x="${(cx - gsz / 2).toFixed(1)}" y="${(cy - gsz / 2).toFixed(1)}" width="${gsz.toFixed(1)}" height="${gsz.toFixed(1)}"/>
         ${label ? `<text class="mv-piece" x="${cx}" y="${cy + 5}" text-anchor="middle">${label}</text>` : ''}
         ${mk ? `<text class="mv-marker" x="${cx}" y="${cy - 10}" text-anchor="middle">${mk}</text>` : ''}
       </g>`;
@@ -421,15 +469,34 @@
     const p = s.players[seat];
     const fid = p.factionId;
     const btns = [];
-    if (fid === 'unicorn') btns.push({ tool: 'bless_grove', label: 'Bless grove (1 AP)' });
-    if (fid === 'fairy') btns.push({ tool: 'sparkle', label: 'Sparkle meadow (1 AP)' });
-    if (fid === 'kraken') btns.push({ tool: 'tentacle', label: 'Spread tentacle (1 AP)' });
-    if (fid === 'phoenix') btns.push({ tool: 'kindle', label: 'Kindle ash (1 AP)' });
-    if (fid === 'dragon') btns.push({ tool: 'flame_sweep', label: 'Flame sweep (1 AP)' });
-    if (fid === 'troll') btns.push({ tool: 'smash', label: 'Smash (1 AP)' });
-    if (fid === 'elf') btns.push({ tool: 'arrow_shot', label: 'Arrow shot (1 AP)' });
-    if (fid === 'sphinx' && (p.factionState.riddles || 0) >= 3) {
-      btns.push({ act: { t: 'riddle_payout' }, label: 'Trade 3 riddles → 2 Glory' });
+    if (fid === 'unicorn') {
+      btns.push({ tool: 'bless_grove', label: `Bless grove ${apTag(1)}` });
+      btns.push({ tool: 'gleam_rush', label: `Gleam rush ${apTag(2)}` });
+    }
+    if (fid === 'fairy') {
+      btns.push({ tool: 'sparkle', label: `Sparkle meadow ${apTag(1)}` });
+      btns.push({ tool: 'pixie_lift', label: `Pixie lift ${apTag(1)}` });
+      btns.push({ tool: 'glamour_swap', label: `Glamour swap ${apTag(2)}` });
+    }
+    if (fid === 'kraken') {
+      btns.push({ tool: 'tentacle', label: `Spread tentacle ${apTag(1)}` });
+      btns.push({ tool: 'undertow', label: `Undertow ${apTag(2)}` });
+    }
+    if (fid === 'phoenix') btns.push({ tool: 'kindle', label: `Kindle ash ${apTag(1)}` });
+    if (fid === 'dragon') btns.push({ tool: 'flame_sweep', label: `Flame sweep ${apTag(1)}` });
+    if (fid === 'troll') {
+      btns.push({ tool: 'smash', label: `Smash ${apTag(1, s.freeSmash)}` });
+      btns.push({ tool: 'bulwark', label: `Bulwark ${apTag(1)}` });
+    }
+    if (fid === 'elf') btns.push({ tool: 'arrow_shot', label: `Arrow shot ${apTag(1, p.factionState.freeArrow)}` });
+    if (fid === 'griffin') btns.push({ tool: 'soar', label: `Soar ${apTag(1)}` });
+    if (fid === 'goblin') {
+      btns.push({ tool: 'mob_shift', label: `Mob shift ${apTag(2)}` });
+      if (!s.raidUsed) btns.push({ tool: 'raid', label: `Raid ruin ${apTag(1)}` });
+    }
+    if (fid === 'sphinx') {
+      btns.push({ act: { t: 'prophesy' }, label: `Prophesy ${apTag(1)}` });
+      if ((p.factionState.riddles || 0) >= 3) btns.push({ act: { t: 'riddle_payout' }, label: 'Trade 3 riddles → 2 Glory (free)' });
     }
     return btns;
   }
@@ -472,13 +539,33 @@
     if (p?.ai) return 'Computer is thinking…';
     if (ui.tool === 'march') {
       return ui.fromId == null
-        ? 'March (1 AP): tap one of your warriors, then a highlighted hex.'
-        : 'Tap a destination hex to march (battle if occupied).';
+        ? 'March <b>(1+ AP)</b>: tap your warrior, then a highlighted hex. Mountains/swamps cost extra; water is blocked.'
+        : 'Tap a highlighted hex (AP cost shown on hover via highlights).';
     }
-    if (ui.tool === 'muster') return 'Muster (1 AP): tap a highlighted empty hex you own.';
-    if (ui.tool === 'build') return 'Build (2 AP): tap a highlighted hex for your structure.';
+    if (ui.tool === 'muster') return 'Muster <b>(1+ AP)</b>: tap a highlighted empty hex you own (next to warriors).';
+    if (ui.tool === 'build') return 'Build <b>(2 AP)</b>: tap a highlighted hex for your structure.';
+    if (ui.tool === 'gleam_rush') {
+      return ui.fromId == null
+        ? 'Gleam rush <b>(2 AP)</b>: tap your warrior in forest/grove, then destination up to 3 steps away.'
+        : 'Tap the destination hex through the wildwood.';
+    }
+    if (ui.tool === 'glamour_swap') {
+      return ui.swapA == null
+        ? 'Glamour swap <b>(2 AP)</b>: tap the first warrior.'
+        : 'Tap the adjacent warrior to swap with.';
+    }
+    if (ui.tool === 'mob_shift') {
+      return ui.fromId == null
+        ? 'Mob shift <b>(2 AP)</b>: tap a hex with your goblin, then pick a direction.'
+        : 'Pick a direction for the mob to shift.';
+    }
+    if (['soar', 'pixie_lift', 'undertow', 'arrow_shot', 'flame_sweep', 'smash'].includes(ui.tool)) {
+      return ui.fromId == null
+        ? `Select your warrior for <b>${esc(ui.tool.replace(/_/g, ' '))}</b>.`
+        : 'Tap a highlighted target.';
+    }
     if (ui.tool) return `Using <b>${esc(ui.tool.replace(/_/g, ' '))}</b> — tap a highlighted hex.`;
-    return 'Spend action points with the tools below, then end your turn to score and pass.';
+    return 'Follow the turn track: spend Day AP with the tools below, then <b>End turn</b> for Evening scoring.';
   }
 
   function onHexClick(tileId) {
@@ -490,6 +577,26 @@
     if (!ui.tool) {
       ui.fromId = tileId;
       render();
+      return;
+    }
+
+    if (ui.tool === 'glamour_swap') {
+      if (ui.swapA == null) {
+        if (tile.piece && tile.piece.kind === 'warrior') ui.swapA = tileId;
+        else toast('Pick a warrior.');
+        render();
+        return;
+      }
+      act({ t: 'glamour_swap', aId: ui.swapA, bId: tileId });
+      return;
+    }
+
+    if (ui.tool === 'mob_shift') {
+      if (ui.fromId == null) {
+        if (tile.piece && tile.piece.seat === seat) ui.fromId = tileId;
+        render();
+        return;
+      }
       return;
     }
 
@@ -544,6 +651,21 @@
       act({ t: 'arrow_shot', fromId: ui.fromId, toId: tileId });
       return;
     }
+    if (['soar', 'pixie_lift', 'gleam_rush', 'undertow'].includes(ui.tool)) {
+      if (ui.fromId == null) {
+        if (tile.piece && tile.piece.seat === seat && tile.piece.kind === 'warrior') ui.fromId = tileId;
+        else toast('Select one of your warriors.');
+        render();
+        return;
+      }
+      const payload = { t: ui.tool, fromId: ui.fromId, toId: tileId };
+      act(payload);
+      return;
+    }
+    if (['bulwark', 'raid'].includes(ui.tool)) {
+      act({ t: ui.tool, tileId });
+      return;
+    }
   }
 
   function renderPlay() {
@@ -554,17 +676,22 @@
     const waitAi = p && p.ai && s.phase !== 'over';
     const specials = s.phase === 'over' ? [] : specialButtons(seat, s);
 
+    const mobDirs = (ui.tool === 'mob_shift' && ui.fromId != null && s.phase !== 'over' && !waitAi)
+      ? `<div class="mv-mob-dirs"><span class="hint">Mob direction:</span>${[0, 1, 2, 3, 4, 5].map((d) =>
+        `<button type="button" class="btn sm" data-mob-dir="${d}">→${d + 1}</button>`).join('')}</div>`
+      : '';
+
     const toolRow = s.phase === 'over' ? '' : `<div class="mv-actions">
-      <button type="button" class="btn sm${ui.tool === 'march' ? ' on' : ''}" data-tool="march">March</button>
-      <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster">Muster</button>
-      ${E.STRUCTURE_BY_FACTION[p?.factionId] ? `<button type="button" class="btn sm${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build</button>` : ''}
+      <button type="button" class="btn sm${ui.tool === 'march' ? ' on' : ''}" data-tool="march">March (1+ AP)</button>
+      <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster">Muster (1+ AP)</button>
+      ${E.STRUCTURE_BY_FACTION[p?.factionId] ? `<button type="button" class="btn sm${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build (2 AP)</button>` : ''}
       ${specials.map((b) => (b.tool
         ? `<button type="button" class="btn sm${ui.tool === b.tool ? ' on' : ''}" data-tool="${b.tool}">${esc(b.label)}</button>`
-        : `<button type="button" class="btn sm" data-act-key="riddle">${esc(b.label)}</button>`
+        : `<button type="button" class="btn sm" data-act-key="${b.act?.t === 'prophesy' ? 'prophesy' : 'riddle'}">${esc(b.label)}</button>`
       )).join('')}
       <button type="button" class="btn sm ghost" data-tool="">Clear tool</button>
-      <button type="button" class="btn sm" data-act-key="end">End turn</button>
-    </div>`;
+      <button type="button" class="btn sm" data-act-key="end">End turn (Evening)</button>
+    </div>${mobDirs}`;
 
     const body = s.phase === 'over'
       ? `<div class="mv-actions"><button type="button" class="btn big" data-act="again">New match</button><a class="btn ghost" href="/">Lobby</a></div>`
@@ -587,7 +714,9 @@
       <div class="mv-side">
         <div class="mv-play-panel">
           <h2 class="display">${s.phase === 'over' ? 'Victory!' : `${fac?.icon || ''} ${esc(fac?.name || 'Turn')}`}</h2>
+          ${s.phase === 'over' ? '' : turnTrackHtml(seat, s)}
           <p class="blurb">${phaseBlurb(seat)}</p>
+          ${s.phase === 'over' ? '' : terrainKeyHtml()}
           ${battle}
           ${body}
           ${s.phase !== 'over' && !waitAi ? `<p class="hint">Use <b>Rules</b> in the top bar for general rules, or <b>Your powers</b> for your people.</p>` : ''}
@@ -613,6 +742,7 @@
       btn.addEventListener('click', () => {
         ui.tool = btn.dataset.tool || null;
         ui.fromId = null;
+        ui.swapA = null;
         render();
       });
     });
@@ -620,6 +750,14 @@
     if (end) end.onclick = () => act({ t: 'endTurn' });
     const rid = app.querySelector('[data-act-key="riddle"]');
     if (rid) rid.onclick = () => act({ t: 'riddle_payout' });
+    const proph = app.querySelector('[data-act-key="prophesy"]');
+    if (proph) proph.onclick = () => act({ t: 'prophesy' });
+    app.querySelectorAll('[data-mob-dir]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (ui.fromId == null) return;
+        act({ t: 'mob_shift', tileId: ui.fromId, dir: Number(btn.dataset.mobDir) });
+      });
+    });
     const aiBtn = app.querySelector('[data-act="ai"]');
     if (aiBtn) aiBtn.onclick = () => { runAiTurns(); save(); render(); };
     const home = app.querySelector('[data-act="home"]');

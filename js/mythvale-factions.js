@@ -175,11 +175,11 @@
     },
     {
       title: 'The wild map',
-      body: 'Everyone shares one big valley map with painted terrain tiles: plains, forests, mountains, water, swamps, ruins, and sacred groves. Each tile holds at most one warrior or one structure — never both, never two warriors.',
+      body: 'Everyone shares one big valley map with terrain tiles (each type has its own icon): plains, forests, mountains, water, swamps, ruins, and sacred groves. Water is impassable except for the Kraken along tentacles. Mountains and swamps cost +1 AP to enter or muster on. Each tile holds at most one warrior or one structure.',
     },
     {
       title: 'Your long turn',
-      body: 'On your turn you refresh your people’s powers, then spend action points (AP) on moves. Basic actions most peoples can use: Muster (1 AP) place a warrior on an empty tile you own next to your forces; March (1 AP) move a warrior one tile (fight if you enter an enemy warrior); Build (2 AP) place your people’s structure on the right terrain. When you are done spending AP, press End turn — you score Glory, then the next player goes.',
+      body: 'Each turn follows the track: Birds (refresh your people’s powers), Day (spend action points on actions — costs are shown in parentheses), Evening (score Glory and special goals when you press End turn). Basics: Muster (1+ AP) on an empty owned hex next to your warriors; March (1+ AP) one hex — fight if you enter an enemy; Build (2 AP) your structure on the right terrain. Water cannot be marched onto.',
     },
     {
       title: 'Fighting & owning land',
