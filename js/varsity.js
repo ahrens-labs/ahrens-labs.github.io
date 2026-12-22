@@ -117,6 +117,7 @@
   let playUi = { main: null, gear: null };
   let cardModalUid = null;
   let seasonLogOpen = false;
+  let seasonScoresOpen = false;
   let diceOverlayOpen = false;
   let boutResultOverlayOpen = false;
 
@@ -457,6 +458,43 @@
     return '';
   }
 
+  function seasonScoresModalHtml() {
+    if (!seasonScoresOpen || !G) return '';
+    const seat = uiSeat();
+    const school = esc(G.state.players[seat].name.split(/\s+/)[0]);
+    const entries = E.playerGameLog(G.state, seat);
+    const rows = entries.map((e) => {
+      const sp = E.SPORTS[e.sportId];
+      const sport = sp ? sportLabelHtml(e.sportId) : esc(e.sportId || '');
+      if (e.kind === 'week') {
+        const pts = e.oppPoints != null
+          ? `<b>${e.weekPoints}</b>–<b>${e.oppPoints}</b> pts`
+          : `<b>${e.weekPoints}</b> pts`;
+        const res = e.inProgress ? 'In progress' : (e.weekResult === 'W' ? 'Weekly win' : e.weekResult === 'L' ? 'Weekly loss' : '—');
+        return `<li class="vc-scores-week"><span class="vc-scores-wk">Wk ${e.week}</span>
+          <span class="vc-scores-sport">${sport}</span>
+          <span class="vc-scores-line">Week total ${pts} · <b>${res}</b></span></li>`;
+      }
+      const opp = G.state.players[e.oppSeat];
+      const oppName = esc(opp?.name.split(/\s+/)[0] || '—');
+      const mark = e.won ? 'W' : 'L';
+      const pts = e.pending ? '…' : (e.won ? `+${e.points}` : '0');
+      return `<li class="vc-scores-bout"><span class="vc-scores-wk">Wk ${e.week}</span>
+        <span class="vc-scores-sport">${sport}</span>
+        <span class="vc-scores-rnd">R${e.round + 1}</span>
+        <span class="vc-scores-line">vs ${oppName} <b>${e.myTotal}–${e.oppTotal}</b> ${mark} · ${pts} pts</span></li>`;
+    }).join('');
+    return `<div class="vc-season-log-modal vc-scores-modal" role="dialog" aria-modal="true" aria-labelledby="vc-scores-title">
+      <button type="button" class="vc-card-modal-backdrop" data-close-scores aria-label="Close scores"></button>
+      <div class="vc-card-modal-panel vc-log-panel">
+        <button type="button" class="vc-card-modal-close btn ghost sm" data-close-scores>Close</button>
+        <h2 id="vc-scores-title" class="display">Your game scores</h2>
+        <p class="vc-log-modal-lead"><b>${school}</b> — contest totals and weekly points each round. Season record: <b>${E.recordLabel(G.state.players[seat])}</b>.</p>
+        <ul class="vc-season-scores-list">${rows || '<li class="vc-log-empty">No completed rounds yet — compete to build your sheet.</li>'}</ul>
+      </div>
+    </div>`;
+  }
+
   function seasonLogModalHtml() {
     if (!seasonLogOpen || !G) return '';
     const rows = (G.state.log || []).map((l) =>
@@ -591,6 +629,7 @@
       </div>
       <div class="top-mid"><div class="top-chips"><span class="chip">${esc(G.state.players[humanSeat()].name)}</span></div></div>
       <div class="top-actions">
+        <button type="button" class="btn ghost sm vc-top-scores" data-open-scores title="Your game scores" aria-label="Your game scores this season">📊<span class="bt"> Scores</span></button>
         <button type="button" class="btn ghost sm vc-top-log" data-open-log title="Season log" aria-label="Open season log">📜<span class="bt"> Log</span></button>
         <button type="button" class="btn ghost sm" data-act="home" title="Return to setup">🏆<span class="bt"> New season</span></button>
         <a class="btn ghost sm" href="/" title="Lobby"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""><span class="bt"> Lobby</span></a>
@@ -1499,7 +1538,7 @@
     app.innerHTML = `${playTopbar()}<div class="vc-app">
       <div class="vc-dash">${standingsHtml()}${calendarHtml()}</div>
       ${body}
-    </div>${cardModalHtml()}${seasonLogModalHtml()}`;
+    </div>${cardModalHtml()}${seasonScoresModalHtml()}${seasonLogModalHtml()}`;
 
     const openModal = (uid) => {
       cardModalUid = uid;
@@ -1516,6 +1555,19 @@
     app.querySelectorAll('[data-close-modal]').forEach((b) => {
       b.onclick = () => {
         cardModalUid = null;
+        render();
+      };
+    });
+
+    app.querySelectorAll('[data-open-scores]').forEach((b) => {
+      b.onclick = () => {
+        seasonScoresOpen = true;
+        render();
+      };
+    });
+    app.querySelectorAll('[data-close-scores]').forEach((b) => {
+      b.onclick = () => {
+        seasonScoresOpen = false;
         render();
       };
     });

@@ -2247,7 +2247,8 @@ body {
 }
 @media (max-width: 560px) {
   .top-actions { gap: 0.35rem; }
-  .top-actions .btn.vc-top-log { width: auto; min-width: 31px; padding: 0 0.45rem; }
+  .top-actions .btn.vc-top-log,
+  .top-actions .btn.vc-top-scores { width: auto; min-width: 31px; padding: 0 0.45rem; }
 }
 
 .vc-season-log-modal {
@@ -2260,6 +2261,48 @@ body {
 }
 .vc-log-panel { width: min(520px, 96vw); }
 .vc-log-modal-lead { margin: 0 0 0.65rem; font-size: 0.88rem; color: #3d4f63; font-weight: 600; }
+.vc-season-scores-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  max-height: min(58vh, 28rem);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vc-season-scores-list li {
+  display: grid;
+  grid-template-columns: auto auto auto 1fr;
+  gap: 6px 10px;
+  align-items: baseline;
+  padding: 0.45rem 0.55rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.65);
+  box-shadow: inset 0 0 0 1px rgba(31, 77, 140, 0.14);
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+.vc-scores-week { grid-template-columns: auto 1fr !important; }
+.vc-scores-week .vc-scores-line { grid-column: 2; }
+.vc-scores-wk {
+  font: 700 0.72rem var(--mono, monospace);
+  color: #5a6d88;
+  letter-spacing: 0.04em;
+}
+.vc-scores-rnd {
+  font-weight: 700;
+  color: #1f4d8c;
+  font-size: 0.8rem;
+}
+.vc-scores-sport { font-size: 0.82rem; }
+.vc-scores-line b { font-weight: 800; }
+@media (max-width: 520px) {
+  .vc-season-scores-list li { grid-template-columns: auto 1fr; }
+  .vc-scores-rnd { grid-row: 2; }
+  .vc-scores-line { grid-column: 1 / -1; }
+}
+
 .vc-season-log-list {
   list-style: none;
   margin: 0;
