@@ -1,0 +1,724 @@
+// Mythvale — mythical creature territory game (no DOM).
+(function (root) {
+  'use strict';
+
+  const Factions = root.MythvaleFactions;
+  const SAVE_V = 2;
+  const GLORY_MAX = 25;
+  const DEFAULT_AP = 4;
+
+  const TERRAINS = ['plains', 'forest', 'mountain', 'water', 'swamp', 'ruins', 'grove'];
+  const TERRAIN_WEIGHT = { plains: 5, forest: 4, mountain: 3, water: 4, swamp: 2, ruins: 2, grove: 2 };
+  const STRUCTURE_BY_FACTION = {
+    dragon: 'hoard',
+    unicorn: 'sanctum',
+    elf: 'outpost',
+    goblin: 'warren',
+    phoenix: 'pyre',
+    griffin: 'aerie',
+    kraken: 'pool',
+    troll: 'bridge',
+    sphinx: 'obelisk',
+  };
+  const GLORY_TARGET = {
+    dragon: 20,
+    unicorn: 18,
+    elf: 17,
+    goblin: 16,
+    phoenix: 18,
+    griffin: 17,
+    kraken: 19,
+    fairy: 16,
+    troll: 18,
+    sphinx: 15,
+  };
+
+  const AXIAL = [
+    [1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1],
+  ];
+
+  function rnd(state) {
+    let t = (state.seed = (state.seed + 0x6d2b79f5) | 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  const rint = (state, n) => Math.floor(rnd(state) * n);
+  const rollD6 = (state) => 1 + rint(state, 6);
+
+  function axialKey(q, r) { return `${q},${r}`; }
+  function axialDist(a, b) {
+    return (Math.abs(a.q - b.q) + Math.abs(a.q + a.r - b.q - b.r) + Math.abs(a.r - b.r)) / 2;
+  }
+
+  function tileAt(state, q, r) {
+    return state.tileByKey[axialKey(q, r)] || null;
+  }
+
+  function neighbors(tile) {
+    return AXIAL.map(([dq, dr]) => ({ q: tile.q + dq, r: tile.r + dr }));
+  }
+
+  function pickTerrain(state) {
+    const pool = [];
+    TERRAINS.forEach((t) => {
+      const w = TERRAIN_WEIGHT[t] || 1;
+      for (let i = 0; i < w; i++) pool.push(t);
+    });
+    return pool[rint(state, pool.length)];
+  }
+
+  function buildBoard(state, radius) {
+    const tiles = [];
+    const tileByKey = {};
+    for (let r = -radius; r <= radius; r++) {
+      for (let q = Math.max(-radius, -r - radius); q <= Math.min(radius, -r + radius); q++) {
+        const dist = axialDist({ q, r }, { q: 0, r: 0 });
+        let terrain = pickTerrain(state);
+        if (dist >= radius - 1 && rnd(state) < 0.35) terrain = 'water';
+        const id = tiles.length;
+        const tile = {
+          id,
+          q,
+          r,
+          terrain,
+          owner: null,
+          piece: null,
+          markers: {},
+          summit: terrain === 'mountain' && dist >= 2 && rnd(state) < 0.25,
+        };
+        tiles.push(tile);
+        tileByKey[axialKey(q, r)] = tile;
+      }
+    }
+    state.tiles = tiles;
+    state.tileByKey = tileByKey;
+  }
+
+  function spawnCoords(count) {
+    if (count <= 2) return [{ q: -3, r: 1 }, { q: 3, r: -1 }];
+    if (count === 3) return [{ q: -3, r: 1 }, { q: 3, r: -1 }, { q: 0, r: 3 }];
+    return [{ q: -3, r: 0 }, { q: 3, r: 0 }, { q: 0, r: -3 }, { q: 0, r: 3 }];
+  }
+
+  function factionDef(state, seat) {
+    const p = state.players[seat];
+    return Factions && p ? Factions.byId[p.factionId] : null;
+  }
+
+  function gloryTarget(seat, state) {
+    const p = state.players[seat];
+    return GLORY_TARGET[p.factionId] || 18;
+  }
+
+  function emptyHex(tile) {
+    return tile && !tile.piece;
+  }
+
+  function warriorCount(state, seat) {
+    return state.tiles.filter((t) => t.piece && t.piece.kind === 'warrior' && t.piece.seat === seat).length;
+  }
+
+  function ownedAdjacent(state, seat, tile) {
+    return neighbors(tile).some((n) => {
+      const t = tileAt(state, n.q, n.r);
+      return t && t.owner === seat;
+    });
+  }
+
+  function log(state, seat, msg) {
+    state.log = state.log || [];
+    state.log.push({ seat, msg, turn: state.turn });
+    if (state.log.length > 80) state.log.shift();
+  }
+
+  function setOwner(tile, seat) {
+    if (seat == null) return;
+    tile.owner = seat;
+  }
+
+  function removeWarrior(state, tile, seat) {
+    const p = tile.piece;
+    if (!p || p.kind !== 'warrior') return;
+    const victim = p.seat;
+    tile.piece = null;
+    const victimPlayer = state.players[victim];
+    if (victimPlayer && victimPlayer.factionId === 'phoenix') {
+      tile.markers.ash = true;
+      log(state, seat, 'Ash left where the flame fell.');
+    }
+    if (seat != null && state.players[seat]?.factionId === 'sphinx') {
+      state.players[seat].factionState.riddles = (state.players[seat].factionState.riddles || 0) + 1;
+    }
+  }
+
+  function battle(state, attackerSeat, fromTile, toTile) {
+    const def = toTile.piece;
+    if (!def || def.kind !== 'warrior' || def.seat === attackerSeat) return { ok: true };
+    let aRoll = rollD6(state);
+    let dRoll = rollD6(state);
+    if (toTile.terrain === 'mountain') dRoll += 1;
+    if (toTile.terrain === 'forest' && state.players[def.seat].factionId === 'elf') dRoll += 1;
+    if (toTile.terrain === 'forest' && state.players[attackerSeat].factionId === 'elf') aRoll += 1;
+    state.lastBattle = { aRoll, dRoll, atk: attackerSeat, def: def.seat, tileId: toTile.id };
+    if (aRoll > dRoll) {
+      removeWarrior(state, toTile, attackerSeat);
+      return { ok: true, won: true };
+    }
+    if (aRoll < dRoll) {
+      removeWarrior(state, fromTile, def.seat);
+      return { ok: false, error: 'Battle lost — warrior removed.' };
+    }
+    removeWarrior(state, fromTile, def.seat);
+    return { ok: false, error: 'Draw — attacker retreats.' };
+  }
+
+  function canMarchTo(state, seat, fromId, toId) {
+    const from = state.tiles[fromId];
+    const to = state.tiles[toId];
+    if (!from || !to || !from.piece || from.piece.kind !== 'warrior' || from.piece.seat !== seat) return false;
+    if (!neighbors(from).some((n) => n.q === to.q && n.r === to.r)) return false;
+    if (to.piece && to.piece.kind === 'structure') return false;
+    if (to.terrain === 'water') {
+      const pf = state.players[seat];
+      if (pf.factionId === 'kraken') {
+        if (!to.markers.tentacle) return false;
+      } else return false;
+    }
+    if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) return true;
+    return emptyHex(to);
+  }
+
+  function krakenHasTentaclePath(state, seat, tile) {
+    if (tile.markers.tentacle) return true;
+    return neighbors(tile).some((n) => {
+      const t = tileAt(state, n.q, n.r);
+      return t && (t.markers.tentacle || (t.piece && t.piece.kind === 'structure' && t.piece.seat === seat && t.piece.subtype === 'pool'));
+    });
+  }
+
+  function refreshTurn(state, seat) {
+    const p = state.players[seat];
+    const fid = p.factionId;
+    p.factionState = p.factionState || {};
+    let ap = DEFAULT_AP;
+    if (fid === 'goblin') ap = 5;
+    if (fid === 'elf' || fid === 'troll') ap = 3;
+    state.apLeft = ap;
+    state.subPhase = 'actions';
+    state.selected = { warriorTile: null, targetTile: null };
+
+    if (fid === 'dragon') {
+      state.tiles.forEach((t) => {
+        if (t.piece && t.piece.kind === 'structure' && t.piece.subtype === 'hoard' && t.piece.seat === seat) {
+          t.piece.gems = Math.min(6, (t.piece.gems || 0) + 2);
+        }
+      });
+      log(state, seat, 'Hoards gained gems.');
+    }
+    if (fid === 'goblin') {
+      state.tiles.forEach((t) => {
+        if (t.piece && t.piece.kind === 'structure' && t.piece.subtype === 'warren' && t.piece.seat === seat) {
+          const adj = neighbors(t).find((n) => {
+            const nt = tileAt(state, n.q, n.r);
+            return nt && emptyHex(nt);
+          });
+          if (adj) {
+            const nt = tileAt(state, adj.q, adj.r);
+            nt.piece = { kind: 'warrior', seat };
+            setOwner(nt, seat);
+          }
+        }
+      });
+      log(state, seat, 'Warrens spawned goblins.');
+    }
+    if (fid === 'phoenix' && p.factionState.pendingPyre) {
+      /* structure placed at start */
+    }
+    if (fid === 'griffin') {
+      state.tiles.forEach((t) => {
+        if (t.summit && t.piece && t.piece.seat === seat) state.apLeft += 1;
+      });
+    }
+    if (fid === 'kraken') {
+      state.tiles.forEach((t) => {
+        if (t.terrain === 'water' && t.markers.tentacle && rnd(state) < 0.2) {
+          const n = neighbors(t)[rint(state, neighbors(t).length)];
+          const nt = tileAt(state, n.q, n.r);
+          if (nt && nt.terrain === 'water' && !nt.markers.tentacle) nt.markers.tentacle = true;
+        }
+      });
+    }
+    if (fid === 'sphinx') {
+      p.factionState.supplies = (p.factionState.supplies || 0);
+      if (rnd(state) < 0.5) {
+        p.factionState.supplies += 1;
+        log(state, seat, 'Prophesy whispered (+1 supply).');
+      }
+    }
+  }
+
+  function scoreFaction(state, seat) {
+    const p = state.players[seat];
+    const fid = p.factionId;
+    let gain = 0;
+    if (fid === 'unicorn') {
+      gain = state.tiles.filter((t) => t.owner === seat && t.terrain === 'grove' && t.markers.blessing).length * 2;
+    } else if (fid === 'elf') {
+      gain = state.tiles.filter((t) => t.terrain === 'forest' && t.piece && t.piece.subtype === 'outpost' && t.piece.seat === seat).length;
+    } else if (fid === 'goblin') {
+      gain = state.tiles.filter((t) => t.terrain === 'ruins' && t.piece && t.piece.kind === 'warrior' && t.piece.seat === seat).length;
+    } else if (fid === 'phoenix') {
+      const ashes = state.tiles.filter((t) => t.markers.ash).length;
+      gain = Math.floor(ashes / 2);
+    } else if (fid === 'griffin') {
+      gain = state.tiles.filter((t) => t.summit && t.piece && t.piece.seat === seat && warriorCount(state, seat) === state.tiles.filter((x) => x.summit && x.piece && x.piece.seat === seat).length).length * 3;
+      gain = state.tiles.filter((t) => {
+        if (!t.summit || !t.piece || t.piece.seat !== seat) return false;
+        const others = state.tiles.filter((o) => o.summit && o.piece && o.piece.seat !== seat && o.id !== t.id);
+        return others.length === 0;
+      }).length * 3;
+    } else if (fid === 'kraken') {
+      gain = state.tiles.filter((t) => t.terrain === 'water' && t.markers.tentacle && t.owner === seat).length;
+    } else if (fid === 'fairy') {
+      gain = state.tiles.filter((t) => t.terrain === 'plains' && t.markers.sparkle && t.owner === seat).length;
+    } else if (fid === 'troll') {
+      gain = state.tiles.filter((t) => t.terrain === 'mountain' && t.markers.pass && t.owner === seat).length * 2;
+    }
+    if (gain > 0) {
+      p.glory += gain;
+      log(state, seat, `Scored +${gain} Glory.`);
+    }
+  }
+
+  function bankDragon(state, seat) {
+    let g = 0;
+    state.tiles.forEach((t) => {
+      if (t.piece && t.piece.subtype === 'hoard' && t.piece.seat === seat) {
+        g += t.piece.gems || 0;
+        t.piece.gems = 0;
+      }
+    });
+    if (g > 0) {
+      state.players[seat].glory += g;
+      log(state, seat, `Banked hoard for +${g} Glory.`);
+    }
+  }
+
+  function checkWin(state) {
+    for (let i = 0; i < state.players.length; i++) {
+      if (state.players[i].glory >= gloryTarget(i, state)) {
+        state.phase = 'over';
+        state.winner = i;
+        return;
+      }
+    }
+  }
+
+  function endTurn(state) {
+    const seat = state.turnSeat;
+    if (state.players[seat].factionId === 'dragon') bankDragon(state, seat);
+    scoreFaction(state, seat);
+    checkWin(state);
+    if (state.phase === 'over') return;
+    state.turn += 1;
+    let next = (seat + 1) % state.players.length;
+    state.turnSeat = next;
+    refreshTurn(state, next);
+  }
+
+  function spendAp(state, n) {
+    if (state.apLeft < n) return false;
+    state.apLeft -= n;
+    return true;
+  }
+
+  function terrainAllowsStructure(fid, terrain, subtype) {
+    if (subtype === 'hoard') return terrain === 'mountain';
+    if (subtype === 'sanctum') return terrain === 'grove';
+    if (subtype === 'outpost') return terrain === 'forest';
+    if (subtype === 'warren') return terrain === 'swamp' || terrain === 'ruins';
+    if (subtype === 'pyre') return terrain === 'plains' || terrain === 'ruins';
+    if (subtype === 'aerie') return terrain === 'mountain';
+    if (subtype === 'pool') return terrain === 'water';
+    if (subtype === 'obelisk') return terrain === 'ruins';
+    if (subtype === 'bridge') return terrain === 'water';
+    return true;
+  }
+
+  function newGame(cfg) {
+    const seed = (cfg && cfg.seed) || (Date.now() & 0x7fffffff);
+    const roster = (cfg && cfg.players && cfg.players.length >= 2) ? cfg.players.slice(0, 4) : null;
+    const count = roster
+      ? roster.length
+      : Math.min(4, Math.max(2, (cfg && cfg.humans) || 2));
+    const names = (cfg && cfg.names) || [];
+    const factionPicks = [];
+    const aiSeats = (cfg && cfg.ai) || [];
+    const state = {
+      v: SAVE_V,
+      seed,
+      phase: 'play',
+      turn: 1,
+      turnSeat: 0,
+      subPhase: 'actions',
+      apLeft: DEFAULT_AP,
+      tiles: [],
+      tileByKey: {},
+      log: [],
+      players: [],
+      selected: null,
+      lastBattle: null,
+    };
+    buildBoard(state, 4);
+    const spawns = spawnCoords(count);
+    for (let i = 0; i < count; i++) {
+      let factionId = roster ? roster[i].factionId : factionPicks[i];
+      if (!factionId || !Factions.byId[factionId] || factionPicks.includes(factionId)) {
+        const pool = Factions.FACTIONS.map((f) => f.id).filter((id) => !factionPicks.includes(id));
+        factionId = pool[rint(state, pool.length)] || Factions.FACTIONS[i % Factions.FACTIONS.length].id;
+      }
+      factionPicks.push(factionId);
+      const def = Factions.byId[factionId];
+      const p = {
+        seat: i,
+        name: (roster && roster[i].name) || names[i] || `Player ${i + 1}`,
+        ai: roster ? !!roster[i].ai : aiSeats.includes(i),
+        factionId,
+        glory: 0,
+        factionState: { riddles: 0, supplies: 2 },
+      };
+      state.players.push(p);
+      let sp = spawns[i];
+      let tile = tileAt(state, sp.q, sp.r);
+      let tries = 0;
+      while ((!tile || tile.terrain === 'water') && tries < 30) {
+        sp = { q: sp.q + 1, r: sp.r };
+        tile = tileAt(state, sp.q, sp.r);
+        tries++;
+      }
+      if (tile) {
+        tile.terrain = tile.terrain === 'water' ? 'plains' : tile.terrain;
+        setOwner(tile, i);
+        const start = def.start || { warriors: 2, structures: 0 };
+        tile.piece = { kind: 'warrior', seat: i };
+        let placed = 1;
+        const adj = neighbors(tile);
+        for (let w = 1; w < start.warriors && adj.length; w++) {
+          const n = adj[w - 1];
+          const nt = tileAt(state, n.q, n.r);
+          if (nt && emptyHex(nt)) {
+            nt.piece = { kind: 'warrior', seat: i };
+            setOwner(nt, i);
+            placed++;
+          }
+        }
+        if (start.structures > 0) {
+          const st = STRUCTURE_BY_FACTION[factionId];
+          const stTile = adj.map((n) => tileAt(state, n.q, n.r)).find((t) => t && emptyHex(t) && terrainAllowsStructure(factionId, t.terrain, st));
+          if (st && stTile) {
+            stTile.piece = { kind: 'structure', seat: i, subtype: st, gems: factionId === 'dragon' ? 2 : 0 };
+            setOwner(stTile, i);
+            if (factionId === 'kraken') stTile.markers.tentacle = true;
+          }
+        }
+      }
+    }
+    markPasses(state);
+    refreshTurn(state, 0);
+    return state;
+  }
+
+  function markPasses(state) {
+    state.tiles.forEach((t) => { delete t.markers.pass; });
+    const mountains = state.tiles.filter((t) => t.terrain === 'mountain');
+    mountains.forEach((m) => {
+      const summits = neighbors(m).filter((n) => {
+        const t = tileAt(state, n.q, n.r);
+        return t && t.summit;
+      });
+      if (summits.length >= 2) m.markers.pass = true;
+    });
+  }
+
+  function waitingOn(state) {
+    if (state.phase !== 'play') return [];
+    return [state.turnSeat];
+  }
+
+  function legal(state, seat, action) {
+    return apply(state, seat, action, true);
+  }
+
+  function apply(state, seat, action, dry) {
+    if (state.phase !== 'play' || seat !== state.turnSeat) return dry ? false : { ok: false, error: 'Not your turn.' };
+    const p = state.players[seat];
+    const fid = p.factionId;
+    const t = action && action.t;
+
+    if (t === 'endTurn') {
+      if (state.subPhase !== 'actions') return dry ? false : { ok: false, error: 'Finish actions first.' };
+      if (!dry) endTurn(state);
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'muster') {
+      if (!spendAp(state, 1) && !dry) return { ok: false, error: 'No action points.' };
+      if (dry) { state.apLeft += 1; }
+      const tile = state.tiles[action.tileId];
+      if (!tile || !emptyHex(tile) || tile.owner !== seat) return dry ? false : { ok: false, error: 'Need empty owned hex.' };
+      if (!ownedAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to your forces.' };
+      if (!dry) {
+        tile.piece = { kind: 'warrior', seat };
+        log(state, seat, 'Mustered a warrior.');
+      }
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'march') {
+      if (!spendAp(state, 1) && !dry) return { ok: false, error: 'No action points.' };
+      if (dry) state.apLeft += 1;
+      const from = state.tiles[action.fromId];
+      const to = state.tiles[action.toId];
+      if (!canMarchTo(state, seat, action.fromId, action.toId)) return dry ? false : { ok: false, error: 'Illegal march.' };
+      if (!dry) {
+        if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
+          const b = battle(state, seat, from, to);
+          if (!b.ok) return b;
+        }
+        from.piece = null;
+        to.piece = { kind: 'warrior', seat };
+        setOwner(to, seat);
+        log(state, seat, 'Marched.');
+      }
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'build') {
+      if (!spendAp(state, 2) && !dry) return { ok: false, error: 'Need 2 AP.' };
+      if (dry) state.apLeft += 2;
+      const subtype = STRUCTURE_BY_FACTION[fid];
+      if (!subtype) return dry ? false : { ok: false, error: 'Your people build no structures.' };
+      const tile = state.tiles[action.tileId];
+      if (!tile || !emptyHex(tile) || tile.owner !== seat) return dry ? false : { ok: false, error: 'Need empty owned hex.' };
+      if (!terrainAllowsStructure(fid, tile.terrain, subtype)) return dry ? false : { ok: false, error: 'Wrong terrain for this build.' };
+      if (!ownedAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to your forces.' };
+      if (!dry) {
+        tile.piece = { kind: 'structure', seat, subtype, gems: 0, shield: 0 };
+        if (subtype === 'pool') tile.markers.tentacle = true;
+        log(state, seat, `Built ${subtype}.`);
+        markPasses(state);
+      }
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'bless_grove' && fid === 'unicorn') {
+      if (!spendAp(state, 1) && !dry) return { ok: false, error: 'No AP.' };
+      if (dry) state.apLeft += 1;
+      const tile = state.tiles[action.tileId];
+      if (!tile || tile.terrain !== 'grove' || tile.owner !== seat) return dry ? false : { ok: false, error: 'Need your grove.' };
+      if (!dry) { tile.markers.blessing = true; log(state, seat, 'Blessed the grove.'); }
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'sparkle' && fid === 'fairy') {
+      if (!spendAp(state, 1) && !dry) return { ok: false, error: 'No AP.' };
+      if (dry) state.apLeft += 1;
+      const tile = state.tiles[action.tileId];
+      if (!tile || tile.terrain !== 'plains' || tile.owner !== seat) return dry ? false : { ok: false, error: 'Need your plains.' };
+      if (!dry) { tile.markers.sparkle = true; log(state, seat, 'Sparkled the meadow.'); }
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'tentacle' && fid === 'kraken') {
+      if (!spendAp(state, 1) && !dry) return { ok: false, error: 'No AP.' };
+      if (dry) state.apLeft += 1;
+      const tile = state.tiles[action.tileId];
+      if (!tile || tile.terrain !== 'water') return dry ? false : { ok: false, error: 'Need water.' };
+      if (!krakenHasTentaclePath(state, seat, tile)) return dry ? false : { ok: false, error: 'Extend from tentacle or pool.' };
+      if (!dry) { tile.markers.tentacle = true; tile.owner = seat; log(state, seat, 'Tentacle spread.'); }
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'kindle' && fid === 'phoenix') {
+      if (!spendAp(state, 1) && !dry) return { ok: false, error: 'No AP.' };
+      if (dry) state.apLeft += 1;
+      const tile = state.tiles[action.tileId];
+      if (!tile || !tile.markers.ash || tile.piece) return dry ? false : { ok: false, error: 'Need ash on empty hex.' };
+      const pyreNear = neighbors(tile).some((n) => {
+        const nt = tileAt(state, n.q, n.r);
+        return nt && nt.piece && nt.piece.subtype === 'pyre' && nt.piece.seat === seat;
+      });
+      if (!pyreNear) return dry ? false : { ok: false, error: 'Pyre must be adjacent.' };
+      if (!dry) {
+        delete tile.markers.ash;
+        tile.piece = { kind: 'warrior', seat };
+        setOwner(tile, seat);
+        log(state, seat, 'Kindled rebirth.');
+      }
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'flame_sweep' && fid === 'dragon') {
+      if (!spendAp(state, 1) && !dry) return { ok: false, error: 'No AP.' };
+      if (dry) state.apLeft += 1;
+      const tile = state.tiles[action.tileId];
+      if (!tile || !tile.piece || tile.piece.kind !== 'structure') return dry ? false : { ok: false, error: 'No structure there.' };
+      const from = state.tiles[action.fromId];
+      if (!from || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Need your adjacent warrior.' };
+      if (!neighbors(from).some((n) => n.q === tile.q && n.r === tile.r)) return dry ? false : { ok: false, error: 'Not adjacent.' };
+      if (!dry) {
+        tile.piece = null;
+        log(state, seat, 'Flame swept a structure.');
+      }
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'smash' && fid === 'troll') {
+      if (!spendAp(state, 1) && !dry) return { ok: false, error: 'No AP.' };
+      if (dry) state.apLeft += 1;
+      const from = state.tiles[action.fromId];
+      const to = state.tiles[action.toId];
+      if (!from || !to || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Select your warrior.' };
+      if (!neighbors(from).some((n) => n.q === to.q && n.r === to.r)) return dry ? false : { ok: false, error: 'Not adjacent.' };
+      if (!to.piece || to.piece.kind !== 'warrior' || to.piece.seat === seat) return dry ? false : { ok: false, error: 'Need enemy warrior.' };
+      if (to.piece && to.piece.kind === 'structure') return dry ? false : { ok: false, error: 'Cannot smash on structure hex.' };
+      if (!dry) {
+        removeWarrior(state, to, seat);
+        log(state, seat, 'Smashed a warrior.');
+      }
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'gleam_rush' && fid === 'unicorn') {
+      if (!spendAp(state, 2) && !dry) return { ok: false, error: 'Need 2 AP.' };
+      if (dry) state.apLeft += 2;
+      const path = action.tileIds || [];
+      if (path.length < 2) return dry ? false : { ok: false, error: 'Need path.' };
+      const start = state.tiles[path[0]];
+      const end = state.tiles[path[path.length - 1]];
+      if (!start || !end || !start.piece || start.piece.seat !== seat) return dry ? false : { ok: false, error: 'Bad start.' };
+      if (path.length > 4) return dry ? false : { ok: false, error: 'Max 3 steps.' };
+      for (let i = 1; i < path.length; i++) {
+        const tile = state.tiles[path[i]];
+        if (!tile || (tile.terrain !== 'forest' && tile.terrain !== 'grove')) return dry ? false : { ok: false, error: 'Forest/grove only.' };
+        if (tile.piece && !(i === path.length - 1 && tile.piece.kind === 'warrior' && tile.piece.seat !== seat)) {
+          if (tile.piece) return dry ? false : { ok: false, error: 'Path blocked.' };
+        }
+      }
+      if (!dry) {
+        start.piece = null;
+        end.piece = { kind: 'warrior', seat };
+        setOwner(end, seat);
+        log(state, seat, 'Gleam rush through the wildwood.');
+      }
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'riddle_payout' && fid === 'sphinx') {
+      const r = p.factionState.riddles || 0;
+      if (r < 3) return dry ? false : { ok: false, error: 'Need 3 Riddle tokens.' };
+      if (!dry) {
+        p.factionState.riddles -= 3;
+        p.glory += 2;
+        log(state, seat, 'Traded riddles for Glory.');
+        checkWin(state);
+      }
+      return dry ? true : { ok: true };
+    }
+
+  if (t === 'arrow_shot' && fid === 'elf') {
+      if (!spendAp(state, 1) && !dry) return { ok: false, error: 'No AP.' };
+      if (dry) state.apLeft += 1;
+      const from = state.tiles[action.fromId];
+      const to = state.tiles[action.toId];
+      if (!from || !to || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your warrior.' };
+      if (axialDist(from, to) !== 2) return dry ? false : { ok: false, error: 'Two hexes away.' };
+      if (!to.piece || to.piece.kind !== 'warrior' || to.piece.seat === seat) return dry ? false : { ok: false, error: 'Enemy warrior at range.' };
+      if (to.piece.kind === 'structure') return dry ? false : { ok: false, error: 'Cannot shoot structure hex.' };
+      if (!dry) {
+        removeWarrior(state, to, seat);
+        log(state, seat, 'Arrow found its mark.');
+      }
+      return dry ? true : { ok: true };
+    }
+
+    return dry ? false : { ok: false, error: 'Unknown action.' };
+  }
+
+  function actionsFor(state, seat) {
+    const acts = [{ t: 'endTurn' }];
+    if (state.phase !== 'play' || seat !== state.turnSeat) return acts;
+    const p = state.players[seat];
+    const fid = p.factionId;
+    if (state.apLeft > 0) {
+      acts.push({ t: 'muster', tileId: -1 });
+      acts.push({ t: 'march', fromId: -1, toId: -1 });
+      if (STRUCTURE_BY_FACTION[fid]) acts.push({ t: 'build', tileId: -1 });
+    }
+    if (fid === 'unicorn' && state.apLeft >= 1) acts.push({ t: 'bless_grove', tileId: -1 });
+    if (fid === 'fairy' && state.apLeft >= 1) acts.push({ t: 'sparkle', tileId: -1 });
+    if (fid === 'kraken' && state.apLeft >= 1) acts.push({ t: 'tentacle', tileId: -1 });
+    if (fid === 'phoenix' && state.apLeft >= 1) acts.push({ t: 'kindle', tileId: -1 });
+    if (fid === 'dragon' && state.apLeft >= 1) acts.push({ t: 'flame_sweep', fromId: -1, tileId: -1 });
+    if (fid === 'troll' && state.apLeft >= 1) acts.push({ t: 'smash', fromId: -1, toId: -1 });
+    if (fid === 'unicorn' && state.apLeft >= 2) acts.push({ t: 'gleam_rush', tileIds: [] });
+    if (fid === 'elf' && state.apLeft >= 1) acts.push({ t: 'arrow_shot', fromId: -1, toId: -1 });
+    if (fid === 'sphinx' && (p.factionState.riddles || 0) >= 3) acts.push({ t: 'riddle_payout' });
+    return acts;
+  }
+
+  function aiChoose(state, seat) {
+    if (state.apLeft > 0) {
+      for (const tile of state.tiles) {
+        if (tile.owner === seat && emptyHex(tile) && ownedAdjacent(state, seat, tile)) {
+          if (legal(state, seat, { t: 'muster', tileId: tile.id })) return { t: 'muster', tileId: tile.id };
+        }
+      }
+      for (const from of state.tiles) {
+        if (!from.piece || from.piece.kind !== 'warrior' || from.piece.seat !== seat) continue;
+        for (const n of neighbors(from)) {
+          const to = tileAt(state, n.q, n.r);
+          if (to && canMarchTo(state, seat, from.id, to.id)) {
+            return { t: 'march', fromId: from.id, toId: to.id };
+          }
+        }
+      }
+    }
+    return { t: 'endTurn' };
+  }
+
+  function runComputers(state, maxSteps = 80) {
+    for (let k = 0; k < maxSteps && state.phase !== 'over'; k++) {
+      const w = waitingOn(state);
+      const seat = w[0];
+      if (seat == null || !state.players[seat].ai) return;
+      const a = aiChoose(state, seat);
+      apply(state, seat, a);
+    }
+  }
+
+  const api = {
+    SAVE_V,
+    GLORY_MAX,
+    TERRAINS,
+    GLORY_TARGET,
+    STRUCTURE_BY_FACTION,
+    newGame,
+    legal,
+    apply,
+    waitingOn,
+    actionsFor,
+    aiChoose,
+    runComputers,
+    factionDef,
+    gloryTarget,
+    tileAt,
+    neighbors,
+    axialDist,
+    canMarchTo,
+    emptyHex,
+  };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.MythvaleEngine = api;
+})(typeof window !== 'undefined' ? window : globalThis);

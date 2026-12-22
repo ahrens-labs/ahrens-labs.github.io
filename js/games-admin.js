@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const ADMIN_EMAIL = 'calebahrens2011@gmail.com';
-  const ADMIN_ONLY_PAGES = ['whiteout', 'lotr', 'varsity'];
+  const ADMIN_ONLY_PAGES = ['whiteout', 'mythvale', 'varsity'];
 
   function isAdmin() {
     try {

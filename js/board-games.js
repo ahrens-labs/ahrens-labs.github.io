@@ -10,7 +10,7 @@
     heroes: { name: 'Hero League', icon: '🦸', page: '/heroes.html', img: '/img/heroes/cover.webp?v=2', logo: '/img/heroes-favicon-128.png?v=3' },
     masquerade: { name: 'The Masquerade Court', icon: '🎭', page: '/masquerade.html', img: '/img/masquerade/cover.webp?v=2', logo: '/img/masquerade-favicon-128.png?v=3' },
     whiteout: { name: 'Whiteout Station', icon: '❄️', page: '/whiteout.html', img: '/img/whiteout/cover.webp', logo: '/img/whiteout-favicon-96.png?v=1', adminOnly: true },
-    lotr: { name: 'Journey to Mount Doom', icon: '🌋', page: '/lotr', img: '/img/lotr/cover.webp?v=2', logo: '/img/lotr-favicon-96.png?v=2', adminOnly: true },
+    mythvale: { name: 'Mythvale', icon: '🐉', page: '/mythvale', img: '/img/mythvale/cover.svg', logo: '/img/mythvale/cover.svg', adminOnly: true },
     varsity: { name: 'Varsity Cup', icon: '🏆', page: '/varsity', img: '/img/varsity/cover.webp?v=4', logo: '/img/varsity-logo.png?v=4', adminOnly: true },
   };
   const isAdmin = () => (window.AhrensGamesAdmin && window.AhrensGamesAdmin.isAdmin)
@@ -144,20 +144,19 @@
       && !BS.getLocal('atlantis', atl.gid) && !BS.list('atlantis').some((m) => m.id === atl.gid)) {
       BS.put('atlantis', atl.gid, atl, { mode: atl.mode, level: atl.level, names: atlS.players.map((p) => p.name), round: atlS.tide, rounds: 10, moved: true });
     }
-    const lotr = read('lotr.save');
-    const lotrS = lotr && lotr.state;
-    if (lotrS && lotrS.phase !== 'over' && lotr.moved !== false) {
-      const gid = lotr.gid || randomId('lr');
-      lotr.gid = gid;
-      try { localStorage.setItem('lotr.save', JSON.stringify(lotr)); } catch { /* ignore */ }
-      if (!BS.getLocal('lotr', gid) && !BS.list('lotr').some((m) => m.id === gid)) {
-        const humans = (lotrS.players || []).filter((p) => p && !p.ai).length;
-        BS.put('lotr', gid, lotr, {
+    const mythvale = read('mythvale.save');
+    const mvS = mythvale && mythvale.state;
+    if (mvS && mvS.phase !== 'over' && mythvale.moved !== false) {
+      const gid = mythvale.gid || randomId('mv');
+      mythvale.gid = gid;
+      try { localStorage.setItem('mythvale.save', JSON.stringify(mythvale)); } catch { /* ignore */ }
+      if (!BS.getLocal('mythvale', gid) && !BS.list('mythvale').some((m) => m.id === gid)) {
+        const humans = (mvS.players || []).filter((p) => p && !p.ai).length;
+        BS.put('mythvale', gid, mythvale, {
           mode: humans > 1 ? 'local' : 'ai',
-          level: lotrS.diff,
-          names: (lotrS.players || []).map((p) => p.name),
-          round: (lotrS.stage || 0) + 1,
-          rounds: 12,
+          names: (mvS.players || []).map((p) => p.name),
+          round: mvS.turn || 1,
+          rounds: 30,
           moved: true,
         });
       }
@@ -200,8 +199,8 @@
               ? `Plaza ${s.round || 0} of ${s.rounds || 12}`
               : m.game === 'masquerade'
                 ? `Top Favor ⭐${s.favor || 0} of 7`
-                : m.game === 'lotr'
-                  ? `Stage ${r} of ${s.rounds || 12}${s.level ? ` · ${s.level}` : ''}`
+                : m.game === 'mythvale'
+                  ? `Turn ${r}${s.rounds ? ` of ~${s.rounds}` : ''}`
                   : m.game === 'varsity'
                     ? `Week ${r} of ${s.rounds || 12}`
                     : m.game === 'trifangx'

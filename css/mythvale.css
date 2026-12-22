@@ -1,0 +1,143 @@
+:root {
+  --mv-frame: #4a2f6e;
+  --mv-frame-2: #1a0f2e;
+  --mv-accent: #c9a227;
+  --mv-accent-soft: rgba(201, 162, 39, 0.35);
+  --mv-line: #e8d4a8;
+  --ink: #1a1028;
+  --parchment: #f5ecd8;
+  --t-plains: #c8d68a;
+  --t-forest: #3d7a4a;
+  --t-mountain: #8a8a96;
+  --t-water: #3a8fbd;
+  --t-swamp: #4a6b4a;
+  --t-ruins: #9a7a5a;
+  --t-grove: #6bab6b;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  font: 500 16px/1.45 "Fredoka", system-ui, var(--ahrens-ui-font), sans-serif;
+  background:
+    radial-gradient(ellipse at 30% 0%, rgba(155, 89, 182, 0.22), transparent 55%),
+    linear-gradient(180deg, #0d0818 0%, #1a0f2e 45%, #120a20 100%);
+}
+.display { font-family: "Lilita One", "Fredoka", sans-serif, var(--ahrens-ui-font); font-weight: 400; letter-spacing: 0.02em; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+  padding: 0.65rem 1.1rem; border: 0; border-radius: 12px; cursor: pointer;
+  font: 700 0.98rem/1.1 "Fredoka", system-ui, var(--ahrens-ui-font), sans-serif; color: #fff8e8;
+  background: linear-gradient(180deg, #6b3fa8, #3d2066); box-shadow: 0 3px 0 #1a0f2e;
+}
+.btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.btn.big { padding: 0.85rem 1.35rem; font-size: 1.08rem; }
+.btn.ghost { background: rgba(255, 248, 232, 0.12); color: #fff6e2; box-shadow: inset 0 0 0 1.5px rgba(255, 236, 200, 0.35); }
+.btn.sm { padding: 0.4rem 0.75rem; font-size: 0.88rem; border-radius: 10px; }
+.btn.on { box-shadow: 0 0 0 3px var(--mv-accent), 0 3px 0 #1a0f2e; }
+.btn:disabled { opacity: 0.55; cursor: wait; transform: none; }
+.panel, .setup-card {
+  background: linear-gradient(165deg, #fff8e8, var(--parchment));
+  box-shadow: 0 0 0 3px var(--mv-frame), 0 12px 28px rgba(0, 0, 0, 0.4);
+  color: var(--ink);
+}
+.toasts { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 80; display: grid; gap: 8px; width: min(420px, 92vw); pointer-events: none; }
+.toast { pointer-events: none; padding: 0.75rem 1rem; border-radius: 12px; background: #1a0f2e; color: #fff6e2; box-shadow: 0 8px 24px rgba(0,0,0,.4); font-weight: 600; }
+
+.mv-app { max-width: 1100px; margin: 0 auto; padding: 12px 14px 48px; }
+.mv-play { display: grid; gap: 12px; }
+@media (min-width: 900px) {
+  .mv-play { grid-template-columns: 1fr min(320px, 34vw); align-items: start; }
+}
+.mv-meters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.meter {
+  flex: 1 1 120px; padding: 0.55rem 0.7rem; border-radius: 12px; background: rgba(255, 248, 232, 0.92);
+  box-shadow: inset 0 0 0 2px rgba(74, 47, 110, 0.35); color: var(--ink);
+}
+.meter b { display: block; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
+.meter span { font: 800 1.25rem/1.1 "Lilita One", var(--ahrens-ui-font), sans-serif; }
+
+.mv-board-wrap {
+  border-radius: 18px; overflow: auto; max-height: min(72vh, 640px);
+  background: linear-gradient(165deg, #2a1840, #120a20);
+  box-shadow: 0 0 0 4px var(--mv-frame), 0 0 0 7px var(--mv-frame-2), 0 16px 36px rgba(0,0,0,.5);
+}
+.mv-board { display: block; margin: 0 auto; touch-action: manipulation; }
+.mv-hex {
+  stroke: rgba(20, 10, 30, 0.55); stroke-width: 1.5;
+  cursor: pointer; transition: filter 0.12s, stroke-width 0.12s;
+}
+.mv-hex:hover { filter: brightness(1.08); }
+.mv-hex.hl { stroke: var(--mv-accent); stroke-width: 3; filter: brightness(1.12); }
+.mv-hex.sel { stroke: #fff; stroke-width: 3; }
+.mv-hex.owned { stroke-width: 2.5; }
+
+.mv-piece { font-size: 14px; font-weight: 800; pointer-events: none; user-select: none; }
+.mv-marker { font-size: 9px; fill: #f5e6b8; opacity: 0.9; }
+
+.mv-side { display: grid; gap: 10px; }
+.mv-faction-card {
+  padding: 0.85rem 1rem; border-radius: 14px; background: rgba(255, 248, 232, 0.95);
+  box-shadow: inset 0 0 0 2px rgba(74, 47, 110, 0.3);
+}
+.mv-faction-card h3 { margin: 0 0 0.35rem; font-size: 1.15rem; }
+.mv-faction-card .tag { font-size: 0.88rem; opacity: 0.85; margin-bottom: 0.5rem; }
+.mv-faction-card ul { margin: 0.35rem 0 0; padding-left: 1.1rem; font-size: 0.82rem; }
+.mv-faction-card li { margin-bottom: 0.25rem; }
+
+.mv-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.mv-play-panel {
+  padding: 0.85rem 1rem; border-radius: 14px; background: rgba(255, 248, 232, 0.95);
+  box-shadow: inset 0 0 0 2px rgba(74, 47, 110, 0.3);
+}
+.mv-play-panel h2 { margin: 0 0 0.35rem; font-size: 1.2rem; }
+.blurb { margin: 0 0 0.65rem; font-size: 0.94rem; }
+.blurb.muted { opacity: 0.75; }
+.hint { font-size: 0.82rem; opacity: 0.8; margin: 0.35rem 0; }
+
+.mv-roster { display: grid; gap: 6px; }
+.mv-seat {
+  display: flex; align-items: center; gap: 8px; padding: 0.45rem 0.6rem; border-radius: 10px;
+  background: rgba(255,255,255,0.5); font-size: 0.88rem;
+}
+.mv-seat.on { box-shadow: inset 0 0 0 2px var(--mv-accent); background: rgba(255,248,232,0.95); }
+.mv-seat .glory-bar {
+  flex: 1; height: 8px; border-radius: 6px; background: rgba(0,0,0,0.1); overflow: hidden;
+}
+.mv-seat .glory-bar i {
+  display: block; height: 100%; background: linear-gradient(90deg, #c9a227, #e8c84a); border-radius: 6px;
+}
+
+.log-box {
+  padding: 0.65rem 0.85rem; border-radius: 12px; background: rgba(0,0,0,0.25); color: #f0e6d0;
+  font-size: 0.8rem; max-height: 160px; overflow: auto;
+}
+.log-box ul { margin: 0.35rem 0 0; padding-left: 1.1rem; }
+
+.faction-pick-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 0.5rem 0 0.75rem;
+}
+.faction-pick {
+  text-align: left; padding: 0.55rem 0.65rem; border-radius: 12px; border: 2px solid transparent;
+  background: rgba(255,255,255,0.65); cursor: pointer; font: inherit;
+}
+.faction-pick.on { border-color: var(--mv-accent); background: #fff8e8; }
+.faction-pick.taken { opacity: 0.45; cursor: not-allowed; }
+.faction-pick .ico { font-size: 1.4rem; }
+.faction-pick b { display: block; font-size: 0.92rem; }
+.faction-pick small { display: block; font-size: 0.72rem; opacity: 0.8; line-height: 1.2; }
+
+.seat-faction-row { margin-bottom: 0.65rem; }
+.seat-faction-row > b { display: block; margin-bottom: 0.35rem; font-size: 0.9rem; }
+
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button {
+  padding: 0.4rem 0.75rem; border-radius: 10px; border: 2px solid rgba(74,47,110,0.35);
+  background: #fff8e8; cursor: pointer; font: 700 0.9rem "Fredoka", sans-serif;
+}
+.seg button.on { border-color: var(--mv-accent); background: #fff; }
+
+@media (max-width: 600px) {
+  .mv-board-wrap { max-height: 55vh; }
+}

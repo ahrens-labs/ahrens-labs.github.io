@@ -1,0 +1,717 @@
+// Mythvale — hex map UI (setup, factions, hotseat, saves).
+(() => {
+  'use strict';
+  const E = window.MythvaleEngine;
+  const F = window.MythvaleFactions;
+  const app = document.querySelector('#app');
+  const SAVE_KEY = 'mythvale.save';
+  const HEX_R = 17;
+  const read = (k) => {
+    try { return localStorage.getItem(k); } catch { return null; }
+  };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const $ = (sel, r = document) => r.querySelector(sel);
+
+  const topRow = (extra = '') =>
+    `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby">← <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${extra}</div>`;
+
+  function playTopbar() {
+    const s = G.state;
+  const active = s.players[s.turnSeat];
+  const fac = F.byId[active?.factionId];
+    return `<header class="topbar">
+      <div class="brand">
+        <img src="/img/mythvale/cover.svg" alt="" class="brand-logo" width="46" height="46">
+        <div><h1 class="display">Mythvale</h1><small>Turn ${s.turn} · ${esc(active?.name || '—')}</small></div>
+      </div>
+      <div class="top-mid"><div class="top-chips"><span class="chip">${fac ? `${fac.icon} ${esc(fac.name)}` : '—'} acts</span><span class="chip">${s.apLeft} AP left</span></div></div>
+      <div class="top-actions">
+        <button type="button" class="btn ghost sm" data-act="home" title="Return to setup">✨<span class="bt"> New game</span></button>
+        <a class="btn ghost sm" href="/settings" title="Ahrens Games settings">⚙️<span class="bt"> Settings</span></a>
+        <a class="btn ghost sm" href="/" title="Back to the game lobby"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""><span class="bt"> Lobby</span></a>
+      </div>
+    </header>`;
+  }
+
+  async function askLeaveSetup() {
+    return window.GamesConfirm.ask({
+      title: 'Return to setup?',
+      message: 'Leave this match and go back to the setup screen?',
+      okLabel: 'Leave',
+      cancelLabel: 'Keep playing',
+    });
+  }
+
+  function heroHtml(withTagline) {
+    return `${topRow()}
+      <div class="gh-hero">
+        <img src="/img/mythvale/cover.svg" alt="Mythvale: golden map tiles under a twilight sky" class="gh-hero-img" onerror="this.style.background='#1a0f2e'">
+        <div class="gh-shade"></div>
+        <div class="gh-title"><h1 class="display">Mythvale</h1>${withTagline ? '<p>Choose a mythical people, spread across the wild map, and race to Glory. Each creature scores and fights in its own way — long turns, one warrior or structure per tile.</p>' : ''}</div>
+      </div>`;
+  }
+
+  function gate(html) {
+    app.innerHTML = `<div class="setup gh">${heroHtml(false)}<div class="setup-card gh-card panel ol-gate">${html}</div></div>`;
+  }
+  if (!read('ahrenslabs_sessionId')) {
+    const back = encodeURIComponent(location.pathname.replace(/^\//, '') + location.search);
+    gate(`<h2>🔒 Sign in to play</h2><a class="btn big" href="/account.html?return=${back}">Log in or sign up</a>`);
+    return;
+  }
+  const isAdmin = window.AhrensGamesAdmin && window.AhrensGamesAdmin.isAdmin
+    ? window.AhrensGamesAdmin.isAdmin()
+    : (read('ahrenslabs_email') || '').trim().toLowerCase() === 'calebahrens2011@gmail.com';
+  if (!isAdmin) {
+    gate('<h2>This game is in private testing</h2><a class="btn big" href="/">Back to Ahrens Games</a>');
+    return;
+  }
+
+  let G = null;
+  let ui = { tool: null, fromId: null };
+  let setup = {
+    mode: 'ai',
+    rivalCount: 1,
+    playerCount: 2,
+    seats: [
+      { name: (read('ahrenslabs_username') || 'You').slice(0, 18), factionId: 'dragon' },
+      { name: 'Player 2', factionId: 'elf' },
+      { name: 'Player 3', factionId: 'goblin' },
+      { name: 'Player 4', factionId: 'unicorn' },
+    ],
+  };
+
+  function newId() {
+    return Array.from({ length: 12 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 36)]).join('');
+  }
+
+  const validSave = (g) => g && g.state && g.state.v === E.SAVE_V && g.mode === 'local' && g.state.phase !== 'over';
+  const lastStatus = (gid) => (gid && window.BoardSaves ? window.BoardSaves.status('mythvale', gid) : 'here');
+  function loadSave() {
+    try {
+      const g = JSON.parse(read(SAVE_KEY) || 'null');
+      return validSave(g) && lastStatus(g.gid) === 'here' ? g : null;
+    } catch {
+      return null;
+    }
+  }
+  function keepInSaves(data) {
+    const BS = window.BoardSaves;
+    if (!BS || !data || data.mode !== 'local') return;
+    const s = data.state;
+    if (s.phase === 'over') {
+      if (BS.list('mythvale').some((m) => m.id === data.gid)) BS.remove('mythvale', data.gid);
+      return;
+    }
+    if (data.moved === false) return;
+    const humans = (s.players || []).filter((p) => p && !p.ai).length;
+    BS.put('mythvale', data.gid, data, {
+      mode: humans > 1 ? 'local' : 'ai',
+      names: (s.players || []).map((p) => p.name),
+      round: s.turn || 1,
+      rounds: 30,
+      moved: true,
+    });
+  }
+  function save() {
+    if (!G || G.mode !== 'local') return;
+    G.gid = G.gid || newId();
+    const data = { mode: 'local', state: G.state, gid: G.gid, moved: G.moved !== false };
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* ignore */ }
+    keepInSaves(data);
+  }
+  addEventListener('boardsaves:removed', (e) => {
+    if (G && G.gid && e.detail.some((m) => m.game === 'mythvale' && m.id === G.gid)) {
+      toast('This game was removed from Your games on another device, so it won’t be saved any more.');
+    }
+  });
+
+  function toast(html, ms = 3200) {
+    let box = $('.toasts');
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'toasts';
+      box.setAttribute('aria-live', 'polite');
+      document.body.appendChild(box);
+    }
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = html;
+    box.appendChild(t);
+    setTimeout(() => t.remove(), ms);
+  }
+
+  function playSeat() {
+    const w = E.waitingOn(G.state);
+    if (w.length) return w[0];
+    const h = G.state.players.findIndex((p) => !p.ai);
+    return h >= 0 ? h : 0;
+  }
+
+  function runAiTurns() {
+    E.runComputers(G.state, 120);
+  }
+
+  function act(a) {
+    const seat = playSeat();
+    const r = E.apply(G.state, seat, a);
+    if (!r.ok) {
+      toast(esc(r.error || 'Not allowed.'));
+      return false;
+    }
+    G.moved = true;
+    ui = { tool: null, fromId: null };
+    runAiTurns();
+    save();
+    render();
+    return true;
+  }
+
+  function hexPixel(q, r) {
+    const x = HEX_R * (Math.sqrt(3) * q + (Math.sqrt(3) / 2) * r);
+    const y = HEX_R * 1.5 * r;
+    return { x, y };
+  }
+
+  function hexCorners(cx, cy, rad) {
+    const pts = [];
+    for (let i = 0; i < 6; i++) {
+      const ang = (Math.PI / 180) * (60 * i - 30);
+      pts.push(`${(cx + rad * Math.cos(ang)).toFixed(1)},${(cy + rad * Math.sin(ang)).toFixed(1)}`);
+    }
+    return pts.join(' ');
+  }
+
+  function terrainFill(t) {
+    const m = {
+      plains: 'var(--t-plains)',
+      forest: 'var(--t-forest)',
+      mountain: 'var(--t-mountain)',
+      water: 'var(--t-water)',
+      swamp: 'var(--t-swamp)',
+      ruins: 'var(--t-ruins)',
+      grove: 'var(--t-grove)',
+    };
+    return m[t] || '#888';
+  }
+
+  function pieceLabel(tile, state) {
+    if (!tile.piece) return '';
+    const p = tile.piece;
+    const pl = state.players[p.seat];
+    const fac = F.byId[pl?.factionId];
+    if (p.kind === 'structure') {
+      const sub = p.subtype === 'hoard' && p.gems ? `💎${p.gems}` : '🏛';
+      return sub;
+    }
+    return fac?.icon || '⚔️';
+  }
+
+  function markerText(tile) {
+    const bits = [];
+    if (tile.markers.blessing) bits.push('✦');
+    if (tile.markers.sparkle) bits.push('✨');
+    if (tile.markers.ash) bits.push('🌑');
+    if (tile.markers.tentacle) bits.push('〜');
+    if (tile.summit) bits.push('▲');
+    if (tile.markers.pass) bits.push('⛰');
+    return bits.join('');
+  }
+
+  function tileHighlights(state, seat) {
+    const hl = new Set();
+    const sel = ui.fromId;
+    if (ui.tool === 'march' && sel != null) {
+      const from = state.tiles[sel];
+      if (from) {
+        E.neighbors(from).forEach((n) => {
+          const t = E.tileAt(state, n.q, n.r);
+          if (t && E.canMarchTo(state, seat, sel, t.id)) hl.add(t.id);
+        });
+      }
+    }
+    if (ui.tool === 'muster') {
+      state.tiles.forEach((t) => {
+        if (t.owner === seat && E.emptyHex(t) && E.neighbors(t).some((n) => {
+          const nt = E.tileAt(state, n.q, n.r);
+          return nt && ((nt.piece && nt.piece.seat === seat) || nt.owner === seat);
+        })) {
+          if (E.legal(state, seat, { t: 'muster', tileId: t.id })) hl.add(t.id);
+        }
+      });
+    }
+    if (ui.tool === 'build') {
+      const fid = state.players[seat].factionId;
+      const sub = E.STRUCTURE_BY_FACTION[fid];
+      if (sub) {
+        state.tiles.forEach((t) => {
+          if (E.legal(state, seat, { t: 'build', tileId: t.id })) hl.add(t.id);
+        });
+      }
+    }
+    const specials = {
+      bless_grove: 'bless_grove',
+      sparkle: 'sparkle',
+      tentacle: 'tentacle',
+      kindle: 'kindle',
+    };
+    if (specials[ui.tool]) {
+      state.tiles.forEach((t) => {
+        if (E.legal(state, seat, { t: ui.tool, tileId: t.id })) hl.add(t.id);
+      });
+    }
+    if (ui.tool === 'flame_sweep' && sel != null) {
+      E.neighbors(state.tiles[sel]).forEach((n) => {
+        const t = E.tileAt(state, n.q, n.r);
+        if (t && E.legal(state, seat, { t: 'flame_sweep', fromId: sel, tileId: t.id })) hl.add(t.id);
+      });
+    }
+    if (ui.tool === 'smash' && sel != null) {
+      E.neighbors(state.tiles[sel]).forEach((n) => {
+        const t = E.tileAt(state, n.q, n.r);
+        if (t && E.legal(state, seat, { t: 'smash', fromId: sel, toId: t.id })) hl.add(t.id);
+      });
+    }
+    if (ui.tool === 'arrow_shot' && sel != null) {
+      const from = state.tiles[sel];
+      state.tiles.forEach((t) => {
+        if (E.axialDist(from, t) === 2 && E.legal(state, seat, { t: 'arrow_shot', fromId: sel, toId: t.id })) hl.add(t.id);
+      });
+    }
+    return hl;
+  }
+
+  function renderBoardSvg(state, seat) {
+    const hl = tileHighlights(state, seat);
+    const coords = state.tiles.map((t) => hexPixel(t.q, t.r));
+    let minX = Infinity; let minY = Infinity; let maxX = -Infinity; let maxY = -Infinity;
+    coords.forEach(({ x, y }) => {
+      minX = Math.min(minX, x); minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+    });
+    const pad = HEX_R * 2.2;
+    const w = maxX - minX + pad * 2;
+    const h = maxY - minY + pad * 2;
+    const ox = -minX + pad;
+    const oy = -minY + pad;
+
+    const hexes = state.tiles.map((tile, i) => {
+      const { x, y } = coords[i];
+      const cx = x + ox;
+      const cy = y + oy;
+      const owner = tile.owner;
+      const fac = owner != null ? F.byId[state.players[owner]?.factionId] : null;
+      const stroke = fac ? fac.color : 'rgba(30,20,40,0.5)';
+      const cls = [
+        'mv-hex',
+        hl.has(tile.id) ? 'hl' : '',
+        ui.fromId === tile.id ? 'sel' : '',
+        tile.owner != null ? 'owned' : '',
+      ].filter(Boolean).join(' ');
+      const label = pieceLabel(tile, state);
+      const mk = markerText(tile);
+      return `<g class="hex-g" data-tile="${tile.id}">
+        <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainFill(tile.terrain)}" data-tile="${tile.id}" stroke="${stroke}"/>
+        ${label ? `<text class="mv-piece" x="${cx}" y="${cy + 5}" text-anchor="middle">${label}</text>` : ''}
+        ${mk ? `<text class="mv-marker" x="${cx}" y="${cy - 10}" text-anchor="middle">${mk}</text>` : ''}
+      </g>`;
+    }).join('');
+    return `<svg class="mv-board" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="${Math.min(720, w)}" height="${Math.min(520, h)}" role="img" aria-label="Mythvale map">${hexes}</svg>`;
+  }
+
+  function specialButtons(seat, s) {
+    const p = s.players[seat];
+    const fid = p.factionId;
+    const btns = [];
+    if (fid === 'unicorn') btns.push({ tool: 'bless_grove', label: 'Bless grove (1 AP)' });
+    if (fid === 'fairy') btns.push({ tool: 'sparkle', label: 'Sparkle meadow (1 AP)' });
+    if (fid === 'kraken') btns.push({ tool: 'tentacle', label: 'Spread tentacle (1 AP)' });
+    if (fid === 'phoenix') btns.push({ tool: 'kindle', label: 'Kindle ash (1 AP)' });
+    if (fid === 'dragon') btns.push({ tool: 'flame_sweep', label: 'Flame sweep (1 AP)' });
+    if (fid === 'troll') btns.push({ tool: 'smash', label: 'Smash (1 AP)' });
+    if (fid === 'elf') btns.push({ tool: 'arrow_shot', label: 'Arrow shot (1 AP)' });
+    if (fid === 'sphinx' && (p.factionState.riddles || 0) >= 3) {
+      btns.push({ act: { t: 'riddle_payout' }, label: 'Trade 3 riddles → 2 Glory' });
+    }
+    return btns;
+  }
+
+  function factionCard(seat) {
+    const p = G.state.players[seat];
+    const fac = F.byId[p.factionId];
+    if (!fac) return '';
+    const tgt = E.gloryTarget(seat, G.state);
+    return `<p class="tag">${esc(fac.tagline)}</p>
+      <p><b>Glory:</b> ${p.glory} / ${tgt}</p>
+      <p><b>Turn:</b> ${esc(fac.turn)}</p>
+      <p><b>Scoring:</b> ${esc(fac.scoring)}</p>
+      <ul>${fac.unique.map((u) => `<li>${esc(u)}</li>`).join('')}</ul>
+      ${p.factionId === 'sphinx' ? `<p class="hint">Riddle tokens: ${p.factionState.riddles || 0}</p>` : ''}`;
+  }
+
+  function rosterHtml() {
+    return G.state.players.map((p, i) => {
+      const fac = F.byId[p.factionId];
+      const tgt = E.gloryTarget(i, G.state);
+      const pct = Math.min(100, Math.round((p.glory / tgt) * 100));
+      const on = i === G.state.turnSeat && G.state.phase !== 'over' ? ' on' : '';
+      return `<div class="mv-seat${on}" style="--fc:${fac?.color || '#888'}">
+        <span>${fac?.icon || '?'}</span>
+        <span>${esc(p.name)}${p.ai ? ' · AI' : ''}</span>
+        <span class="glory-bar" title="${p.glory}/${tgt} Glory"><i style="width:${pct}%"></i></span>
+        <b>${p.glory}</b>
+      </div>`;
+    }).join('');
+  }
+
+  function phaseBlurb(seat) {
+    const s = G.state;
+    if (s.phase === 'over') {
+      const w = s.players[s.winner];
+      const fac = F.byId[w.factionId];
+      return `${fac?.icon || ''} <b>${esc(w.name)}</b> claims the vale with ${w.glory} Glory!`;
+    }
+    const p = s.players[seat];
+    if (p?.ai) return 'Computer is thinking…';
+    if (ui.tool === 'march') {
+      return ui.fromId == null
+        ? 'March (1 AP): tap one of your warriors, then a highlighted hex.'
+        : 'Tap a destination hex to march (battle if occupied).';
+    }
+    if (ui.tool === 'muster') return 'Muster (1 AP): tap a highlighted empty hex you own.';
+    if (ui.tool === 'build') return 'Build (2 AP): tap a highlighted hex for your structure.';
+    if (ui.tool) return `Using <b>${esc(ui.tool.replace(/_/g, ' '))}</b> — tap a highlighted hex.`;
+    return 'Spend action points with the tools below, then end your turn to score and pass.';
+  }
+
+  function onHexClick(tileId) {
+    const seat = playSeat();
+    const p = G.state.players[seat];
+    if (G.state.phase === 'over' || !p || p.ai) return;
+    const tile = G.state.tiles[tileId];
+
+    if (!ui.tool) {
+      ui.fromId = tileId;
+      render();
+      return;
+    }
+
+    if (ui.tool === 'march') {
+      if (ui.fromId == null) {
+        if (tile.piece && tile.piece.kind === 'warrior' && tile.piece.seat === seat) ui.fromId = tileId;
+        else toast('Select one of your warriors first.');
+        render();
+        return;
+      }
+      act({ t: 'march', fromId: ui.fromId, toId: tileId });
+      return;
+    }
+
+    if (ui.tool === 'muster') {
+      act({ t: 'muster', tileId });
+      return;
+    }
+    if (ui.tool === 'build') {
+      act({ t: 'build', tileId });
+      return;
+    }
+    if (['bless_grove', 'sparkle', 'tentacle', 'kindle'].includes(ui.tool)) {
+      act({ t: ui.tool, tileId });
+      return;
+    }
+    if (ui.tool === 'flame_sweep') {
+      if (ui.fromId == null) {
+        if (tile.piece && tile.piece.seat === seat) ui.fromId = tileId;
+        else toast('Select your warrior adjacent to a structure.');
+        render();
+        return;
+      }
+      act({ t: 'flame_sweep', fromId: ui.fromId, tileId });
+      return;
+    }
+    if (ui.tool === 'smash') {
+      if (ui.fromId == null) {
+        if (tile.piece && tile.piece.seat === seat) ui.fromId = tileId;
+        render();
+        return;
+      }
+      act({ t: 'smash', fromId: ui.fromId, toId: tileId });
+      return;
+    }
+    if (ui.tool === 'arrow_shot') {
+      if (ui.fromId == null) {
+        if (tile.piece && tile.piece.seat === seat) ui.fromId = tileId;
+        render();
+        return;
+      }
+      act({ t: 'arrow_shot', fromId: ui.fromId, toId: tileId });
+      return;
+    }
+  }
+
+  function renderPlay() {
+    const s = G.state;
+    const seat = playSeat();
+    const p = s.players[seat];
+    const fac = F.byId[p?.factionId];
+    const waitAi = p && p.ai && s.phase !== 'over';
+    const specials = s.phase === 'over' ? [] : specialButtons(seat, s);
+
+    const toolRow = s.phase === 'over' ? '' : `<div class="mv-actions">
+      <button type="button" class="btn sm${ui.tool === 'march' ? ' on' : ''}" data-tool="march">March</button>
+      <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster">Muster</button>
+      ${E.STRUCTURE_BY_FACTION[p?.factionId] ? `<button type="button" class="btn sm${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build</button>` : ''}
+      ${specials.map((b) => (b.tool
+        ? `<button type="button" class="btn sm${ui.tool === b.tool ? ' on' : ''}" data-tool="${b.tool}">${esc(b.label)}</button>`
+        : `<button type="button" class="btn sm" data-act-key="riddle">${esc(b.label)}</button>`
+      )).join('')}
+      <button type="button" class="btn sm ghost" data-tool="">Clear tool</button>
+      <button type="button" class="btn sm" data-act-key="end">End turn</button>
+    </div>`;
+
+    const body = s.phase === 'over'
+      ? `<div class="mv-actions"><button type="button" class="btn big" data-act="again">New match</button><a class="btn ghost" href="/">Lobby</a></div>`
+      : waitAi
+        ? `<p class="blurb muted">Waiting for ${esc(fac?.name || 'rival')}…</p><button type="button" class="btn" data-act="ai">Continue</button>`
+        : toolRow;
+
+    const battle = s.lastBattle
+      ? `<p class="hint">Last battle: ${s.lastBattle.aRoll} vs ${s.lastBattle.dRoll}</p>`
+      : '';
+
+    return `${playTopbar()}<div class="mv-app"><div class="mv-meters">
+      <div class="meter"><b>Your people</b><span>${fac ? `${fac.icon} ${esc(fac.name)}` : '—'}</span></div>
+      <div class="meter"><b>Action points</b><span>${s.apLeft}</span></div>
+      <div class="meter"><b>Glory</b><span>${p.glory} / ${E.gloryTarget(seat, s)}</span></div>
+    </div>
+    <div class="mv-play">
+      <div class="mv-board-wrap">${renderBoardSvg(s, seat)}</div>
+      <div class="mv-side">
+        <div class="mv-play-panel">
+          <h2 class="display">${s.phase === 'over' ? 'Victory!' : `${fac?.icon || ''} ${esc(fac?.name || 'Turn')}`}</h2>
+          <p class="blurb">${phaseBlurb(seat)}</p>
+          ${battle}
+          ${body}
+        </div>
+        <div class="mv-faction-card"><h3>Your rules</h3>${factionCard(seat)}</div>
+        <div class="mv-faction-card"><h3>Standings</h3><div class="mv-roster">${rosterHtml()}</div></div>
+        <div class="log-box"><b>Chronicle</b><ul>${(s.log || []).slice(-10).reverse().map((l) => {
+          const who = s.players[l.seat];
+          return `<li>${esc(who?.name || '?')}: ${esc(l.msg)}</li>`;
+        }).join('')}</ul></div>
+      </div>
+    </div></div>`;
+  }
+
+  function bindPlay() {
+    app.querySelectorAll('[data-tile]').forEach((el) => {
+      el.addEventListener('click', () => onHexClick(Number(el.dataset.tile)));
+    });
+    app.querySelectorAll('[data-tool]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ui.tool = btn.dataset.tool || null;
+        ui.fromId = null;
+        render();
+      });
+    });
+    const end = app.querySelector('[data-act-key="end"]');
+    if (end) end.onclick = () => act({ t: 'endTurn' });
+    const rid = app.querySelector('[data-act-key="riddle"]');
+    if (rid) rid.onclick = () => act({ t: 'riddle_payout' });
+    const aiBtn = app.querySelector('[data-act="ai"]');
+    if (aiBtn) aiBtn.onclick = () => { runAiTurns(); save(); render(); };
+    const home = app.querySelector('[data-act="home"]');
+    if (home) {
+      home.onclick = async () => {
+        if (await askLeaveSetup()) showSetup();
+      };
+    }
+    const again = app.querySelector('[data-act="again"]');
+    if (again) again.onclick = () => showSetup();
+  }
+
+  function render() {
+    if (!G) return showSetup();
+    runAiTurns();
+    app.innerHTML = renderPlay();
+    bindPlay();
+    save();
+  }
+
+  function activeSeatCount() {
+    return setup.mode === 'ai' ? 1 + (setup.rivalCount | 0) : (setup.playerCount | 0);
+  }
+
+  function factionsTaken(exceptSeat) {
+    const n = activeSeatCount();
+    const used = new Set();
+    for (let i = 0; i < n; i++) {
+      if (i !== exceptSeat && setup.seats[i].factionId) used.add(setup.seats[i].factionId);
+    }
+    return used;
+  }
+
+  function factionPickGrid(seatIndex) {
+    const taken = factionsTaken(seatIndex);
+    const cur = setup.seats[seatIndex].factionId;
+    return F.FACTIONS.map((fac) => {
+      const disabled = taken.has(fac.id) && fac.id !== cur;
+      return `<button type="button" class="faction-pick${cur === fac.id ? ' on' : ''}${disabled ? ' taken' : ''}" data-fseat="${seatIndex}" data-fid="${fac.id}" ${disabled ? 'disabled' : ''}>
+        <span class="ico">${fac.icon}</span><b>${esc(fac.name)}</b><small>${esc(fac.tagline)}</small>
+      </button>`;
+    }).join('');
+  }
+
+  function buildPlayersFromSetup() {
+    const n = Math.min(4, Math.max(2, activeSeatCount()));
+    const players = [];
+    if (setup.mode === 'ai') {
+      players.push({ name: setup.seats[0].name || 'You', ai: false, factionId: setup.seats[0].factionId });
+      for (let i = 1; i < n; i++) {
+        players.push({ name: `Computer ${i}`, ai: true, factionId: setup.seats[i].factionId });
+      }
+      return players;
+    }
+    for (let i = 0; i < n; i++) {
+      players.push({
+        name: setup.seats[i].name || `Player ${i + 1}`,
+        ai: false,
+        factionId: setup.seats[i].factionId,
+      });
+    }
+    return players;
+  }
+
+  function startGame() {
+    if (setup.mode === 'online') {
+      toast('Online play is coming soon — use Computer or Same device.');
+      return;
+    }
+    const players = buildPlayersFromSetup();
+    const ids = players.map((p) => p.factionId);
+    if (new Set(ids).size !== ids.length) {
+      toast('Each player needs a different people.');
+      return;
+    }
+    ui = { tool: null, fromId: null };
+    G = { mode: 'local', gid: newId(), state: E.newGame({ players }), moved: false };
+    runAiTurns();
+    save();
+    render();
+  }
+
+  function startFrom(data) {
+    G = {
+      mode: 'local',
+      gid: data.gid || newId(),
+      state: data.state,
+      moved: data.moved !== false,
+    };
+    ui = { tool: null, fromId: null };
+    save();
+    runAiTurns();
+    render();
+  }
+
+  function setupModeClass() {
+    const m = ['ai', 'local', 'online'].includes(setup.mode) ? setup.mode : 'ai';
+    return m === 'local' ? ' is-local' : m === 'online' ? ' is-online' : '';
+  }
+
+  function countSeg(id, val, min, max) {
+    let btns = '';
+    for (let n = min; n <= max; n++) {
+      btns += `<button type="button" class="${val === n ? 'on' : ''}" data-${id}="${n}">${n}</button>`;
+    }
+    return `<div class="seg" role="radiogroup">${btns}</div>`;
+  }
+
+  function showSetup() {
+    G = null;
+    ui = { tool: null, fromId: null };
+    const saved = loadSave();
+    const canResume = !!saved;
+    const mode = ['ai', 'local', 'online'].includes(setup.mode) ? setup.mode : 'ai';
+    const nActive = activeSeatCount();
+    const localBlocks = [];
+    for (let i = 0; i < (mode === 'local' ? setup.playerCount : nActive); i++) {
+      localBlocks.push(`<div class="seat-faction-row">
+        <b>${mode === 'ai' && i === 0 ? 'You' : `Player ${i + 1}`}</b>
+        <input type="text" maxlength="18" data-name="${i}" value="${esc(setup.seats[i].name)}" placeholder="Name" style="width:100%;margin-bottom:0.35rem;padding:0.4rem;border-radius:8px;border:1px solid #ccc">
+        <span class="label">Choose your people</span>
+        <div class="faction-pick-grid">${factionPickGrid(i)}</div>
+      </div>`);
+    }
+
+    app.innerHTML = `<div class="setup gh${setupModeClass()}">${heroHtml(true)}
+      <div class="setup-card gh-card panel">
+        <h2>New match</h2>
+        ${canResume ? `<div class="gh-resume"><div><b>Match in progress</b><span>Turn ${saved.state.turn}</span></div><button class="btn" id="resume">Continue</button></div>` : ''}
+        <div class="gh-modes" id="mode">
+          <button type="button" data-v="ai" class="gh-mode${mode === 'ai' ? ' on' : ''}"><span>🤖</span><b>Computer</b><small>You vs mythic rivals</small></button>
+          <button type="button" data-v="local" class="gh-mode${mode === 'local' ? ' on' : ''}"><span>📱</span><b>Same device</b><small>2–4 players pass &amp; play</small></button>
+          <button type="button" data-v="online" class="gh-mode${mode === 'online' ? ' on' : ''}"><span>🌐</span><b>Online</b><small>Invite rivals</small></button>
+        </div>
+        <div class="field ai-only">
+          <span class="label">Computer rivals</span>
+          ${countSeg('rivals', setup.rivalCount, 1, 3)}
+          <p class="muted">Total players: you plus ${setup.rivalCount} computer${setup.rivalCount === 1 ? '' : 's'}.</p>
+        </div>
+        <div class="field local-only">
+          <span class="label">Players on this device</span>
+          ${countSeg('player-count', setup.playerCount, 2, 4)}
+        </div>
+        <div class="seats">${localBlocks.join('')}</div>
+        <div class="online-only field"><p class="gh-online-note">Online duels are not wired up yet.</p></div>
+        <button type="button" class="btn big offline-only" id="start">Enter Mythvale <span class="gh-arrow" aria-hidden="true">»</span></button>
+        <div class="gh-links"><a class="btn ghost sm" href="/"><span class="gh-arrow" aria-hidden="true">«</span> Game lobby</a></div>
+      </div>
+    </div>`;
+
+    app.querySelectorAll('#mode [data-v]').forEach((b) => {
+      b.onclick = () => { setup.mode = b.dataset.v; showSetup(); };
+    });
+    app.querySelectorAll('[data-rivals]').forEach((b) => {
+      b.onclick = () => { setup.rivalCount = Number(b.dataset.rivals); showSetup(); };
+    });
+    app.querySelectorAll('[data-player-count]').forEach((b) => {
+      b.onclick = () => { setup.playerCount = Number(b.dataset.playerCount); showSetup(); };
+    });
+    app.querySelectorAll('[data-name]').forEach((inp) => {
+      const on = () => { setup.seats[Number(inp.dataset.name)].name = inp.value.slice(0, 18); };
+      inp.oninput = on;
+      inp.onchange = on;
+    });
+    app.querySelectorAll('[data-fid]').forEach((btn) => {
+      btn.onclick = () => {
+        if (btn.disabled) return;
+        const si = Number(btn.dataset.fseat);
+        setup.seats[si].factionId = btn.dataset.fid;
+        showSetup();
+      };
+    });
+    $('#start').onclick = startGame;
+    const resume = $('#resume');
+    if (resume) resume.onclick = () => startFrom(saved);
+  }
+
+  const params = new URLSearchParams(location.search);
+  if (params.has('home')) {
+    try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ }
+  }
+  const localId = params.get('local');
+  if (localId && /^[a-z0-9]{4,40}$/i.test(localId)) {
+    const here = loadSave();
+    if (here && here.gid === localId) startFrom(here);
+    else if (window.BoardSaves) {
+      app.innerHTML = '<p class="muted" style="text-align:center;margin:3rem;color:#f0e6d0">Loading your match…</p>';
+      window.BoardSaves.load('mythvale', localId).then((g) => {
+        if (validSave(g)) startFrom(g);
+        else {
+          showSetup();
+          toast('That game couldn’t be found — it may have finished or been removed.');
+        }
+      });
+    } else showSetup();
+  } else showSetup();
+})();
