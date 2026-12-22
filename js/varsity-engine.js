@@ -284,8 +284,11 @@
 
   function pushResolvedBout(state, sportId, round, a, b, winSeat, totA, totB, playA, playB, logExtra) {
     let stepBonus = 0;
-    const winMain = def((winSeat === a ? playA : playB).main);
-    if (winMain && winMain.type === 'event' && winMain.ability && winMain.ability.k === 'score_bonus') stepBonus += 1;
+    const winPlay = winSeat === a ? playA : playB;
+    const winMain = def(winPlay.main);
+    const winGear = gearDef(winPlay);
+    if (winMain && winMain.type === 'player' && winMain.ability && winMain.ability.k === 'win_bonus') stepBonus += 1;
+    if (winGear && winGear.ability && winGear.ability.k === 'score_chart') stepBonus += winGear.ability.v || 1;
     const nameA = state.players[a].name.split(/\s+/)[0];
     const nameB = state.players[b].name.split(/\s+/)[0];
     const winName = state.players[winSeat].name.split(/\s+/)[0];
@@ -329,12 +332,14 @@
     return pairs;
   }
 
-  function coachMods(state, seat, sportId) {
+  function coachMods(state, seat, sportId, round) {
     let str = 0;
     let d6 = 0;
     let scoreStep = 0;
     let spirit = 0;
     let stashExtra = 0;
+    let weakBuff = false;
+    const rndIx = round != null ? round : (state.round || 0);
     (state.players[seat].coaches || []).forEach((co) => {
       const d = Cards.cardDef(co.defId);
       if (!d || !d.ability) return;
@@ -343,10 +348,13 @@
       if (k === 'all_str') str += d.ability.v || 1;
       if (ok && k === 'sport_str') str += d.ability.v || 2;
       if (ok && k === 'sport_d6') d6 += d.ability.v || 1;
-      if (ok && k === 'score_step') scoreStep += d.ability.v || 1;
+      if (k === 'team_d6') d6 += d.ability.v || 1;
+      if (rndIx >= 2 && k === 'round3') str += d.ability.v || 2;
+      if (k === 'score_step') scoreStep += d.ability.v || 1;
       if (ok && k === 'spirit_boost') spirit += d.ability.v || 5;
       if (k === 'rival_weak') str -= 0;
       if (k === 'stash') stashExtra += 1;
+      if (k === 'weak_buff') weakBuff = true;
       if (d.id === 'co_cheer' && ok) spirit += 5;
     });
     (state.players || []).forEach((p, i) => {
@@ -356,7 +364,7 @@
         if (d && d.ability && d.ability.k === 'rival_weak') str -= d.ability.v || 1;
       });
     });
-    return { str, d6, scoreStep, spirit, stashExtra };
+    return { str, d6, scoreStep, spirit, stashExtra, weakBuff };
   }
 
   function sportBonus(def, sportId) {
@@ -366,7 +374,7 @@
 
   function resolveContestTotal(state, seat, sportId, play, round) {
     const sportId0 = sportId;
-    const mods = coachMods(state, seat, sportId0);
+    const mods = coachMods(state, seat, sportId0, round);
     let str = 0;
     let d6Bonus = mods.d6;
     let tieWin = false;
@@ -378,6 +386,7 @@
 
     if (mainType === 'player') {
       str = main.strength || 0;
+      if (mods.weakBuff && str <= 5) str = 7;
       if (main.ability) applyPlayerAbility(main, sportId0, round, play, state, seat, (d) => {
         str += d.str || 0;
         d6Bonus += d.d6 || 0;
@@ -385,9 +394,19 @@
         if (d.note) notes.push(d.note);
       }, mods);
       if (gear && gear.type === 'gear') {
-        str += gearBonus(gear, sportId0, play, mods);
-        if (gear.ability && gear.ability.k === 'd6' && sportBonus(gear, sportId0)) d6Bonus += gear.ability.v || 1;
-        if (gear.ability && gear.ability.k === 'd6_high' && play.d6 >= 4) str += gear.ability.v || 1;
+        str += gearBonus(gear, sportId0, play, mods, state);
+        const ga = gear.ability;
+        if (ga && ga.k === 'd6') d6Bonus += ga.v || 1;
+        if (ga && ga.k === 'd6_high' && play.d6 >= 4) str += ga.v || 1;
+        if (ga && ga.k === 'boost_self') str += ga.v || 2;
+        if (ga && ga.k === 'win_tie') {
+          str += ga.v || 1;
+          tieWin = true;
+        }
+        if (ga && ga.k === 'tie_win') tieWin = true;
+        if (ga && ga.k === 'home' && seat === play._homeSeat) str += ga.v || 1;
+        if (ga && ga.k === 'random') str += rint(state, (ga.v || 1) + 1);
+        if (ga && ga.k === 'ground' && play._oppStr <= 6) str += ga.v || 1;
       }
       str += mods.str;
     } else if (mainType === 'event') {
@@ -405,18 +424,17 @@
     return { total, str, d6, tieWin, mainType, notes, mods };
   }
 
-  function gearBonus(gear, sportId, play, mods) {
+  function gearBonus(gear, sportId, play, mods, state) {
     const a = gear.ability;
-    if (!a) return 1;
-    if (a.k === 'str') return sportBonus(gear, sportId) ? (a.v || 2) : (a.v === 2 ? 0 : 1);
-    return sportBonus(gear, sportId) ? (a.v || 1) : 0;
+    if (!a) return 0;
+    if (a.k === 'str') return a.v || 1;
+    return 0;
   }
 
   function applyPlayerAbility(card, sportId, round, play, state, seat, add) {
     const a = card.ability;
     if (!a) return;
     const p = state.players[seat];
-    if (a.k === 'sport' && card.sports && card.sports.includes(sportId)) add({ str: a.v || 2, note: card.name });
     if (a.k === 'clutch' && round >= 3) add({ str: a.v || 2 });
     if (a.k === 'grit') add({ str: a.v || 1 });
     if (a.k === 'late' && round >= 2) add({ str: a.v || 1 });
@@ -426,13 +444,55 @@
     if (a.k === 'random') add({ str: rint(state, (a.v || 2) + 1) });
     if (a.k === 'perfect' && card.strength >= 8) add({ str: a.v || 2 });
     if (a.k === 'd6_high' && play.d6 >= 5) add({ str: a.v || 1 });
+    if (a.k === 'hot_hand' && play.d6 >= 5) add({ str: a.v || 1 });
     if (a.k === 'tie') add({ tieWin: true });
     if (a.k === 'power_run' && p.weekScore > (play._oppWeek || 0)) add({ str: a.v || 1 });
+    if (a.k === 'paint' && play._oppStr <= 6) add({ str: a.v || 2 });
+    if (a.k === 'ground' && play._oppStr <= 5) add({ str: a.v || 1 });
+    if (a.k === 'wall' && !play._oppHasGear) add({ str: a.v || 2 });
+    if (a.k === 'save' && play._oppMainType === 'event') add({ str: a.v || 2 });
+    if (a.k === 'anti_event' && play._oppMainType === 'event') add({ str: a.v || 2 });
+    if (a.k === 'dig' && p._lostLastRound) add({ str: a.v || 1 });
+  }
+
+  function gearDef(play) {
+    return play.gear ? def(play.gear) : null;
+  }
+
+  function applyGearMatchMods(gear, oppTot, oppPlay, sportId, round, state, oppSeat) {
+    const a = gear && gear.ability;
+    if (!a) return oppTot;
+    let t = { ...oppTot };
+    if (a.k === 'weaken') {
+      t.str = Math.max(0, t.str - (a.v || 2));
+      t.total = t.str + t.d6;
+    }
+    if (a.k === 'intel') {
+      t.d6 = Math.max(1, t.d6 - (a.v || 1));
+      t.total = t.str + t.d6;
+    }
+    if (a.k === 'cap' && oppPlay.main && def(oppPlay.main)?.type === 'player') {
+      t.str = Math.min(t.str, 7);
+      t.total = t.str + t.d6;
+    }
+    if (a.k === 'foe_weak' && state.players[oppSeat]?._lostLastRound) {
+      t.str = Math.max(0, t.str - (a.v || 2));
+      t.total = t.str + t.d6;
+    }
+    if (a.k === 'floor') {
+      t.d6 = Math.max(t.d6, 3);
+      t.total = t.str + t.d6;
+    }
+    if (a.k === 'steal_gear') oppPlay.gear = null;
+    return t;
   }
 
   function eventPower(card, sportId, round) {
     const a = card.ability;
     if (!a) return 0;
+  const k = a.k;
+  if (k === 'scout_week' || k === 'season_top2' || k === 'rival_coach_out' || k === 'next_market'
+    || String(k).startsWith('next_')) return 0;
     let b = 0;
     if (a.k === 'boost_self') b += sportBonus(card, sportId) ? (a.v || 2) : Math.min(2, a.v || 2);
     if (a.k === 'round5' && round >= 4) b += a.v || 4;
@@ -443,30 +503,55 @@
   function applyMatchMods(state, sportId, round, aSeat, bSeat, playA, playB, totA, totB) {
     const dA = playA.main ? def(playA.main) : null;
     const dB = playB.main ? def(playB.main) : null;
+    const gA = gearDef(playA);
+    const gB = gearDef(playB);
     let a = { ...totA };
     let b = { ...totB };
-    if (dA && dA.type === 'event' && dA.ability && dA.ability.k === 'weaken') {
-      b.str = Math.max(0, b.str - (dA.ability.v || 2));
-      b.total = b.str + b.d6;
+
+    if (gA?.ability?.k === 'skip_gear' || gB?.ability?.k === 'skip_gear') {
+      playA.gear = null;
+      playB.gear = null;
     }
-    if (dB && dB.type === 'event' && dB.ability && dB.ability.k === 'weaken') {
-      a.str = Math.max(0, a.str - (dB.ability.v || 2));
-      a.total = a.str + a.d6;
+
+    if (gA?.ability?.k === 'cancel_event' && dB?.type === 'event') {
+      b.str = 0;
+      b.total = b.d6;
     }
-    if (dA && dA.type === 'event' && dA.ability && dA.ability.k === 'intel') {
+    if (gB?.ability?.k === 'cancel_event' && dA?.type === 'event') {
+      a.str = 0;
+      a.total = a.d6;
+    }
+
+    if (dA?.type === 'player' && dA.ability?.k === 'low_roll') {
       b.d6 = Math.max(1, b.d6 - 1);
       b.total = b.str + b.d6;
     }
-    if (dB && dB.type === 'event' && dB.ability && dB.ability.k === 'intel') {
+    if (dB?.type === 'player' && dB.ability?.k === 'low_roll') {
       a.d6 = Math.max(1, a.d6 - 1);
       a.total = a.str + a.d6;
     }
-    if (dA && dA.type === 'event' && dA.ability && dA.ability.k === 'skip_gear') {
-      playB.gear = null;
+
+    b = applyGearMatchMods(gA, b, playB, sportId, round, state, bSeat);
+    a = applyGearMatchMods(gB, a, playA, sportId, round, state, aSeat);
+
+    if (gA?.ability?.k === 'steal_gear') {
+      a.str += 1;
+      a.total = a.str + a.d6;
     }
-    if (dB && dB.type === 'event' && dB.ability && dB.ability.k === 'skip_gear') {
-      playA.gear = null;
+    if (gB?.ability?.k === 'steal_gear') {
+      b.str += 1;
+      b.total = b.str + b.d6;
     }
+
+    if (gA?.ability?.k === 'focus' && b.total > a.total) {
+      b.str = Math.max(0, b.str - (gA.ability.v || 2));
+      b.total = b.str + b.d6;
+    }
+    if (gB?.ability?.k === 'focus' && a.total > b.total) {
+      a.str = Math.max(0, a.str - (gB.ability.v || 2));
+      a.total = a.str + a.d6;
+    }
+
     playA._oppWeek = state.players[bSeat].weekScore;
     playB._oppWeek = state.players[aSeat].weekScore;
     return { a, b };
@@ -606,6 +691,7 @@
     const round = state.round;
     const pairs = pairings(state.players.length, round);
     const revealBouts = [];
+    state.players.forEach((p) => { p._lostLastRound = false; });
     const plays = state._plays.map((pl, seat) => {
       if (!pl) return { seat, forfeited: true };
       const base = pl.d6 != null ? pl.d6 : rollD6(state);
@@ -645,8 +731,24 @@
         const main = play.main ? def(play.main) : null;
         return main && main.type === 'player' ? (main.strength || 0) : 0;
       };
-      playA._oppStr = oppStr(playB);
-      playB._oppStr = oppStr(playA);
+      const oppMeta = (play) => {
+        const main = play.main ? def(play.main) : null;
+        return {
+          str: main && main.type === 'player' ? (main.strength || 0) : 0,
+          mainType: main ? main.type : null,
+          hasGear: !!play.gear,
+        };
+      };
+      const metaB = oppMeta(playB);
+      const metaA = oppMeta(playA);
+      playA._oppStr = metaB.str;
+      playB._oppStr = metaA.str;
+      playA._oppMainType = metaB.mainType;
+      playB._oppMainType = metaA.mainType;
+      playA._oppHasGear = metaB.hasGear;
+      playB._oppHasGear = metaA.hasGear;
+      playA._homeSeat = Math.min(a, b);
+      playB._homeSeat = Math.min(a, b);
       let totA = resolveContestTotal(state, a, sportId, playA, round);
       let totB = resolveContestTotal(state, b, sportId, playB, round);
       const mod = applyMatchMods(state, sportId, round, a, b, playA, playB, totA, totB);
@@ -654,10 +756,8 @@
       totB = mod.b;
       const w = winnerOf(totA, totB, totA.tieWin, totB.tieWin);
       const winSeat = w === 0 ? a : b;
-      const winMain = def(plays[winSeat].main);
-      if (winMain && winMain.type === 'event' && winMain.ability && winMain.ability.k === 'score_bonus') {
-        /* stepBonus on bout — preserved via scoring path */
-      }
+      const loseSeat = winSeat === a ? b : a;
+      state.players[loseSeat]._lostLastRound = true;
       revealBouts.push(pushResolvedBout(state, sportId, round, a, b, winSeat, totA, totB, playA, playB, null));
     });
 
@@ -769,7 +869,8 @@
         const disc = a.discardUids || [];
         const draws = a.draws || [];
         if (!disc.length) return !draws.length && p.hand.length === HAND_SIZE;
-        if (disc.length > 2 || draws.length !== disc.length) return false;
+        const maxDisc = 2 + (p._buildDiscardExtra || 0);
+        if (disc.length > maxDisc || draws.length !== disc.length) return false;
         if (p.hand.length - disc.length + draws.length > HAND_SIZE) return false;
         if (!disc.every((u) => findInHand(p, u))) return false;
         if (drawableCount(state) < disc.length) return false;
@@ -899,11 +1000,10 @@
       if (ab?.k === 'round_even' && round % 2 === 1) v += 1;
       if (md.strength >= 8 && round < 2) v -= 0.75;
     } else if (md.type === 'event') {
-      v += 2.6;
       const ab = md.ability;
-      if (ab?.k === 'round5' && round >= 4) v += 5;
-      if (ab?.k === 'boost_self' && sportBonus(md, sportId)) v += 1.5;
-      if (ab?.k === 'weaken') v += 1.2;
+      const plan = ab && String(ab.k).startsWith('next_');
+      v += plan ? (inRoundMatchup(state, seat) ? 0.8 : 3.2) : 1.2;
+      if (ab?.k === 'next_draw' || ab?.k === 'next_train') v += 0.5;
     } else if (md.type === 'coach') {
       const coachCount = (p.coaches || []).length;
       v = 4 + (round <= 1 ? 2.5 : round <= 3 ? 1 : -0.5);
@@ -971,6 +1071,7 @@
         return { ok: true };
       }
       disc.forEach((c) => state.discard.push(c));
+      if ((p.coaches || []).some((co) => Cards.cardDef(co.defId)?.ability?.k === 'market')) refillMarket(state);
       (a.draws || []).forEach((dr) => {
         const card = drawFromPick(state, dr);
         if (card) p.hand.push(card);

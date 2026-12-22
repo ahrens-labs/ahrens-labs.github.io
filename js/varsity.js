@@ -217,7 +217,7 @@
   function cardTypeHelp(type) {
     const m = {
       player: 'Contest card — played in a round. Boys players only in boys sports; girls only in girls sports. Your strength plus a d6 is compared to your rival.',
-      event: 'One-round trick — played instead of a player. No printed strength; only the effect below plus your d6. Themed sport tags change bonus size on matching weeks.',
+      event: 'Planning card — played instead of a player this round. Sets up future builds or season points; contest strength is usually just your d6.',
       gear: 'Equipment — not played alone. Select a player to play, then attach one gear from your hand for its bonus.',
       coach: 'Sideline hire — played to your bench. Coaches stay active and boost your team while they remain in play.',
     };
