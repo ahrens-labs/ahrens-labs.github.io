@@ -5,6 +5,8 @@ alwaysApply: true
 
 # Always commit and push
 
+When you change files in this repository, **commit and push** as part of finishing the task — don’t leave work uncommitted or ask whether to push unless the user opts out for that task.
+
 After finishing a task that changes files in this repository:
 
 1. Run `git status`, `git diff`, and `git log -1 --oneline` to review changes.
