@@ -615,6 +615,8 @@
     } else if (s.phase === 'compete' && s.competeSub === 'score') {
       const rr = s.lastRoundReveal;
       phaseLabel = rr ? `Score roll · R${rr.round + 1}` : 'Score roll';
+    } else if (s.phase === 'compete' && s.competeSub === 'weekResult') {
+      phaseLabel = 'Weekly results';
     } else if (s.phase === 'compete') {
       phaseLabel = `Competing · R${(s.round || 0) + 1}/${E.ROUNDS_PER_WEEK}`;
     }
@@ -1345,17 +1347,14 @@
     const weekRows = G.state.players.map((pl) =>
       `<li><span style="color:${esc(pl.color)}">●</span> ${esc(pl.name.split(/\s+/)[0])}: <b>${pl.weekScore || 0}</b> pts · season ${E.recordLabel(pl)}</li>`
     ).join('');
-    const seasonFinale = G.state._pendingEndWeek && G.state.week >= E.seasonWeeks(G.state);
     const pending = G.state._pendingEndWeek
-      ? (seasonFinale
-        ? '<p class="hint vc-finals-hint">Final round complete — continue for <b>Varsity Cup</b> results.</p>'
-        : '<p class="hint">That was the last round this week — continue for the next build phase.</p>')
+      ? '<p class="hint">Last round of the week — continue for <b>final matchup scores</b> and who won the week.</p>'
       : '';
     const needAck = isPassAndPlay()
       ? E.waitingOn(G.state).length > 0
       : E.waitingOn(G.state).includes(humanSeat());
     const ackUi = needAck
-      ? `<div class="actions"><button type="button" class="btn big" data-reveal="ack">${seasonFinale ? 'See final standings' : 'Continue'}</button></div>`
+      ? '<div class="actions"><button type="button" class="btn big" data-reveal="ack">Continue</button></div>'
       : '<p class="hint">Continuing…</p>';
     return `<div class="board-panel vc-round-reveal">
       <h2 class="display">Round ${rev.round + 1} — played cards</h2>
@@ -1364,6 +1363,80 @@
       <h3 class="vc-reveal-week-h">Week scoreboard</h3>
       <ul class="vc-reveal-week">${weekRows}</ul>
       ${pending}
+      ${ackUi}
+    </div>`;
+  }
+
+  function renderWeekResult() {
+    const rev = G.state.weekResultReveal;
+    const seat = uiSeat();
+    if (!rev) {
+      return `<div class="board-panel"><p class="muted">Loading week results…</p></div>`;
+    }
+    const sport = sportLabelHtml(rev.sportId);
+    const matchups = rev.matchups.map((m) => {
+      const yours = m.a === seat || m.b === seat;
+      const pa = G.state.players[m.a];
+      const pb = G.state.players[m.b];
+      const na = esc(pa.name.split(/\s+/)[0]);
+      const nb = esc(pb.name.split(/\s+/)[0]);
+      let winLine = '<p class="vc-week-result-outcome tie">Tie — no weekly win or loss</p>';
+      if (m.winnerSeat >= 0) {
+        const w = G.state.players[m.winnerSeat];
+        const wn = esc(w.name.split(/\s+/)[0]);
+        winLine = `<p class="vc-week-result-outcome win"><b>${wn}</b> wins the weekly matchup</p>`;
+      }
+      return `<section class="vc-week-result-matchup${yours ? ' yours' : ''}">
+        <p class="vc-week-result-label">${yours ? 'Your weekly matchup' : 'Weekly matchup'}</p>
+        <div class="vc-week-result-scoreline">
+          <span class="vc-week-result-school" style="--school:${esc(pa.color)}">${na} <b class="vc-week-result-pts">${m.scoreA}</b></span>
+          <span class="vc-week-result-dash">–</span>
+          <span class="vc-week-result-school" style="--school:${esc(pb.color)}"><b class="vc-week-result-pts">${m.scoreB}</b> ${nb}</span>
+        </div>
+        ${winLine}
+      </section>`;
+    }).join('');
+    const ladder = rev.ranked.map((r) => {
+      const tag = r.seat === seat ? ' you' : '';
+      const wk = r.weekResult === 'W' ? 'Weekly W' : r.weekResult === 'L' ? 'Weekly L' : '—';
+      return `<li class="vc-week-result-row${tag}"><span style="color:${esc(r.color)}">●</span> ${esc(r.name.split(/\s+/)[0])}
+        <b>${r.weekScore}</b> pts · ${wk} · season ${esc(r.seasonRecord)}</li>`;
+    }).join('');
+    const personal = (() => {
+      const me = rev.ranked.find((r) => r.seat === seat);
+      if (!me) return '';
+      const oppM = rev.matchups.find((m) => m.a === seat || m.b === seat);
+      if (!oppM) {
+        return `<p class="vc-week-result-you hint">Bye week — ${me.weekResult === 'L' ? 'weekly loss on points' : me.weekResult === 'W' ? 'weekly win' : 'no weekly decision'}.</p>`;
+      }
+      const oppSeat = oppM.a === seat ? oppM.b : oppM.a;
+      const opp = G.state.players[oppSeat].name.split(/\s+/)[0];
+      const mine = oppM.a === seat ? oppM.scoreA : oppM.scoreB;
+      const theirs = oppM.a === seat ? oppM.scoreB : oppM.scoreA;
+      if (oppM.winnerSeat === seat) {
+        return `<p class="vc-week-result-you">You beat <b>${esc(opp)}</b> <b>${mine}–${theirs}</b> this week — <b>weekly win</b> on your season record.</p>`;
+      }
+      if (oppM.winnerSeat >= 0) {
+        return `<p class="vc-week-result-you">${esc(opp)} took the week <b>${theirs}–${mine}</b> — <b>weekly loss</b> on your record.</p>`;
+      }
+      return `<p class="vc-week-result-you">Tied <b>${esc(opp)}</b> at <b>${mine}–${theirs}</b> — no weekly win or loss.</p>`;
+    })();
+    const needAck = isPassAndPlay()
+      ? E.waitingOn(G.state).length > 0
+      : E.waitingOn(G.state).includes(humanSeat());
+    const cta = rev.seasonFinale
+      ? 'Continue to Varsity Cup results'
+      : 'Continue to next week';
+    const ackUi = needAck
+      ? `<div class="actions"><button type="button" class="btn big" data-week-result="ack">${cta}</button></div>`
+      : '<p class="hint">Continuing…</p>';
+    return `<div class="board-panel vc-week-result-board">
+      <h2 class="display">Week ${rev.week} — final scores</h2>
+      <p class="vc-compete-lead">${sport} Four rounds are in. Here is who won each weekly matchup.</p>
+      ${personal}
+      <div class="vc-week-result-matchups">${matchups}</div>
+      <h3 class="vc-reveal-week-h">Week standings</h3>
+      <ul class="vc-week-result-ladder">${ladder}</ul>
       ${ackUi}
     </div>`;
   }
@@ -1489,6 +1562,7 @@
 
   function renderCompete() {
     if (!isPassAndPlay()) E.runComputers(G.state);
+    if (G.state.competeSub === 'weekResult') return renderWeekResult();
     if (G.state.competeSub === 'reveal') return renderRoundReveal();
     if (G.state.competeSub === 'boutResult') return renderBoutResultPhase();
     if (G.state.competeSub === 'score') return renderScorePhase();
@@ -1721,7 +1795,27 @@
       act({ t: 'skipPlay' });
     };
 
-    if (G.state.phase === 'compete') queueDicePrompt();
+    if (G.state.phase === 'compete' && G.state.competeSub !== 'weekResult') queueDicePrompt();
+
+    const weekResultAck = app.querySelector('[data-week-result="ack"]');
+    if (weekResultAck) {
+      weekResultAck.onclick = () => {
+        if (isPassAndPlay()) {
+          while (E.waitingOn(G.state).length) {
+            const who = E.waitingOn(G.state)[0];
+            const r = E.apply(G.state, who, { t: 'ackWeekResult' });
+            if (!r.ok) break;
+          }
+        } else {
+          const hs = humanSeat();
+          if (E.waitingOn(G.state).includes(hs)) E.apply(G.state, hs, { t: 'ackWeekResult' });
+        }
+        G.moved = true;
+        tick();
+      };
+    } else if (G.state.phase === 'compete' && G.state.competeSub === 'weekResult' && !E.waitingOn(G.state).length) {
+      tick();
+    }
 
     const revealAck = app.querySelector('[data-reveal="ack"]');
     if (revealAck) {

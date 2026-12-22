@@ -3,7 +3,7 @@
   'use strict';
 
   const Cards = root.VarsityCards;
-  const SAVE_V = 20;
+  const SAVE_V = 21;
   const HAND_SIZE = 5;
   const ROUNDS_PER_WEEK = 4;
   const MARKET_SIZE = 3;
@@ -208,7 +208,15 @@
     }
     if (state.competeSub === 'boutResult') tryFinishBoutResultPhase(state);
     if (state.competeSub === 'score' && allScoreRollsDone(state)) tryFinishScorePhase(state);
+    if (state.competeSub === 'weekResult') {
+      state.players.forEach((p, i) => {
+        if (p.ai && state._weekResultAck && !state._weekResultAck[i]) {
+          apply(state, i, { t: 'ackWeekResult' });
+        }
+      });
+    }
     tryFinishRevealPhase(state);
+    tryFinishWeekResultPhase(state);
   }
 
   function tryFinishRevealPhase(state) {
@@ -388,8 +396,67 @@
     autoSkipWeeklyByes(state);
     if (state._pendingEndWeek) {
       state._pendingEndWeek = false;
-      endWeek(state);
+      openWeekResultPhase(state);
     }
+  }
+
+  function buildWeekResultSnapshot(state) {
+    const sportId = weekSport(state);
+    const n = state.players.length;
+    const matchups = pairings(n, state.week).map(([a, b]) => {
+      const scoreA = state.players[a].weekScore || 0;
+      const scoreB = state.players[b].weekScore || 0;
+      let winnerSeat = -1;
+      if (scoreA > scoreB) winnerSeat = a;
+      else if (scoreB > scoreA) winnerSeat = b;
+      return { a, b, scoreA, scoreB, winnerSeat };
+    });
+    const ranked = state.players.map((p, seat) => ({
+      seat,
+      name: p.name,
+      color: p.color,
+      weekScore: p.weekScore || 0,
+      weekResult: p.weekWins ? 'W' : p.weekLosses ? 'L' : '—',
+      seasonRecord: recordLabel(p),
+    })).sort((x, y) => y.weekScore - x.weekScore || x.seat - y.seat);
+    return {
+      week: state.week,
+      sportId,
+      matchups,
+      ranked,
+      seasonFinale: state.week >= seasonWeeks(state),
+    };
+  }
+
+  function openWeekResultPhase(state) {
+    const weekRanked = state.players.map((p, i) => ({
+      seat: i,
+      name: p.name,
+      weekScore: p.weekScore || 0,
+    })).sort((x, y) => y.weekScore - x.weekScore || x.seat - y.seat);
+    log(state, `Week ${state.week} final: ${weekRanked.map((r) => `${r.name} ${r.weekScore}`).join(', ')}`);
+    applyWeeklySeasonRecord(state);
+    state.weekResultReveal = buildWeekResultSnapshot(state);
+    state.competeSub = 'weekResult';
+    state._weekResultAck = state.players.map(() => false);
+  }
+
+  function tryFinishWeekResultPhase(state) {
+    if (state.competeSub !== 'weekResult') return;
+    if (!state._weekResultAck || !state._weekResultAck.every(Boolean)) return;
+    const finale = state.week >= seasonWeeks(state);
+    state.weekResultReveal = null;
+    state._weekResultAck = null;
+    state.week += 1;
+    state.round = 0;
+    if (finale) {
+      const final = rankBySeasonRecord(state.players);
+      state.result = { ranked: final };
+      state.phase = 'over';
+      log(state, `${final[0].name} wins the Varsity Cup (${final[0].wins}–${final[0].losses})!`);
+      return;
+    }
+    startBuildPhase(state);
   }
 
   function nextUid(state) {
@@ -1019,25 +1086,6 @@
     if (state._pendingEndWeek && state.competeSub === 'play') finishRoundReveal(state);
   }
 
-  function endWeek(state) {
-    const weekRanked = state.players.map((p, i) => ({
-      seat: i,
-      name: p.name,
-      weekScore: p.weekScore || 0,
-    })).sort((x, y) => y.weekScore - x.weekScore || x.seat - y.seat);
-    log(state, `Week ${state.week} points: ${weekRanked.map((r) => `${r.name} ${r.weekScore}`).join(', ')}`);
-    applyWeeklySeasonRecord(state);
-    state.week += 1;
-    if (state.week > seasonWeeks(state)) {
-      const final = rankBySeasonRecord(state.players);
-      state.result = { ranked: final };
-      state.phase = 'over';
-      log(state, `${final[0].name} wins the Varsity Cup (${final[0].wins}–${final[0].losses})!`);
-      return;
-    }
-    startBuildPhase(state);
-  }
-
   function newGame(opts) {
     if (!Cards) throw new Error('VarsityCards missing');
     const players = (opts.players || []).slice(0, 4).map((p, i) => ({
@@ -1142,6 +1190,9 @@
     }
     if (state.phase === 'compete' && state.competeSub === 'reveal' && a.t === 'ackReveal') {
       return !state._revealAck[seat];
+    }
+    if (state.phase === 'compete' && state.competeSub === 'weekResult' && a.t === 'ackWeekResult') {
+      return state._weekResultAck && !state._weekResultAck[seat];
     }
     if (state.phase === 'compete' && state.competeSub === 'roll' && a.t === 'rollD6') {
       if (a.value != null) {
@@ -1371,6 +1422,13 @@
       if (state._revealAck.every(Boolean)) finishRoundReveal(state);
       return { ok: true };
     }
+    if (state.phase === 'compete' && state.competeSub === 'weekResult' && a.t === 'ackWeekResult') {
+      if (!state._weekResultAck) state._weekResultAck = state.players.map(() => false);
+      if (state._weekResultAck[seat]) return { ok: false, error: 'Already continued.' };
+      state._weekResultAck[seat] = true;
+      tryFinishWeekResultPhase(state);
+      return { ok: true };
+    }
     if (state.phase === 'compete' && a.t === 'rollD6') {
       const pl = state._plays[seat];
       if (!pl) return { ok: false, error: 'No play for this round.' };
@@ -1452,6 +1510,9 @@
       if (state.competeSub === 'score') {
         return state.players.map((_, i) => i).filter((i) => needsScoreRoll(state, i));
       }
+      if (state.competeSub === 'weekResult') {
+        return state.players.map((_, i) => i).filter((i) => state._weekResultAck && !state._weekResultAck[i]);
+      }
       return state.players.map((_, i) => i).filter((i) => !state.players[i]._ready);
     }
     return [];
@@ -1466,6 +1527,9 @@
     }
     if (state.phase === 'compete' && state.competeSub === 'reveal') {
       out.push({ t: 'ackReveal' });
+    }
+    if (state.phase === 'compete' && state.competeSub === 'weekResult') {
+      out.push({ t: 'ackWeekResult' });
     }
     if (state.phase === 'compete' && state.competeSub === 'boutResult') {
       out.push({ t: 'ackBoutResult' });
@@ -1550,6 +1614,9 @@
       }
     }
 
+    if (state.phase === 'compete' && state.competeSub === 'weekResult') {
+      return { t: 'ackWeekResult' };
+    }
     if (state.phase === 'compete' && state.competeSub === 'reveal') {
       return { t: 'ackReveal' };
     }
@@ -1573,6 +1640,10 @@
     const sub = competeSub(state);
     if (sub === 'roll' || sub === 'score') {
       return false;
+    }
+    if (sub === 'weekResult') {
+      const a = { t: 'ackWeekResult' };
+      return legal(state, seat, a) ? apply(state, seat, a).ok : false;
     }
     if (sub === 'reveal') {
       const a = { t: 'ackReveal' };
