@@ -133,7 +133,12 @@
 .gc-msg { margin: 0 0 0.9rem; font-weight: 600; line-height: 1.45; }
 .gc-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; }
 .panel .gc-modal .btn.ghost,
-.gc-modal .btn.ghost {
+.gc-modal .btn.ghost,
+.gh-card .btn.ghost {
   color: var(--ink, #2a1810); background: #fffdf6;
   box-shadow: inset 0 0 0 2px var(--gh-line, #d4c4a0);
+}
+.gh-card .btn.ghost:hover {
+  background: #fff8e8;
+  filter: none;
 }

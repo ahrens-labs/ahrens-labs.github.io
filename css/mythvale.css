@@ -33,7 +33,27 @@ body {
 }
 .btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
 .btn.big { padding: 0.85rem 1.35rem; font-size: 1.08rem; }
+/* Default ghost: dark pages / play field (overridden on parchment below) */
 .btn.ghost { background: rgba(255, 248, 232, 0.12); color: #fff6e2; box-shadow: inset 0 0 0 1.5px rgba(255, 236, 200, 0.35); }
+.panel .btn.ghost,
+.setup-card .btn.ghost,
+.mv-play-panel .btn.ghost,
+.mv-faction-card .btn.ghost,
+.mv-modal .btn.ghost,
+.mv-actions .btn.ghost {
+  color: var(--ink);
+  background: #fffdf6;
+  box-shadow: inset 0 0 0 2px rgba(74, 47, 110, 0.38);
+}
+.panel .btn.ghost:hover,
+.setup-card .btn.ghost:hover,
+.mv-play-panel .btn.ghost:hover,
+.mv-faction-card .btn.ghost:hover,
+.mv-modal .btn.ghost:hover,
+.mv-actions .btn.ghost:hover {
+  background: #fff8e8;
+  filter: none;
+}
 .btn.sm { padding: 0.4rem 0.75rem; font-size: 0.88rem; border-radius: 10px; }
 .btn.on { box-shadow: 0 0 0 3px var(--mv-accent), 0 3px 0 #1a0f2e; }
 .btn:disabled { opacity: 0.55; cursor: wait; transform: none; }
@@ -131,10 +151,11 @@ body {
 }
 .faction-pick {
   text-align: left; padding: 0.55rem 0.65rem; border-radius: 12px; border: 2px solid transparent;
-  background: rgba(255,255,255,0.65); cursor: pointer; font: inherit;
+  background: rgba(255,255,255,0.65); cursor: pointer; font: inherit; color: var(--ink);
 }
-.faction-pick.on { border-color: var(--mv-accent); background: #fff8e8; }
+.faction-pick.on { border-color: var(--mv-accent); background: #fff8e8; color: var(--ink); }
 .faction-pick.taken { opacity: 0.45; cursor: not-allowed; }
+.faction-pick b, .faction-pick small { color: inherit; }
 .faction-pick .ico { font-size: 1.4rem; }
 .faction-pick b { display: block; font-size: 0.92rem; }
 .faction-pick small { display: block; font-size: 0.72rem; opacity: 0.8; line-height: 1.2; }
@@ -146,8 +167,9 @@ body {
 .seg button {
   padding: 0.4rem 0.75rem; border-radius: 10px; border: 2px solid rgba(74,47,110,0.35);
   background: #fff8e8; cursor: pointer; font: 700 0.9rem "Fredoka", sans-serif;
+  color: var(--ink);
 }
-.seg button.on { border-color: var(--mv-accent); background: #fff; }
+.seg button.on { border-color: var(--mv-accent); background: #fff; color: var(--ink); }
 
 .mv-faction-card-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 0.5rem;
