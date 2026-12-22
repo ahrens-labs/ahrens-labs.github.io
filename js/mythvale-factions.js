@@ -171,7 +171,7 @@
   const SHARED_RULES = [
     {
       title: 'Who plays',
-      body: 'Two to four players. Each player picks a different mythical people for the whole match. Pass the device when it is the next player’s turn, or pit yourself against up to three computer rivals.',
+      body: 'Two to four players. Each player picks a different mythical people for the whole match. Pass the device when it is the next player’s turn, or pit yourself against up to three computer rivals. Every match gets its own link (?local=…) so you can bookmark it or resume from Your games.',
     },
     {
       title: 'The wild map',
