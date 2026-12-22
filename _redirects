@@ -3,24 +3,14 @@
 /deck.html /deck 301
 /classify.html /classify 301
 
-# Play URLs: do not use 200 rewrites to *.html when the path matches Pages’ extensionless URL
-# (e.g. /oakhaven ↔ oakhaven.html) — that causes ERR_TOO_MANY_REDIRECTS on ahrensgames.com.
+# Canonical short paths. Do NOT 301 foo.html → /foo when Pages already serves foo.html at /foo
+# (that rule runs on the internal rewrite and causes ERR_TOO_MANY_REDIRECTS).
 
 /mythvale/rules /mythvale?rules=1 301
 /varsity/rules /varsity?rules=1 301
 
-# Dino entry file is dino-board-game.html (extensionless /dino-board-game on Pages).
 /dino /dino-board-game 301
 /dino-board-game.html /dino 301
-
-/atlantis.html /atlantis 301
-/oakhaven.html /oakhaven 301
-/cauldron.html /cauldron 301
-/heroes.html /heroes 301
-/masquerade.html /masquerade 301
-/whiteout.html /whiteout 301
-/varsity.html /varsity 301
-/mythvale.html /mythvale 301
 
 /dino/rules /board-game-rules?game=dino 301
 /oakhaven/rules /board-game-rules?game=hearthhold 301
