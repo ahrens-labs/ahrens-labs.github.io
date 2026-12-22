@@ -315,6 +315,17 @@
     return pairings(state.players.length, round).some(([a, b]) => a === seat || b === seat);
   }
 
+  function roundOpponent(state, seat) {
+    const round = state.round || 0;
+    const pairs = pairings(state.players.length, round);
+    for (let i = 0; i < pairs.length; i++) {
+      const [a, b] = pairs[i];
+      if (a === seat) return b;
+      if (b === seat) return a;
+    }
+    return -1;
+  }
+
   function emptyContestTotal() {
     return { total: 0, str: 0, d6: 0, tieWin: false, mainType: null, notes: [], mods: {} };
   }
@@ -1407,6 +1418,7 @@
     runComputers,
     weekSport,
     inRoundMatchup,
+    roundOpponent,
     cardDef: (card) => def(card),
     playerEligibleForSport,
     Cards,

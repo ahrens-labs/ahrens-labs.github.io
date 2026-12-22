@@ -209,6 +209,76 @@
     </aside>`;
   }
 
+  function matchupScoreboardHtml(seat) {
+    const sportId = E.weekSport(G.state);
+    const round = G.state.round || 0;
+    const me = G.state.players[seat];
+    const oppSeat = E.roundOpponent(G.state, seat);
+    const inMatch = oppSeat >= 0;
+    const opp = inMatch ? G.state.players[oppSeat] : null;
+    const roundPips = Array.from({ length: E.ROUNDS_PER_WEEK }, (_, i) => {
+      const cls = i < round ? 'done' : i === round ? 'on' : '';
+      return `<span class="vc-sb-pip ${cls}" aria-hidden="true">${i + 1}</span>`;
+    }).join('');
+    let duel = '';
+    if (inMatch && opp) {
+      const oppReady = !!opp._ready;
+      const meReady = !!me._ready;
+      duel = `<div class="vc-sb-duel">
+        <div class="vc-sb-team you${meReady ? ' locked' : ''}">
+          ${schoolImg(seat, 'vc-sb-crest')}
+          <b class="vc-sb-name">${esc(me.name.split(/\s+/)[0])}</b>
+          <span class="vc-sb-week">${me.weekScore || 0}</span>
+          <span class="vc-sb-lbl">pts this week</span>
+          <span class="vc-sb-season">${me.seasonPoints || 0} season</span>
+          ${meReady ? '<span class="vc-sb-tag">Card in</span>' : ''}
+        </div>
+        <span class="vc-sb-vs">VS</span>
+        <div class="vc-sb-team them${oppReady ? ' locked' : ''}">
+          ${schoolImg(oppSeat, 'vc-sb-crest')}
+          <b class="vc-sb-name">${esc(opp.name.split(/\s+/)[0])}</b>
+          <span class="vc-sb-week">${opp.weekScore || 0}</span>
+          <span class="vc-sb-lbl">pts this week</span>
+          <span class="vc-sb-season">${opp.seasonPoints || 0} season</span>
+          ${oppReady ? '<span class="vc-sb-tag">Card in</span>' : ''}
+        </div>
+      </div>`;
+    } else {
+      duel = `<p class="vc-sb-bye">No head-to-head this round — scout the board and save cards for a matchup week.</p>`;
+    }
+    const ladder = G.state.players.map((pl, i) => {
+      const tag = i === seat ? 'you' : i === oppSeat ? 'rival' : '';
+      return `<li class="vc-sb-row ${tag}"><span>${esc(pl.name.split(/\s+/)[0])}</span><span class="vc-sb-row-pts">${pl.weekScore || 0}</span></li>`;
+    }).join('');
+    const handN = (me.hand || []).length;
+    return `<section class="vc-scoreboard" aria-label="Matchup scoreboard">
+      <h3 class="vc-panel-title">Matchup board</h3>
+      <p class="vc-sb-meta">${sportLabelHtml(sportId)}</p>
+      <div class="vc-sb-rounds" aria-label="Round ${round + 1} of ${E.ROUNDS_PER_WEEK}">${roundPips}</div>
+      <p class="vc-sb-round-lbl">Round <b>${round + 1}</b> of ${E.ROUNDS_PER_WEEK}</p>
+      ${duel}
+      <div class="vc-sb-ladder-wrap">
+        <div class="vc-sb-ladder-head"><span>School</span><span>Week</span></div>
+        <ol class="vc-sb-ladder">${ladder}</ol>
+      </div>
+      <p class="vc-sb-hand hint">Cards in hand: <b>${handN}</b></p>
+    </section>`;
+  }
+
+  function vcCompeteSidebar(seat) {
+    return `<aside class="vc-side-panel vc-compete-rail" aria-label="Scoreboard and sideline">
+      ${matchupScoreboardHtml(seat)}
+      <section class="vc-side-block vc-coaches-compact">
+        <h3 class="vc-panel-title">Your coaches</h3>
+        ${activeCoachesPanel(seat)}
+      </section>
+      <section class="vc-side-block vc-log-compact">
+        <h3 class="vc-panel-title">This week</h3>
+        <ul class="vc-week-log">${weekResultsListHtml(4)}</ul>
+      </section>
+    </aside>`;
+  }
+
   function vcPageGrid(mainHtml, sideHtml) {
     return `<div class="vc-page-grid">${mainHtml}${sideHtml}</div>`;
   }
@@ -1145,11 +1215,13 @@
     const rollUi = rollSeat >= 0
       ? '<p class="hint">Use the dice roller when it pops up — tap <b>Roll</b>, then <b>Continue</b>.</p>'
       : '<p class="hint">Waiting for other schools to roll…</p>';
-    return `<div class="board-panel vc-roll-phase">
-      <h2 class="display">Round ${round + 1} — roll contest dice</h2>
-      <p class="vc-compete-lead">${sportLabelHtml(sportId)} Everyone who played a card rolls a d6 for this matchup.</p>
+    const seat = uiSeat();
+    const panel = `<p class="vc-compete-lead">${sportLabelHtml(sportId)} Everyone who played a card rolls a d6 for this matchup.</p>
       <ul class="vc-roll-status">${status}</ul>
-      ${rollUi}
+      ${rollUi}`;
+    return `<div class="board-panel vc-compete-board vc-roll-phase">
+      <h2 class="display">Round ${round + 1} — roll contest dice</h2>
+      ${vcPageGrid(`<section class="vc-main-panel">${panel}</section>`, vcCompeteSidebar(seat))}
     </div>`;
   }
 
@@ -1169,11 +1241,13 @@
     const lead = seat >= 0
       ? '<p class="hint">You won a matchup — the <b>scoring d10</b> roller will appear. Basketball needs two d10 rolls.</p>'
       : '<p class="hint">Winners are rolling on the scoring chart…</p>';
-    return `<div class="board-panel vc-score-phase">
-      <h2 class="display">Round ${round} — score the win</h2>
-      <p class="vc-compete-lead">${sportLabelHtml(sportId)} Roll on this sport's scoring table.</p>
+    const seat = uiScoreRollSeat() >= 0 ? uiScoreRollSeat() : uiSeat();
+    const panel = `<p class="vc-compete-lead">${sportLabelHtml(sportId)} Roll on this sport's scoring table.</p>
       <ul class="vc-roll-status">${rows || '<li>No matchups.</li>'}</ul>
-      ${lead}
+      ${lead}`;
+    return `<div class="board-panel vc-compete-board vc-score-phase">
+      <h2 class="display">Round ${round} — score the win</h2>
+      ${vcPageGrid(`<section class="vc-main-panel">${panel}</section>`, vcCompeteSidebar(seat))}
     </div>`;
   }
 
@@ -1184,7 +1258,7 @@
     if (p._ready) {
       return `<section class="vc-main-panel vc-status-panel">
         <p class="vc-status-msg">Waiting for other schools to play…</p>
-        <p class="hint">Coach bonuses on the right still apply to your contests.</p>
+        <p class="hint">Check the matchup board on the right for week scores.</p>
       </section>`;
     }
     if (handEmpty) {
@@ -1215,7 +1289,7 @@
       <p class="vc-compete-lead">${sportLabelHtml(sportId)} Pick one card to play${inMatch ? '' : ' (you are not in this round’s head-to-head — card still counts for future coach hires)'}.</p>
       <p class="hint vc-compete-hint">Gray athletes cannot play in this week’s gender sport. <b>?</b> opens details. Cards left after this play: <b>${handCount}</b>.</p>
       <div class="vc-hand-head"><h3>Play a card</h3><span class="hint">Main + optional gear on a player</span></div>
-      <div class="card-grid vc-hand">${hand}</div>
+      <div class="card-grid vc-hand vc-hand-scroll">${hand}</div>
       <div class="actions vc-play-actions">
         <button type="button" class="btn" data-play="submit" ${!playUi.main ? 'disabled' : ''}>Play selected</button>
         <button type="button" class="btn ghost" data-play="skip" title="Keep your hand for later rounds this week">Sit out (save cards)</button>
@@ -1239,7 +1313,7 @@
         <h2 class="display">Round ${round + 1} <span class="vc-board-of">/ ${E.ROUNDS_PER_WEEK}</span></h2>
         <p class="vc-board-sub">${esc(p.name)}</p>
       </header>
-      ${vcPageGrid(main, vcSidebar(seat))}
+      ${vcPageGrid(main, vcCompeteSidebar(seat))}
     </div>`;
   }
 
