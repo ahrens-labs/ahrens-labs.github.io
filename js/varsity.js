@@ -1237,11 +1237,11 @@
       const rolls = (bout.scoreRolls || []).join(', ');
       return `<li><b>${esc(win)}</b> won — ${done ? `+${bout.scored.add} (${esc(bout.scored.detail)})` : pending ? `rolling… (${rolls || 'd10'})` : '—'}</li>`;
     }).join('');
-    const seat = uiScoreRollSeat();
-    const lead = seat >= 0
+    const scoreSeat = uiScoreRollSeat();
+    const lead = scoreSeat >= 0
       ? '<p class="hint">You won a matchup — the <b>scoring d10</b> roller will appear. Basketball needs two d10 rolls.</p>'
       : '<p class="hint">Winners are rolling on the scoring chart…</p>';
-    const seat = uiScoreRollSeat() >= 0 ? uiScoreRollSeat() : uiSeat();
+    const seat = scoreSeat >= 0 ? scoreSeat : uiSeat();
     const panel = `<p class="vc-compete-lead">${sportLabelHtml(sportId)} Roll on this sport's scoring table.</p>
       <ul class="vc-roll-status">${rows || '<li>No matchups.</li>'}</ul>
       ${lead}`;
