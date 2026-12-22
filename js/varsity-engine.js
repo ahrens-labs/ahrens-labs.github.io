@@ -3,7 +3,7 @@
   'use strict';
 
   const Cards = root.VarsityCards;
-  const SAVE_V = 18;
+  const SAVE_V = 19;
   const HAND_SIZE = 5;
   const ROUNDS_PER_WEEK = 4;
   const MARKET_SIZE = 3;
@@ -104,43 +104,25 @@
     })).sort((a, b) => b.wins - a.wins || a.losses - b.losses || a.seat - b.seat);
   }
 
-  function recordSeasonBoutHistory(state, bout) {
-    if (!bout || bout.historyLogged || bout.winSeat == null || !bout.scored || bout.scored.add == null) return;
-    bout.historyLogged = true;
-    const sportId = weekSport(state);
-    const week = state.week;
-    [bout.a, bout.b].forEach((seat) => {
-      if (seat == null || seat < 0 || !state.players[seat]) return;
-      const opp = seat === bout.a ? bout.b : bout.a;
-      const meTot = seat === bout.a ? bout.totA : bout.totB;
-      const oppTot = seat === bout.a ? bout.totB : bout.totA;
-      const p = state.players[seat];
-      p.gameLog = p.gameLog || [];
-      p.gameLog.push({
-        kind: 'bout',
-        week,
-        sportId,
-        round: bout.round,
-        oppSeat: opp,
-        myTotal: meTot?.total ?? 0,
-        oppTotal: oppTot?.total ?? 0,
-        points: bout.winSeat === seat ? bout.scored.add : 0,
-      });
-    });
-  }
-
   function recordWeeklyFinalHistory(state) {
     const sportId = weekSport(state);
     const week = state.week;
     const n = state.players.length;
+    const ranked = state.players.map((p, seat) => ({
+      seat,
+      weekScore: p.weekScore || 0,
+    })).sort((a, b) => b.weekScore - a.weekScore || a.seat - b.seat);
     state.players.forEach((p, seat) => {
       p.gameLog = p.gameLog || [];
+      const placement = ranked.findIndex((r) => r.seat === seat) + 1;
       const entry = {
         kind: 'week',
         week,
         sportId,
         weekPoints: p.weekScore || 0,
         weekResult: p.weekWins ? 'W' : p.weekLosses ? 'L' : '—',
+        placement,
+        playerCount: n,
       };
       if (n === 2) {
         const opp = seat === 0 ? 1 : 0;
@@ -271,9 +253,7 @@
       ensureRecord(p);
       if (p.weekScore == null) p.weekScore = 0;
       if (!p.gameLog) p.gameLog = [];
-      p.gameLog.forEach((e) => {
-        if (e && e.kind === 'bout' && 'won' in e) delete e.won;
-      });
+      p.gameLog = (p.gameLog || []).filter((e) => e && e.kind === 'week');
     });
     if (state.phase === 'compete' && state.competeSub === 'score' && state.lastRoundReveal) {
       state._boutResultAck = (state.players || []).map(() => true);
@@ -1376,7 +1356,6 @@
         const sportId = weekSport(state);
         bout.scored = scoreFromWin(state, sportId, seat, bout.stepBonus || 0, bout.scoreRolls);
         state.players[seat].weekScore = (state.players[seat].weekScore || 0) + bout.scored.add;
-        recordSeasonBoutHistory(state, bout);
       }
       tryFinishScorePhase(state);
       return { ok: true, value: v, scoreRolls: bout.scoreRolls.length, scoreRollsNeeded: bout.scoreRollsNeeded };
@@ -1608,46 +1587,32 @@
   function playerGameLog(state, seat) {
     const p = state.players[seat];
     if (!p) return [];
-    const out = (p.gameLog || []).slice();
+    const n = state.players.length;
+    const out = (p.gameLog || []).filter((e) => e && e.kind === 'week').slice();
     const sportId = weekSport(state);
-    (state.weekResults || []).forEach((bout) => {
-      if (bout.historyLogged) return;
-      if (bout.a !== seat && bout.b !== seat) return;
-      const opp = seat === bout.a ? bout.b : bout.a;
-      const meTot = seat === bout.a ? bout.totA : bout.totB;
-      const oppTot = seat === bout.a ? bout.totB : bout.totA;
-      const pending = !bout.scored || bout.scored.add == null;
-      out.push({
-        kind: 'bout',
-        week: state.week,
-        sportId,
-        round: bout.round,
-        oppSeat: opp,
-        myTotal: meTot?.total ?? 0,
-        oppTotal: oppTot?.total ?? 0,
-        points: pending ? null : (bout.winSeat === seat ? bout.scored.add : 0),
-        pending,
-      });
-    });
-    const playedThisWeek = (state.weekResults || []).some((b) => b.a === seat || b.b === seat);
-    const weekClosed = (p.gameLog || []).some((e) => e.kind === 'week' && e.week === state.week);
-    if ((state.phase === 'compete' || state.phase === 'build') && !weekClosed && (playedThisWeek || (p.weekScore || 0) > 0)) {
-      const oppSeat = state.players.length === 2 ? (seat === 0 ? 1 : 0) : -1;
-      out.push({
+    const weekClosed = out.some((e) => e.week === state.week && !e.inProgress);
+    const inSeason = state.phase === 'compete' || state.phase === 'build';
+    if (inSeason && !weekClosed) {
+      const weekPoints = p.weekScore || 0;
+      const ranked = state.players.map((pl, s) => ({
+        seat: s,
+        weekScore: pl.weekScore || 0,
+      })).sort((a, b) => b.weekScore - a.weekScore || a.seat - b.seat);
+      const placement = ranked.findIndex((r) => r.seat === seat) + 1;
+      const entry = {
         kind: 'week',
         week: state.week,
         sportId,
-        weekPoints: p.weekScore || 0,
+        weekPoints,
         weekResult: '…',
         inProgress: true,
-        oppPoints: oppSeat >= 0 ? (state.players[oppSeat].weekScore || 0) : undefined,
-      });
+        placement,
+        playerCount: n,
+      };
+      if (n === 2) entry.oppPoints = state.players[seat === 0 ? 1 : 0].weekScore || 0;
+      if (state.phase === 'compete') out.push(entry);
     }
-    return out.sort((a, b) => {
-      if (a.week !== b.week) return b.week - a.week;
-      if (a.kind !== b.kind) return a.kind === 'week' ? 1 : -1;
-      return (b.round ?? 0) - (a.round ?? 0);
-    });
+    return out.sort((a, b) => b.week - a.week);
   }
 
   function runComputers(state, maxSteps = 400) {

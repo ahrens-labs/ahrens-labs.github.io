@@ -457,6 +457,15 @@
     return '';
   }
 
+  function weekMatchupScoreLine(e) {
+    if (e.oppPoints != null) {
+      return `Matchup <b>${e.weekPoints}</b>–<b>${e.oppPoints}</b> pts`;
+    }
+    const n = e.playerCount || G.state.players.length;
+    const place = e.placement && n > 1 ? ` · ${e.placement}${e.placement === 1 ? 'st' : e.placement === 2 ? 'nd' : e.placement === 3 ? 'rd' : 'th'} of ${n}` : '';
+    return `Matchup <b>${e.weekPoints}</b> pts${place}`;
+  }
+
   function seasonScoresModalHtml() {
     if (!seasonScoresOpen || !G) return '';
     const seat = uiSeat();
@@ -465,30 +474,19 @@
     const rows = entries.map((e) => {
       const sp = E.SPORTS[e.sportId];
       const sport = sp ? sportLabelHtml(e.sportId) : esc(e.sportId || '');
-      if (e.kind === 'week') {
-        const pts = e.oppPoints != null
-          ? `<b>${e.weekPoints}</b>–<b>${e.oppPoints}</b> pts`
-          : `<b>${e.weekPoints}</b> pts`;
-        const res = e.inProgress ? 'In progress' : (e.weekResult === 'W' ? 'Weekly win' : e.weekResult === 'L' ? 'Weekly loss' : '—');
-        return `<li class="vc-scores-week"><span class="vc-scores-wk">Wk ${e.week}</span>
-          <span class="vc-scores-sport">${sport}</span>
-          <span class="vc-scores-line">Week total ${pts} · <b>${res}</b></span></li>`;
-      }
-      const opp = G.state.players[e.oppSeat];
-      const oppName = esc(opp?.name.split(/\s+/)[0] || '—');
-      const pts = e.pending ? '…' : ((e.points || 0) > 0 ? `+${e.points}` : '0');
-      return `<li class="vc-scores-bout"><span class="vc-scores-wk">Wk ${e.week}</span>
+      const pts = weekMatchupScoreLine(e);
+      const res = e.inProgress ? 'In progress' : (e.weekResult === 'W' ? 'Weekly win' : e.weekResult === 'L' ? 'Weekly loss' : '—');
+      return `<li class="vc-scores-week"><span class="vc-scores-wk">Wk ${e.week}</span>
         <span class="vc-scores-sport">${sport}</span>
-        <span class="vc-scores-rnd">R${e.round + 1}</span>
-        <span class="vc-scores-line">vs ${oppName} contest <b>${e.myTotal}–${e.oppTotal}</b> · ${pts} pts this week</span></li>`;
+        <span class="vc-scores-line">${pts} · <b>${res}</b></span></li>`;
     }).join('');
     return `<div class="vc-season-log-modal vc-scores-modal" role="dialog" aria-modal="true" aria-labelledby="vc-scores-title">
       <button type="button" class="vc-card-modal-backdrop" data-close-scores aria-label="Close scores"></button>
       <div class="vc-card-modal-panel vc-log-panel">
         <button type="button" class="vc-card-modal-close btn ghost sm" data-close-scores>Close</button>
-        <h2 id="vc-scores-title" class="display">Your game scores</h2>
-        <p class="vc-log-modal-lead"><b>${school}</b> — contest totals and points scored each round; weekly matchup W/L on season record: <b>${E.recordLabel(G.state.players[seat])}</b>.</p>
-        <ul class="vc-season-scores-list">${rows || '<li class="vc-log-empty">No completed rounds yet — compete to build your sheet.</li>'}</ul>
+        <h2 id="vc-scores-title" class="display">Weekly matchups</h2>
+        <p class="vc-log-modal-lead"><b>${school}</b> — one row per week (total points in that week’s matchup). Season record: <b>${E.recordLabel(G.state.players[seat])}</b>.</p>
+        <ul class="vc-season-scores-list">${rows || '<li class="vc-log-empty">No completed weeks yet — finish a week to see matchup scores here.</li>'}</ul>
       </div>
     </div>`;
   }
