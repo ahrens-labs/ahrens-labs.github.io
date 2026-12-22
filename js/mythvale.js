@@ -9,8 +9,8 @@
     v: 2,
     cover: '/img/mythvale/cover.webp?v=2',
     mapBg: '/img/mythvale/map-bg.webp?v=2',
-    icon48: '/img/mythvale-favicon-48.png?v=3',
-    icon96: '/img/mythvale-favicon-96.png?v=3',
+    icon48: '/img/mythvale-favicon-48.png?v=4',
+    icon96: '/img/mythvale-favicon-96.png?v=4',
   };
   const HEX_R = 24;
   const read = (k) => {
