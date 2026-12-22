@@ -3,7 +3,13 @@
   'use strict';
   const E = window.VarsityEngine;
   const Cards = window.VarsityCards;
+  const VR = window.VarsityRules;
   const app = document.querySelector('#app');
+  const GAME_ID = 'varsity';
+  const nav = () => window.GameRulesNav;
+  const rulesUrl = () => (nav()?.gamePaths(GAME_ID)?.rules || '/varsity/rules');
+  const playUrl = () => (nav()?.gamePaths(GAME_ID)?.play || '/varsity');
+  const topTabs = (active) => (nav() ? nav().tabs(GAME_ID, active) : '');
   const SAVE_KEY = 'varsity.save';
   const SCHOOL_NAME_KEY = 'varsity.schoolName';
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -675,6 +681,7 @@
       </div>
       <div class="top-mid"><div class="top-chips"><span class="chip">${esc(G.state.players[humanSeat()].name)}</span></div></div>
       <div class="top-actions">
+        ${topTabs('play')}
         <button type="button" class="btn ghost sm vc-top-scores" data-open-scores title="Your game scores" aria-label="Your game scores this season">📊<span class="bt"> Scores</span></button>
         <button type="button" class="btn ghost sm vc-top-log" data-open-log title="Season log" aria-label="Open season log">📜<span class="bt"> Log</span></button>
         <button type="button" class="btn ghost sm" data-act="home" title="Return to setup">🏆<span class="bt"> New season</span></button>
@@ -690,6 +697,38 @@
       okLabel: 'Leave',
       cancelLabel: 'Keep playing',
     });
+  }
+
+  function sharedRulesHtml() {
+    return (VR?.SHARED_RULES || []).map((s) => `<section class="mv-rules-section"><h4>${esc(s.title)}</h4><p>${esc(s.body)}</p></section>`).join('');
+  }
+
+  function rulesTopbar() {
+    return `<header class="topbar">
+      <div class="brand">
+        <img src="/img/varsity-logo.png?v=4" alt="" class="brand-logo" width="46" height="46">
+        <div><h1 class="display">Varsity Cup</h1><small>Rules reference</small></div>
+      </div>
+      <div class="top-mid"><div class="top-chips"><span class="chip">Season &amp; matchup rules</span></div></div>
+      <div class="top-actions">
+        ${topTabs('rules')}
+        <a class="btn ghost sm" href="/" title="Lobby"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""><span class="bt"> Lobby</span></a>
+      </div>
+    </header>`;
+  }
+
+  function showRulesView() {
+    G = null;
+    const share = nav() ? nav().shareUrl(GAME_ID) : rulesUrl();
+    app.innerHTML = `${rulesTopbar()}
+      <div class="vc-app vc-rules-page" style="max-width:920px;margin:0 auto;padding:0 14px 48px">
+        <div class="panel gh-card" style="padding:1.25rem 1.35rem;border-radius:18px;margin-top:0.25rem">
+          <h2 class="display">How to play Varsity Cup</h2>
+          <p class="muted" style="font-size:0.88rem;margin:0 0 1rem">Rules URL: <code style="font-size:0.82rem;padding:0.12rem 0.35rem;border-radius:6px;background:rgba(0,0,0,0.06)">${esc(share)}</code></p>
+          ${sharedRulesHtml()}
+          <div style="margin-top:1rem"><a class="btn big" href="${playUrl()}">▶ Start a season</a></div>
+        </div>
+      </div>`;
   }
 
   function heroHtml(withTagline) {
@@ -2079,7 +2118,7 @@
         </div>
         <div class="seats local-only">${seatRows(localRows)}</div>
         <button type="button" class="btn big offline-only" id="start">Deal in »</button>
-        <a class="btn ghost sm" href="/">Lobby</a>
+        <div class="gh-links"><a class="btn ghost sm" href="${rulesUrl()}">📖 Rules</a><a class="btn ghost sm" href="/">Lobby</a></div>
       </div></div>`;
 
     app.querySelectorAll('#mode [data-v]').forEach((b) => { b.onclick = () => { setup.mode = b.dataset.v; showSetup(); }; });
@@ -2102,20 +2141,37 @@
     return;
   }
 
-  const params = new URLSearchParams(location.search);
-  const localId = params.get('local');
-  if (localId && /^[a-z0-9]{4,40}$/i.test(localId)) {
-    const here = loadSave();
-    if (here && here.gid === localId) startFrom(here);
-    else if (window.BoardSaves) {
-      app.innerHTML = '<p class="muted" style="text-align:center;margin:3rem">Loading your season…</p>';
-      window.BoardSaves.load('varsity', localId).then((g) => {
-        if (validSave(g)) startFrom(g);
-        else {
-          showSetup();
-          toast('That game could not be found — it may have finished or been removed.');
-        }
-      });
+  function boot() {
+    const params = new URLSearchParams(location.search);
+    if (nav()?.isRulesPath(GAME_ID)) {
+      if (params.has('rules')) {
+        try { history.replaceState(null, '', rulesUrl()); } catch { /* ignore */ }
+      }
+      showRulesView();
+      return;
+    }
+    const localId = params.get('local');
+    if (localId && /^[a-z0-9]{4,40}$/i.test(localId)) {
+      const here = loadSave();
+      if (here && here.gid === localId) startFrom(here);
+      else if (window.BoardSaves) {
+        app.innerHTML = '<p class="muted" style="text-align:center;margin:3rem">Loading your season…</p>';
+        window.BoardSaves.load('varsity', localId).then((g) => {
+          if (validSave(g)) startFrom(g);
+          else {
+            showSetup();
+            toast('That game could not be found — it may have finished or been removed.');
+          }
+        });
+      } else showSetup();
     } else showSetup();
-  } else showSetup();
+  }
+
+  addEventListener('popstate', () => {
+    if (nav()?.isRulesPath(GAME_ID)) showRulesView();
+    else if (!G) showSetup();
+    else render();
+  });
+
+  boot();
 })();

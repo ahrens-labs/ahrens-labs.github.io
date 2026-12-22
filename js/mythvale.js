@@ -18,6 +18,11 @@
   };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const $ = (sel, r = document) => r.querySelector(sel);
+  const GAME_ID = 'mythvale';
+  const nav = () => window.GameRulesNav;
+  const rulesUrl = () => (nav()?.gamePaths(GAME_ID)?.rules || '/mythvale/rules');
+  const playUrl = () => (nav()?.gamePaths(GAME_ID)?.play || '/mythvale');
+  const topTabs = (active) => (nav() ? nav().tabs(GAME_ID, active) : '');
 
   const topRow = (extra = '') =>
     `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby">← <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${extra}</div>`;
@@ -33,7 +38,23 @@
       </div>
       <div class="top-mid"><div class="top-chips"><span class="chip">${fac ? `${fac.icon} ${esc(fac.name)}` : '—'} acts</span><span class="chip">${s.apLeft} AP left</span></div></div>
       <div class="top-actions">
+        ${topTabs('play')}
         <button type="button" class="btn ghost sm" data-act="home" title="Return to setup">✨<span class="bt"> New game</span></button>
+        <a class="btn ghost sm" href="/settings" title="Ahrens Games settings">⚙️<span class="bt"> Settings</span></a>
+        <a class="btn ghost sm" href="/" title="Back to the game lobby"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""><span class="bt"> Lobby</span></a>
+      </div>
+    </header>`;
+  }
+
+  function rulesTopbar() {
+    return `<header class="topbar">
+      <div class="brand">
+        <img src="${ART.icon96}" alt="" class="brand-logo" width="46" height="46">
+        <div><h1 class="display">Mythvale</h1><small>Rules reference</small></div>
+      </div>
+      <div class="top-mid"><div class="top-chips"><span class="chip">General rules &amp; all peoples</span></div></div>
+      <div class="top-actions">
+        ${topTabs('rules')}
         <a class="btn ghost sm" href="/settings" title="Ahrens Games settings">⚙️<span class="bt"> Settings</span></a>
         <a class="btn ghost sm" href="/" title="Back to the game lobby"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""><span class="bt"> Lobby</span></a>
       </div>
@@ -231,17 +252,40 @@
     return `<div class="mv-modal-overlay" data-close-rules>
       <div class="mv-modal panel" role="dialog" aria-modal="true" aria-labelledby="mv-rules-title">
         <header class="mv-modal-head">
-          <h2 id="mv-rules-title" class="display">Rules &amp; your people</h2>
+          <h2 id="mv-rules-title" class="display">Your people — ${esc(fac?.name || '')}</h2>
           <button type="button" class="btn sm ghost" data-close-rules>Close</button>
         </header>
-        <div class="mv-modal-body">
-          <section class="mv-rules-pane"><h3>Shared rules</h3>${sharedRulesHtml()}</section>
-          <section class="mv-rules-pane mv-rules-pane-you"><h3>Your people (${esc(fac?.name || '')})</h3>
-            ${factionRulesDetailHtml(fac, { gloryNow: p.glory, gloryTarget: E.gloryTarget(seat, G.state), extra: p.factionId === 'sphinx' ? `<p class="hint">Riddle tokens: ${p.factionState.riddles || 0}</p>` : '' })}
-          </section>
+        <div class="mv-modal-body mv-modal-body-one">
+          ${factionRulesDetailHtml(fac, { gloryNow: p.glory, gloryTarget: E.gloryTarget(seat, G.state), extra: p.factionId === 'sphinx' ? `<p class="hint">Riddle tokens: ${p.factionState.riddles || 0}</p>` : '' })}
+          <p class="hint"><a href="${rulesUrl()}">Open full rules (all peoples)</a></p>
         </div>
       </div>
     </div>`;
+  }
+
+  function allPeoplesRulesHtml() {
+    return F.FACTIONS.map((fac) => factionRulesDetailHtml(fac, { gloryTarget: E.GLORY_TARGET[fac.id] })).join('');
+  }
+
+  function showRulesView() {
+    G = null;
+    ui.rulesOpen = false;
+    const share = nav() ? nav().shareUrl(GAME_ID) : rulesUrl();
+    app.innerHTML = `${rulesTopbar()}
+      <div class="mv-app mv-rules-page">
+        <div class="panel mv-rules-doc gh-card">
+          <h2 class="display">How to play Mythvale</h2>
+          <p class="mv-rules-share">Rules URL: <code>${esc(share)}</code></p>
+          ${sharedRulesHtml()}
+          <div class="mv-rules-all-factions">
+            <h3>The ten peoples</h3>
+            <div class="mv-rules-faction-grid">${allPeoplesRulesHtml()}</div>
+          </div>
+          <div class="mv-actions" style="margin-top:1rem">
+            <a class="btn big" href="${playUrl()}">▶ Start a match</a>
+          </div>
+        </div>
+      </div>`;
   }
 
   function pieceLabel(tile, state) {
@@ -546,10 +590,10 @@
           <p class="blurb">${phaseBlurb(seat)}</p>
           ${battle}
           ${body}
-          ${s.phase !== 'over' && !waitAi ? '<p class="hint">Tap <b>Rules sheet</b> anytime for full shared rules and your people’s powers.</p>' : ''}
+          ${s.phase !== 'over' && !waitAi ? `<p class="hint">Use <b>Rules</b> in the top bar for general rules, or <b>Your powers</b> for your people.</p>` : ''}
         </div>
         <div class="mv-faction-card">
-          <div class="mv-faction-card-head"><h3>Your people</h3><button type="button" class="btn sm ghost" data-open-rules>Rules sheet</button></div>
+          <div class="mv-faction-card-head"><h3>Your people</h3><button type="button" class="btn sm ghost" data-open-rules>Your powers</button></div>
           ${factionCard(seat)}
         </div>
         <div class="mv-faction-card"><h3>Standings</h3><div class="mv-roster">${rosterHtml()}</div></div>
@@ -753,7 +797,7 @@
         </div>
         <div class="online-only field"><p class="gh-online-note">Online duels are not wired up yet.</p></div>
         <button type="button" class="btn big offline-only" id="start">Enter Mythvale <span class="gh-arrow" aria-hidden="true">»</span></button>
-        <div class="gh-links"><a class="btn ghost sm" href="/"><span class="gh-arrow" aria-hidden="true">«</span> Game lobby</a></div>
+        <div class="gh-links"><a class="btn ghost sm" href="${rulesUrl()}">📖 Rules</a><a class="btn ghost sm" href="/"><span class="gh-arrow" aria-hidden="true">«</span> Game lobby</a></div>
       </div>
     </div>`;
 
@@ -785,23 +829,40 @@
     if (resume) resume.onclick = () => startFrom(saved);
   }
 
-  const params = new URLSearchParams(location.search);
-  if (params.has('home')) {
-    try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ }
-  }
-  const localId = params.get('local');
-  if (localId && /^[a-z0-9]{4,40}$/i.test(localId)) {
-    const here = loadSave();
-    if (here && here.gid === localId) startFrom(here);
-    else if (window.BoardSaves) {
-      app.innerHTML = '<p class="muted" style="text-align:center;margin:3rem;color:#f0e6d0">Loading your match…</p>';
-      window.BoardSaves.load('mythvale', localId).then((g) => {
-        if (validSave(g)) startFrom(g);
-        else {
-          showSetup();
-          toast('That game couldn’t be found — it may have finished or been removed.');
-        }
-      });
+  function boot() {
+    const params = new URLSearchParams(location.search);
+    if (nav()?.isRulesPath(GAME_ID)) {
+      if (params.has('rules')) {
+        try { history.replaceState(null, '', rulesUrl()); } catch { /* ignore */ }
+      }
+      showRulesView();
+      return;
+    }
+    if (params.has('home')) {
+      try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ }
+    }
+    const localId = params.get('local');
+    if (localId && /^[a-z0-9]{4,40}$/i.test(localId)) {
+      const here = loadSave();
+      if (here && here.gid === localId) startFrom(here);
+      else if (window.BoardSaves) {
+        app.innerHTML = '<p class="muted" style="text-align:center;margin:3rem;color:#f0e6d0">Loading your match…</p>';
+        window.BoardSaves.load('mythvale', localId).then((g) => {
+          if (validSave(g)) startFrom(g);
+          else {
+            showSetup();
+            toast('That game couldn’t be found — it may have finished or been removed.');
+          }
+        });
+      } else showSetup();
     } else showSetup();
-  } else showSetup();
+  }
+
+  addEventListener('popstate', () => {
+    if (nav()?.isRulesPath(GAME_ID)) showRulesView();
+    else if (!G) showSetup();
+    else render();
+  });
+
+  boot();
 })();

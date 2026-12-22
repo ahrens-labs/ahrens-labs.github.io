@@ -227,7 +227,29 @@ body {
 }
 .mv-rules-pane h3 { margin: 0 0 0.5rem; font-size: 1rem; color: #3d2066; }
 .mv-rules-pane-you .mv-rules-block { max-height: 52vh; overflow: auto; }
+.mv-modal-body-one { grid-template-columns: 1fr !important; }
+
+.mv-rules-page { padding-top: 0.25rem; }
+.mv-rules-doc {
+  max-width: 920px; margin: 0 auto; padding: 1.25rem 1.35rem 1.5rem;
+  border-radius: 18px;
+}
+.mv-rules-doc h2 { margin: 0 0 0.35rem; }
+.mv-rules-doc .mv-rules-share {
+  margin: 0 0 1rem; font-size: 0.88rem; opacity: 0.85;
+}
+.mv-rules-doc .mv-rules-share code {
+  font-size: 0.82rem; padding: 0.12rem 0.35rem; border-radius: 6px;
+  background: rgba(0,0,0,0.06);
+}
+.mv-rules-all-factions { margin-top: 1.25rem; padding-top: 1rem; border-top: 1.5px dashed rgba(74,47,110,0.35); }
+.mv-rules-all-factions h3 { margin: 0 0 0.75rem; font-size: 1.1rem; color: #3d2066; }
+.mv-rules-faction-grid { display: grid; gap: 12px; }
+@media (min-width: 720px) {
+  .mv-rules-faction-grid { grid-template-columns: 1fr 1fr; }
+}
 
 @media (max-width: 600px) {
   .mv-board-wrap { max-height: 58vh; }
+  .top-tabs .bt { display: none; }
 }
