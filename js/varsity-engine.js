@@ -1311,8 +1311,7 @@
     if (state.phase !== 'compete') return false;
     const sub = competeSub(state);
     if (sub === 'roll') {
-      const a = { t: 'rollD6' };
-      return legal(state, seat, a) ? apply(state, seat, a).ok : false;
+      return false;
     }
     if (sub === 'reveal') {
       const a = { t: 'ackReveal' };

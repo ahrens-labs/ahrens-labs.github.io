@@ -853,8 +853,7 @@
       const seat = q[0];
       return G.state.players[seat].ai ? -1 : seat;
     }
-    const hs = humanSeat();
-    return q.includes(hs) ? hs : -1;
+    return q[0];
   }
 
   function humanNeedingRoll() {
@@ -962,21 +961,29 @@
       const play = G.state._plays[seat];
       const mainD = play?.main ? Cards.cardDef(play.main.defId) : null;
       const coachRoll = mainD?.type === 'coach';
+      const isOppRoll = !isPassAndPlay() && !!pl.ai;
+      const who = esc(pl.name.split(/\s+/)[0]);
+      const rnd = (G.state.round || 0) + 1;
       showVcDiceRoll({
-        title: 'Contest d6',
-        subtitle: `${esc(pl.name.split(/\s+/)[0])} — round ${(G.state.round || 0) + 1}`,
-        prompt: coachRoll
-          ? 'You played a coach — roll the d6 for this contest (0 strength + die vs your rival).'
-          : 'Roll for this matchup (strength + d6 vs your rival).',
+        title: isOppRoll ? `${who} rolls the contest die` : 'Contest d6',
+        subtitle: isOppRoll
+          ? `${sportLabelHtml(E.weekSport(G.state))} · Round ${rnd}`
+          : `${who} — round ${rnd}`,
+        prompt: isOppRoll
+          ? `Watch ${who} roll — strength plus this die sets the matchup total.`
+          : coachRoll
+            ? 'You played a coach — roll the d6 for this contest (0 strength + die vs your rival).'
+            : 'Roll for this matchup (strength + d6 vs your rival).',
+        autoStart: isOppRoll,
+        fast: isOppRoll,
         onRoll: () => {
           const res = E.apply(G.state, seat, { t: 'rollD6' });
           if (!res.ok) return res;
           G.moved = true;
-          return {
-            ok: true,
-            value: res.value,
-            detail: `Contest d6: <b>${res.value}</b>. Coach bonuses may adjust your final total.`,
-          };
+          const detail = isOppRoll
+            ? `${who} rolled <b>${res.value}</b> on the contest die.`
+            : `Contest d6: <b>${res.value}</b>. Coach bonuses may adjust your final total.`;
+          return { ok: true, value: res.value, detail };
         },
         onDone: () => {
           save();
@@ -1265,9 +1272,9 @@
       if (E.needsD6Roll(G.state, i)) return `<li>${esc(pl.name.split(/\s+/)[0])}: waiting on d6 roll</li>`;
       return `<li>${esc(pl.name.split(/\s+/)[0])}: rolled ✓</li>`;
     }).join('');
-    const rollUi = rollSeat >= 0
+    const rollUi = rollSeat >= 0 && !G.state.players[rollSeat].ai
       ? '<p class="hint">The dice roller is front and center — tap <b>Roll</b>, then <b>Continue</b>.</p>'
-      : '<p class="hint">Waiting for other schools to roll…</p>';
+      : '<p class="hint">Waiting on contest rolls — opponent rolls play in the center pop-up.</p>';
     const seat = uiSeat();
     const panel = `<p class="vc-compete-lead">${sportLabelHtml(sportId)} Everyone who played a card rolls a d6 for this matchup.</p>
       <ul class="vc-roll-status">${status}</ul>
