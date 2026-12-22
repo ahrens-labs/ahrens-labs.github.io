@@ -245,7 +245,7 @@
         </div>
       </div>`;
     } else {
-      duel = `<p class="vc-sb-bye">No head-to-head this round — scout the board and save cards for a matchup week.</p>`;
+      duel = `<p class="vc-sb-bye">Bye this week — you do not have a weekly opponent. The schedule moves on next week.</p>`;
     }
     const ladder = G.state.players.map((pl, i) => {
       const tag = i === seat ? 'you' : i === oppSeat ? 'rival' : '';
@@ -256,7 +256,7 @@
       <h3 class="vc-panel-title">Matchup board</h3>
       <p class="vc-sb-meta">${sportLabelHtml(sportId)}</p>
       <div class="vc-sb-rounds" aria-label="Round ${round + 1} of ${E.ROUNDS_PER_WEEK}">${roundPips}</div>
-      <p class="vc-sb-round-lbl">Round <b>${round + 1}</b> of ${E.ROUNDS_PER_WEEK}</p>
+      <p class="vc-sb-round-lbl">Round <b>${round + 1}</b> of ${E.ROUNDS_PER_WEEK}${inMatch && opp ? ` vs <b>${esc(opp.name.split(/\s+/)[0])}</b>` : ''}</p>
       ${duel}
       <div class="vc-sb-ladder-wrap">
         <div class="vc-sb-ladder-head"><span>School</span><span>Week</span></div>
@@ -1434,8 +1434,16 @@
 
   function renderCompetePlayPanel(seat, p, sportId, round) {
     const handEmpty = !(p.hand || []).length;
-    const inMatch = E.inRoundMatchup(G.state, seat);
-  const handCount = (p.hand || []).length;
+    const inMatch = E.inWeeklyMatchup(G.state, seat);
+    const weeklyOpp = E.weekOpponent(G.state, seat);
+    const handCount = (p.hand || []).length;
+    if (!inMatch) {
+      return `<section class="vc-main-panel vc-status-panel">
+        <p class="vc-compete-lead">${sportLabelHtml(sportId)}</p>
+        <p class="vc-status-msg">Bye week — no weekly opponent. Sit tight while other schools play their four-round matchups.</p>
+        <p class="hint">Your hand is saved for next week’s matchup.</p>
+      </section>`;
+    }
     if (p._ready) {
       return `<section class="vc-main-panel vc-status-panel">
         <p class="vc-status-msg">Waiting for other schools to play…</p>
@@ -1445,7 +1453,7 @@
     if (handEmpty) {
       const msg = inMatch
         ? 'You have <b>no cards left</b> this week. Sit out — your rival takes the scoring roll by forfeit.'
-        : 'You have <b>no cards left</b> and you are <b>not in this matchup</b>. Sit out the round without playing.';
+        : 'You have <b>no cards left</b>. Sit out this round without playing.';
       return `<section class="vc-main-panel vc-status-panel">
         <p class="vc-compete-lead">${sportLabelHtml(sportId)}</p>
         <p class="vc-status-msg">${msg}</p>
@@ -1463,8 +1471,11 @@
       const gearSel = playUi.gear === c.uid;
       return cardHtml(c, { selected: mainSel || gearSel });
     }).join('');
+    const oppLabel = weeklyOpp >= 0
+      ? esc(G.state.players[weeklyOpp].name.split(/\s+/)[0])
+      : 'your rival';
     return `<section class="vc-main-panel">
-      <p class="vc-compete-lead">${sportLabelHtml(sportId)} Pick one card to play${inMatch ? '' : ' (you are not in this round’s head-to-head — card still counts for future coach hires)'}.</p>
+      <p class="vc-compete-lead">${sportLabelHtml(sportId)} Weekly matchup vs <b>${oppLabel}</b> — round ${round + 1} of ${E.ROUNDS_PER_WEEK}. Pick one card to play.</p>
       <p class="hint vc-compete-hint">Gray athletes cannot play in this week’s gender sport. <b>?</b> opens details. Cards left after this play: <b>${handCount}</b>.</p>
       <div class="vc-hand-head"><h3>Play a card</h3><span class="hint">? opens details</span></div>
       <div class="card-grid vc-hand vc-hand-scroll">${hand}</div>
@@ -1487,10 +1498,14 @@
     const sportId = E.weekSport(G.state);
     const round = G.state.round || 0;
     const main = renderCompetePlayPanel(seat, p, sportId, round);
+    const weeklyOpp = E.weekOpponent(G.state, seat);
+    const oppSub = weeklyOpp >= 0
+      ? ` vs ${G.state.players[weeklyOpp].name.split(/\s+/)[0]}`
+      : '';
     return `<div class="board-panel vc-compete-board">
       <header class="vc-board-head">
         <h2 class="display">Round ${round + 1} <span class="vc-board-of">/ ${E.ROUNDS_PER_WEEK}</span></h2>
-        <p class="vc-board-sub">${esc(p.name)}</p>
+        <p class="vc-board-sub">${esc(p.name)}${oppSub ? ` · ${esc(oppSub.trim())}` : ''}</p>
       </header>
       ${vcPageGrid(main, vcCompeteSidebar(seat))}
     </div>`;

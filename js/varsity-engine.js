@@ -3,7 +3,7 @@
   'use strict';
 
   const Cards = root.VarsityCards;
-  const SAVE_V = 19;
+  const SAVE_V = 20;
   const HAND_SIZE = 5;
   const ROUNDS_PER_WEEK = 4;
   const MARKET_SIZE = 3;
@@ -190,6 +190,7 @@
     if (!state || state.phase !== 'compete') return;
     if (!state.competeSub) state.competeSub = 'play';
     const sub = competeSub(state);
+    autoSkipWeeklyByes(state);
     if (sub === 'play') {
       state.players.forEach((p, i) => {
         if (p._ready || !p.ai) return;
@@ -384,6 +385,7 @@
     state.competeSub = 'play';
     state._revealAck = state.players.map(() => false);
     state.lastRoundReveal = null;
+    autoSkipWeeklyByes(state);
     if (state._pendingEndWeek) {
       state._pendingEndWeek = false;
       endWeek(state);
@@ -468,20 +470,49 @@
     return row ? row.sportId : SPORT_KEYS[0];
   }
 
+  function inWeeklyMatchup(state, seat) {
+    return pairings(state.players.length, state.week).some(([a, b]) => a === seat || b === seat);
+  }
+
   function inRoundMatchup(state, seat) {
-    const round = state.round || 0;
-    return pairings(state.players.length, round).some(([a, b]) => a === seat || b === seat);
+    return inWeeklyMatchup(state, seat);
   }
 
   function roundOpponent(state, seat) {
-    const round = state.round || 0;
-    const pairs = pairings(state.players.length, round);
+    const pairs = pairings(state.players.length, state.week);
     for (let i = 0; i < pairs.length; i++) {
       const [a, b] = pairs[i];
       if (a === seat) return b;
       if (b === seat) return a;
     }
     return -1;
+  }
+
+  function autoSkipWeeklyByes(state) {
+    if (!state || state.phase !== 'compete' || competeSub(state) !== 'play') return;
+    state.players.forEach((p, i) => {
+      if (p._ready || inWeeklyMatchup(state, i)) return;
+      if (legal(state, i, { t: 'skipPlay' })) apply(state, i, { t: 'skipPlay' });
+    });
+  }
+
+  function logWeeklyMatchups(state) {
+    const pairs = pairings(state.players.length, state.week);
+    if (!pairs.length) return;
+    const labels = pairs.map(([a, b]) => {
+      const na = state.players[a].name.split(/\s+/)[0];
+      const nb = state.players[b].name.split(/\s+/)[0];
+      return `${na} vs ${nb}`;
+    });
+    const inPair = new Set();
+    pairs.forEach(([a, b]) => { inPair.add(a); inPair.add(b); });
+    const bye = state.players
+      .map((p, i) => (!inPair.has(i) ? p.name.split(/\s+/)[0] : null))
+      .filter(Boolean);
+    let msg = `Week ${state.week} weekly matchup${labels.length > 1 ? 's' : ''}: ${labels.join('; ')}`;
+    if (bye.length) msg += ` (${bye.join(', ')} bye)`;
+    msg += '. Four rounds vs the same opponent.';
+    log(state, msg);
   }
 
   function emptyContestTotal() {
@@ -519,20 +550,21 @@
     return bout;
   }
 
-  function pairings(n, round) {
+  /** Same head-to-head pairings for all four rounds in a week; rotates by week number. */
+  function pairings(n, week) {
     const pairs = [];
+    const w = Math.max(0, ((week | 0) - 1));
     if (n === 2) pairs.push([0, 1]);
     else if (n === 3) {
-      const rot = [[0, 1], [0, 2], [1, 2]];
-      pairs.push(rot[round % rot.length]);
-    } else {
-      const sched = [
+      const cycle = [[0, 1], [0, 2], [1, 2]];
+      pairs.push(cycle[w % cycle.length]);
+    } else if (n >= 4) {
+      const cycle = [
         [[0, 1], [2, 3]],
         [[0, 2], [1, 3]],
         [[0, 3], [1, 2]],
-        [[0, 1], [2, 3]],
       ];
-      pairs.push(...sched[round % sched.length]);
+      pairs.push(...cycle[w % cycle.length]);
     }
     return pairs;
   }
@@ -887,13 +919,15 @@
       p._ready = false;
     });
     state._plays = state.players.map(() => null);
-    log(state, `Competition — ${ROUNDS_PER_WEEK} rounds; play a Player (optional Gear) or hire a Coach.`);
+    logWeeklyMatchups(state);
+    log(state, `Competition — ${ROUNDS_PER_WEEK} rounds vs your weekly opponent; play a Player (optional Gear) or hire a Coach.`);
+    autoSkipWeeklyByes(state);
   }
 
   function resolveRound(state) {
     const sportId = weekSport(state);
     const round = state.round;
-    const pairs = pairings(state.players.length, round);
+    const pairs = pairings(state.players.length, state.week);
     const revealBouts = [];
     state.players.forEach((p) => { p._lostLastRound = false; });
     const plays = state._plays.map((pl, seat) => {
@@ -1122,8 +1156,10 @@
     if (state.phase === 'compete') {
       if (competeSub(state) !== 'play') return false;
       if (p._ready) return false;
+      const inMatch = inWeeklyMatchup(state, seat);
       if (a.t === 'skipPlay') return true;
       if (a.t === 'play') {
+        if (!inMatch) return false;
         if (!a.mainUid || !findInHand(p, a.mainUid)) return false;
         if (a.gearUid && !findInHand(p, a.gearUid)) return false;
         const mainD = def(findInHand(p, a.mainUid));
@@ -1675,7 +1711,9 @@
     runComputers,
     weekSport,
     inRoundMatchup,
+    inWeeklyMatchup,
     roundOpponent,
+    weekOpponent: roundOpponent,
     cardDef: (card) => def(card),
     playerEligibleForSport,
     Cards,
