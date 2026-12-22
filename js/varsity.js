@@ -117,6 +117,7 @@
 
   let playUi = { main: null, gear: null };
   let cardModalUid = null;
+  let seasonLogOpen = false;
   let diceOverlayOpen = false;
 
   function ensureBuildUiWeek() {
@@ -434,6 +435,22 @@
     return '';
   }
 
+  function seasonLogModalHtml() {
+    if (!seasonLogOpen || !G) return '';
+    const rows = (G.state.log || []).map((l) =>
+      `<li><span class="vc-log-wk">Wk ${l.week || '?'}</span><span class="vc-log-txt">${esc(l.text)}</span></li>`
+    ).join('');
+    return `<div class="vc-season-log-modal" role="dialog" aria-modal="true" aria-labelledby="vc-season-log-title">
+      <button type="button" class="vc-card-modal-backdrop" data-close-log aria-label="Close season log"></button>
+      <div class="vc-card-modal-panel vc-log-panel">
+        <button type="button" class="vc-card-modal-close btn ghost sm" data-close-log>Close</button>
+        <h2 id="vc-season-log-title" class="display">Season log</h2>
+        <p class="vc-log-modal-lead">Full history for this season (newest first).</p>
+        <ul class="vc-season-log-list">${rows || '<li class="vc-log-empty">No events yet — build your hand and start competing.</li>'}</ul>
+      </div>
+    </div>`;
+  }
+
   function cardModalHtml() {
     if (!cardModalUid) return '';
     const hit = findCardInstance(cardModalUid);
@@ -549,6 +566,7 @@
       </div>
       <div class="top-mid"><div class="top-chips"><span class="chip">${esc(G.state.players[humanSeat()].name)}</span></div></div>
       <div class="top-actions">
+        <button type="button" class="btn ghost sm vc-top-log" data-open-log title="Season log" aria-label="Open season log">📜<span class="bt"> Log</span></button>
         <button type="button" class="btn ghost sm" data-act="home" title="Return to setup">🏆<span class="bt"> New season</span></button>
         <a class="btn ghost sm" href="/" title="Lobby"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""><span class="bt"> Lobby</span></a>
       </div>
@@ -1287,8 +1305,7 @@
     app.innerHTML = `${playTopbar()}<div class="vc-app">
       <div class="vc-dash">${standingsHtml()}${calendarHtml()}</div>
       ${body}
-      <details class="log-box vc-log"><summary><b>Season log</b></summary><ul>${G.state.log.slice(0, 12).map((l) => `<li>${esc(l.text)}</li>`).join('')}</ul></details>
-    </div>${cardModalHtml()}`;
+    </div>${cardModalHtml()}${seasonLogModalHtml()}`;
 
     const openModal = (uid) => {
       cardModalUid = uid;
@@ -1305,6 +1322,19 @@
     app.querySelectorAll('[data-close-modal]').forEach((b) => {
       b.onclick = () => {
         cardModalUid = null;
+        render();
+      };
+    });
+
+    app.querySelectorAll('[data-open-log]').forEach((b) => {
+      b.onclick = () => {
+        seasonLogOpen = true;
+        render();
+      };
+    });
+    app.querySelectorAll('[data-close-log]').forEach((b) => {
+      b.onclick = () => {
+        seasonLogOpen = false;
         render();
       };
     });
