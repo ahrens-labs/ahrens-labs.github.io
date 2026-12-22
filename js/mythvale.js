@@ -18,9 +18,7 @@
     forest: 'mv-forest',
     mountain: 'mv-mountain',
     water: 'mv-water',
-    swamp: 'mv-swamp',
-    ruins: 'mv-ruins',
-    grove: 'mv-grove',
+    wild: 'mv-wild',
   };
   const GLYPH_HREF = '/img/mythvale/terrain-glyphs.svg';
   const apTag = (n, free) => (free ? '(free)' : `(${n} AP)`);
@@ -158,7 +156,7 @@
     return Array.from({ length: 12 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 36)]).join('');
   }
 
-  const validSave = (g) => g && g.state && g.state.v === E.SAVE_V && g.mode === 'local' && g.state.phase !== 'over';
+  const validSave = (g) => g && g.state && g.state.v >= 4 && g.mode === 'local' && g.state.phase !== 'over';
   const lastStatus = (gid) => (gid && window.BoardSaves ? window.BoardSaves.status('mythvale', gid) : 'here');
   function loadSave() {
     try {
@@ -259,9 +257,9 @@
     const fid = s.players[seat]?.factionId;
     const notes = {
       dragon: 'Bank gems from Hoards into Glory.',
-      unicorn: 'Blessed groves you hold add Glory.',
+      unicorn: 'Blessed forests you hold add Glory.',
       elf: 'Forest outposts add Glory.',
-      goblin: 'Warriors on ruins add Glory.',
+      goblin: 'Warriors on wild hexes add Glory.',
       phoenix: 'Pairs of ash markers add Glory.',
       griffin: 'Uncontested summits add Glory.',
       kraken: 'Tentacle water you own adds Glory.',
@@ -330,7 +328,7 @@
       const r = E.TERRAIN_RULES[t];
       let note = '';
       if (t === 'water') note = ' · no march';
-      else if (r.marchExtra) note = ` · march/muster +${r.marchExtra} AP`;
+      else if (r.marchExtra) note = ` · +${r.marchExtra} AP`;
       return `<span title="${esc(r.note)}">${esc(r.label)}${note}</span>`;
     }).join('')}</div>`;
   }
@@ -341,9 +339,7 @@
       forest: '#3a7a48',
       mountain: '#9a9aa8',
       water: '#4a9fd4',
-      swamp: '#5a7355',
-      ruins: '#b8956e',
-      grove: '#6db86d',
+      wild: '#7a6a52',
     };
     return m[t] || '#8a8a8a';
   }
@@ -560,7 +556,7 @@
     const fid = p.factionId;
     const btns = [];
     if (fid === 'unicorn') {
-      btns.push({ tool: 'bless_grove', label: `Bless grove ${apTag(1)}` });
+      btns.push({ tool: 'bless_grove', label: `Bless forest ${apTag(1)}` });
       btns.push({ tool: 'gleam_rush', label: `Gleam rush ${apTag(2)}` });
     }
     if (fid === 'fairy') {
@@ -582,7 +578,7 @@
     if (fid === 'griffin') btns.push({ tool: 'soar', label: `Soar ${apTag(1)}` });
     if (fid === 'goblin') {
       btns.push({ tool: 'mob_shift', label: `Mob shift ${apTag(2)}` });
-      if (!s.raidUsed) btns.push({ tool: 'raid', label: `Raid ruin ${apTag(1)}` });
+      if (!s.raidUsed) btns.push({ tool: 'raid', label: `Raid wild ${apTag(1)}` });
     }
     if (fid === 'sphinx') {
       btns.push({ act: { t: 'prophesy' }, label: `Prophesy ${apTag(1)}` });
@@ -629,14 +625,14 @@
     if (p?.ai) return 'Computer is thinking…';
     if (ui.tool === 'march') {
       return ui.fromId == null
-        ? 'March <b>(1+ AP)</b>: tap your warrior, then a highlighted hex. Mountains/swamps cost extra; water is blocked.'
+        ? 'March <b>(1+ AP)</b>: tap your warrior, then a highlighted hex. Mountains and wild hexes cost extra; water is blocked.'
         : 'Tap a highlighted hex (AP cost shown on hover via highlights).';
     }
     if (ui.tool === 'muster') return 'Muster <b>(1+ AP)</b>: tap a highlighted empty hex you own (next to warriors).';
     if (ui.tool === 'build') return 'Build <b>(2 AP)</b>: tap a highlighted hex for your structure.';
     if (ui.tool === 'gleam_rush') {
       return ui.fromId == null
-        ? 'Gleam rush <b>(2 AP)</b>: tap your warrior in forest/grove, then destination up to 3 steps away.'
+        ? 'Gleam rush <b>(2 AP)</b>: tap your warrior in forest, then destination up to 3 forest steps away.'
         : 'Tap the destination hex through the wildwood.';
     }
     if (ui.tool === 'glamour_swap') {
@@ -969,6 +965,7 @@
   }
 
   function startFrom(data) {
+    E.normalizeState(data.state);
     G = {
       mode: 'local',
       gid: data.gid || newId(),

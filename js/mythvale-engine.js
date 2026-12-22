@@ -3,22 +3,21 @@
   'use strict';
 
   const Factions = root.MythvaleFactions;
-  const SAVE_V = 4;
+  const SAVE_V = 5;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
 
-  const TERRAINS = ['plains', 'forest', 'mountain', 'water', 'swamp', 'ruins', 'grove'];
-  const TERRAIN_WEIGHT = { plains: 5, forest: 4, mountain: 3, water: 4, swamp: 2, ruins: 2, grove: 2 };
+  const TERRAINS = ['plains', 'forest', 'mountain', 'water', 'wild'];
+  const TERRAIN_WEIGHT = { plains: 5, forest: 5, mountain: 3, water: 4, wild: 4 };
+  const LEGACY_TERRAIN = { grove: 'forest', ruins: 'wild', swamp: 'wild' };
   /** Movement / rules blurbs for UI */
   const TERRAIN_RULES = {
-    plains: { label: 'Plains', marchExtra: 0, musterExtra: 0, note: 'Open ground — normal movement.' },
-    forest: { label: 'Forest', marchExtra: 0, musterExtra: 0, note: 'Elves defend +1 here; outposts ease forest marches.' },
+    plains: { label: 'Plains', marchExtra: 0, musterExtra: 0, note: 'Open meadows — normal movement; Fairies sparkle here.' },
+    forest: { label: 'Forest', marchExtra: 0, musterExtra: 0, note: 'Woods — Elves defend +1; Unicorn blessings & gleam rush.' },
     mountain: { label: 'Mountain', marchExtra: 1, musterExtra: 1, note: '+1 AP to enter or muster; defender +1 in battle.' },
     water: { label: 'Water', marchExtra: null, musterExtra: null, note: 'Impassable (Kraken: only along tentacles).' },
-    swamp: { label: 'Swamp', marchExtra: 1, musterExtra: 1, note: 'Muddy — +1 AP to enter or muster.' },
-    ruins: { label: 'Ruins', marchExtra: 0, musterExtra: 0, note: 'Goblins score for occupying; good for Warrens.' },
-    grove: { label: 'Grove', marchExtra: 0, musterExtra: 0, note: 'Sacred — Unicorn sanctums & blessings.' },
+    wild: { label: 'Wild', marchExtra: 1, musterExtra: 1, note: 'Ruins and bogs — +1 AP; Goblins score warriors here.' },
   };
   const AP_COST = {
     muster: 1,
@@ -190,7 +189,7 @@
     let extra = tr.marchExtra || 0;
     const fid = state.players[seat].factionId;
     if (fid === 'elf' && toTile.terrain === 'forest' && fromTile && outpostAdjacent(state, seat, fromTile)) extra = 0;
-    if (fid === 'goblin' && toTile.terrain === 'ruins') extra = 0;
+    if (fid === 'goblin' && toTile.terrain === 'wild') extra = 0;
     return extra;
   }
 
@@ -212,7 +211,7 @@
     if (!tile || tile.terrain === 'water') return 99;
     const tr = TERRAIN_RULES[tile.terrain];
     let extra = (tr && tr.musterExtra) || 0;
-    if (state.players[seat].factionId === 'goblin' && tile.terrain === 'ruins') extra = 0;
+    if (state.players[seat].factionId === 'goblin' && tile.terrain === 'wild') extra = 0;
     return AP_COST.muster + extra;
   }
 
@@ -374,11 +373,11 @@
     const fid = p.factionId;
     let gain = 0;
     if (fid === 'unicorn') {
-      gain = state.tiles.filter((t) => t.owner === seat && t.terrain === 'grove' && t.markers.blessing).length * 2;
+      gain = state.tiles.filter((t) => t.owner === seat && t.terrain === 'forest' && t.markers.blessing).length * 2;
     } else if (fid === 'elf') {
       gain = state.tiles.filter((t) => t.terrain === 'forest' && t.piece && t.piece.subtype === 'outpost' && t.piece.seat === seat).length;
     } else if (fid === 'goblin') {
-      gain = state.tiles.filter((t) => t.terrain === 'ruins' && t.piece && t.piece.kind === 'warrior' && t.piece.seat === seat).length;
+      gain = state.tiles.filter((t) => t.terrain === 'wild' && t.piece && t.piece.kind === 'warrior' && t.piece.seat === seat).length;
     } else if (fid === 'phoenix') {
       const ashes = state.tiles.filter((t) => t.markers.ash).length;
       gain = Math.floor(ashes / 2);
@@ -452,7 +451,7 @@
       for (const n of neighbors(tile)) {
         const nt = tileAt(state, n.q, n.r);
         if (!nt || seen.has(nt.id)) continue;
-        if (nt.terrain !== 'forest' && nt.terrain !== 'grove') continue;
+        if (nt.terrain !== 'forest') continue;
         if (nt.piece && nt.piece.kind === 'structure') continue;
         if (nt.piece && nt.piece.kind === 'warrior' && !(nt.id === toId && nt.piece.seat !== seat)) continue;
         seen.add(nt.id);
@@ -478,15 +477,25 @@
 
   function terrainAllowsStructure(fid, terrain, subtype) {
     if (subtype === 'hoard') return terrain === 'mountain';
-    if (subtype === 'sanctum') return terrain === 'grove';
+    if (subtype === 'sanctum') return terrain === 'forest';
     if (subtype === 'outpost') return terrain === 'forest';
-    if (subtype === 'warren') return terrain === 'swamp' || terrain === 'ruins';
-    if (subtype === 'pyre') return terrain === 'plains' || terrain === 'ruins';
+    if (subtype === 'warren') return terrain === 'wild';
+    if (subtype === 'pyre') return terrain === 'plains' || terrain === 'wild';
     if (subtype === 'aerie') return terrain === 'mountain';
     if (subtype === 'pool') return terrain === 'water';
-    if (subtype === 'obelisk') return terrain === 'ruins';
+    if (subtype === 'obelisk') return terrain === 'wild';
     if (subtype === 'bridge') return terrain === 'water';
     return true;
+  }
+
+  function normalizeState(state) {
+    if (!state || !state.tiles) return state;
+    state.tiles.forEach((t) => {
+      const next = LEGACY_TERRAIN[t.terrain];
+      if (next) t.terrain = next;
+    });
+    state.v = SAVE_V;
+    return state;
   }
 
   function newGame(cfg) {
@@ -662,13 +671,13 @@
 
     if (t === 'bless_grove' && fid === 'unicorn') {
       const tile = state.tiles[action.tileId];
-      if (!tile || tile.terrain !== 'grove' || tile.owner !== seat) return dry ? false : { ok: false, error: 'Need your grove.' };
+      if (!tile || tile.terrain !== 'forest' || tile.owner !== seat) return dry ? false : { ok: false, error: 'Need your forest hex.' };
       const afford = affordAp(state, AP_COST.bless_grove, dry, 'Need 1 AP.');
       if (afford !== true) return afford;
       if (!dry) {
         spendAp(state, AP_COST.bless_grove);
         tile.markers.blessing = true;
-        log(state, seat, 'Blessed the grove.');
+        log(state, seat, 'Blessed the forest.');
       }
       return dry ? true : { ok: true };
     }
@@ -760,8 +769,8 @@
     if (t === 'gleam_rush' && fid === 'unicorn') {
       const fromId = action.fromId != null ? action.fromId : (action.tileIds && action.tileIds[0]);
       const toId = action.toId != null ? action.toId : (action.tileIds && action.tileIds[action.tileIds.length - 1]);
-      if (fromId == null || toId == null || fromId === toId) return dry ? false : { ok: false, error: 'Pick start and end in forest/grove.' };
-      if (!gleamPathExists(state, seat, fromId, toId)) return dry ? false : { ok: false, error: 'Need up to 3 forest/grove steps.' };
+      if (fromId == null || toId == null || fromId === toId) return dry ? false : { ok: false, error: 'Pick start and end in forest.' };
+      if (!gleamPathExists(state, seat, fromId, toId)) return dry ? false : { ok: false, error: 'Need up to 3 forest steps.' };
       const start = state.tiles[fromId];
       const end = state.tiles[toId];
       const afford = affordAp(state, AP_COST.gleam_rush, dry, 'Need 2 AP.');
@@ -906,15 +915,15 @@
     if (t === 'raid' && fid === 'goblin') {
       if (state.raidUsed) return dry ? false : { ok: false, error: 'Already raided this turn.' };
       const tile = state.tiles[action.tileId];
-      if (!tile || tile.terrain !== 'ruins' || tile.owner !== seat) return dry ? false : { ok: false, error: 'Your ruin hex.' };
-      if (!tile.piece || tile.piece.seat !== seat) return dry ? false : { ok: false, error: 'Warrior must stand on the ruin.' };
+      if (!tile || tile.terrain !== 'wild' || tile.owner !== seat) return dry ? false : { ok: false, error: 'Your wild hex.' };
+      if (!tile.piece || tile.piece.seat !== seat) return dry ? false : { ok: false, error: 'Warrior must stand on the wild hex.' };
       const afford = affordAp(state, AP_COST.raid, dry, 'Need 1 AP.');
       if (afford !== true) return afford;
       if (!dry) {
         spendAp(state, AP_COST.raid);
         state.raidUsed = true;
         p.glory += 1;
-        log(state, seat, 'Raided the ruin (+1 Glory, 1 AP).');
+        log(state, seat, 'Raided the wild (+1 Glory, 1 AP).');
         checkWin(state);
       }
       return dry ? true : { ok: true };
@@ -1035,6 +1044,7 @@
     GLORY_TARGET,
     STRUCTURE_BY_FACTION,
     newGame,
+    normalizeState,
     legal,
     apply,
     waitingOn,

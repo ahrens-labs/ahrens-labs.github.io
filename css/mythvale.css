@@ -10,9 +10,7 @@
   --t-forest: #3d7a4a;
   --t-mountain: #8a8a96;
   --t-water: #3a8fbd;
-  --t-swamp: #4a6b4a;
-  --t-ruins: #9a7a5a;
-  --t-grove: #6bab6b;
+  --t-wild: #6a5c48;
 }
 * { box-sizing: border-box; }
 body {
@@ -101,9 +99,7 @@ body {
 .mv-hex.ter-forest { fill: #3a7a48 !important; }
 .mv-hex.ter-mountain { fill: #9a9aa8 !important; }
 .mv-hex.ter-plains { fill: #bdd87a !important; }
-.mv-hex.ter-swamp { fill: #5a7355 !important; }
-.mv-hex.ter-ruins { fill: #b8956e !important; }
-.mv-hex.ter-grove { fill: #6db86d !important; }
+.mv-hex.ter-wild { fill: #7a6a52 !important; }
 .mv-hex:hover { filter: brightness(1.08); }
 .mv-hex.hl { stroke: var(--mv-accent); stroke-width: 3; filter: brightness(1.12); }
 .mv-hex.sel { stroke: #fff; stroke-width: 3; }
