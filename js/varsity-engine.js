@@ -3,7 +3,7 @@
   'use strict';
 
   const Cards = root.VarsityCards;
-  const SAVE_V = 15;
+  const SAVE_V = 16;
   const HAND_SIZE = 5;
   const ROUNDS_PER_WEEK = 4;
   const MARKET_SIZE = 3;
@@ -104,23 +104,78 @@
     })).sort((a, b) => b.wins - a.wins || a.losses - b.losses || a.seat - b.seat);
   }
 
-  function applyBoutRecord(state, bout) {
-    if (!bout || bout.recordApplied || bout.winSeat == null) return;
-    const loseSeat = bout.loseSeat != null
-      ? bout.loseSeat
-      : (bout.winSeat === bout.a ? bout.b : bout.a);
-    if (loseSeat == null || loseSeat < 0) return;
-    const w = state.players[bout.winSeat];
-    const l = state.players[loseSeat];
-    if (!w || !l) return;
-    ensureRecord(w);
-    ensureRecord(l);
-    w.wins += 1;
-    w.weekWins += 1;
-    l.losses += 1;
-    l.weekLosses += 1;
-    bout.recordApplied = true;
-    bout.loseSeat = loseSeat;
+  function headToHeadBoutWins(state, seatA, seatB) {
+    let wA = 0;
+    let wB = 0;
+    (state.weekResults || []).forEach((bout) => {
+      if (bout.winSeat == null) return;
+      const pair = (bout.a === seatA && bout.b === seatB) || (bout.a === seatB && bout.b === seatA);
+      if (!pair) return;
+      if (bout.winSeat === seatA) wA += 1;
+      else if (bout.winSeat === seatB) wB += 1;
+    });
+    return { wA, wB };
+  }
+
+  function applyWeeklySeasonRecord(state) {
+    const n = state.players.length;
+    const ranked = state.players.map((p, seat) => ({
+      seat,
+      name: p.name,
+      weekScore: p.weekScore || 0,
+      losses: p.losses || 0,
+    })).sort((a, b) => b.weekScore - a.weekScore || a.losses - b.losses || a.seat - b.seat);
+
+    const winSeats = new Set();
+    const loseSeats = new Set();
+
+    if (n === 2) {
+      const top = ranked[0];
+      const bot = ranked[1];
+      if (top.weekScore > bot.weekScore) {
+        winSeats.add(top.seat);
+        loseSeats.add(bot.seat);
+      } else if (bot.weekScore > top.weekScore) {
+        winSeats.add(bot.seat);
+        loseSeats.add(top.seat);
+      } else {
+        const hh = headToHeadBoutWins(state, top.seat, bot.seat);
+        if (hh.wA > hh.wB) {
+          winSeats.add(top.seat);
+          loseSeats.add(bot.seat);
+        } else if (hh.wB > hh.wA) {
+          winSeats.add(bot.seat);
+          loseSeats.add(top.seat);
+        }
+      }
+    } else if (n === 3) {
+      winSeats.add(ranked[0].seat);
+      loseSeats.add(ranked[2].seat);
+    } else if (n >= 4) {
+      ranked.forEach((r, i) => {
+        if (i < 2) winSeats.add(r.seat);
+        else loseSeats.add(r.seat);
+      });
+    }
+
+    state.players.forEach((p, seat) => {
+      ensureRecord(p);
+      p.weekWins = 0;
+      p.weekLosses = 0;
+      if (winSeats.has(seat)) {
+        p.wins += 1;
+        p.weekWins = 1;
+      } else if (loseSeats.has(seat)) {
+        p.losses += 1;
+        p.weekLosses = 1;
+      }
+    });
+
+    const winners = [...winSeats].map((s) => state.players[s].name.split(/\s+/)[0]).join(', ');
+    const losers = [...loseSeats].map((s) => state.players[s].name.split(/\s+/)[0]).join(', ');
+    if (winSeats.size || loseSeats.size) {
+      log(state, `Week ${state.week} matchup: ${winners ? `${winners} won the week` : ''}${winners && losers ? '; ' : ''}${losers ? `${losers} lost the week` : ''}.`);
+    }
   }
 
   function healCompeteState(state) {
@@ -200,7 +255,6 @@
     if (rev && rev.bouts) {
       rev.bouts.forEach((bout) => {
         if (bout.scored && bout.scored.recorded && bout.scored.add == null) bout.scored = null;
-        applyBoutRecord(state, bout);
         if (bout.scored && bout.scored.add != null) return;
         if (!bout.scoreRollsNeeded) bout.scoreRollsNeeded = scoreRollsNeeded(sportId0);
         if (!bout.scoreRolls) bout.scoreRolls = [];
@@ -213,7 +267,6 @@
         state.competeSub = 'score';
       }
     }
-    (state.weekResults || []).forEach((bout) => applyBoutRecord(state, bout));
     if (state.result && state.result.ranked && state.result.ranked[0] && state.result.ranked[0].points != null) {
       state.result = { ranked: rankBySeasonRecord(state.players) };
     }
@@ -247,7 +300,7 @@
 
   function scoreRollsNeeded(sportId) {
     const art = sportArt(sportId);
-    return art === 'basketball' ? 2 : 1;
+    return art === 'basketball' ? 4 : 1;
   }
 
   function seatsInRoundBouts(state) {
@@ -445,14 +498,12 @@
       totA,
       totB,
       scored: null,
-      recordApplied: false,
       stepBonus,
       scoreRollsNeeded: scoreRollsNeeded(sportId),
       scoreRolls: [],
       playA: snapPlay(playA),
       playB: snapPlay(playB),
     };
-    applyBoutRecord(state, bout);
     log(state, `R${round + 1}: ${nameA} ${totA.total} vs ${nameB} ${totB.total} — ${winName} wins${extra}; roll to score.`);
     state.weekResults.push(bout);
     return bout;
@@ -723,9 +774,9 @@
       return { add: g, detail: `d10=${r} → ${g} goal${g === 1 ? '' : 's'}` };
     }
     if (art === 'basketball') {
-      const a = nextD10();
-      const b = nextD10();
-      return { add: a + b, detail: `2d10 → ${a} + ${b} = ${a + b} pts` };
+      const d = [nextD10(), nextD10(), nextD10(), nextD10()];
+      const sum = d[0] + d[1] + d[2] + d[3];
+      return { add: sum, detail: `4d10 → ${d.join(' + ')} = ${sum} pts` };
     }
     if (art === 'baseball' || art === 'softball') {
       const r = nextD10();
@@ -929,14 +980,9 @@
       seat: i,
       name: p.name,
       weekScore: p.weekScore || 0,
-      wins: p.weekWins || 0,
-      losses: p.weekLosses || 0,
-    })).sort((x, y) => y.weekScore - x.weekScore || y.wins - x.wins || x.seat - y.seat);
-    log(state, `Week ${state.week}: ${weekRanked.map((r) => `${r.name} ${r.weekScore} pts (${r.wins}–${r.losses})`).join(', ')}`);
-    state.players.forEach((p) => {
-      p.weekWins = 0;
-      p.weekLosses = 0;
-    });
+    })).sort((x, y) => y.weekScore - x.weekScore || x.seat - y.seat);
+    log(state, `Week ${state.week} points: ${weekRanked.map((r) => `${r.name} ${r.weekScore}`).join(', ')}`);
+    applyWeeklySeasonRecord(state);
     state.week += 1;
     if (state.week > seasonWeeks(state)) {
       const final = rankBySeasonRecord(state.players);

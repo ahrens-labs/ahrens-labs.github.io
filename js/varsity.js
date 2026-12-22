@@ -612,7 +612,7 @@
       <div class="gh-hero">
         <img src="/img/varsity/cover.webp?v=4" alt="" class="gh-hero-img">
         <div class="gh-shade"></div>
-        <div class="gh-title"><h1 class="display">Varsity Cup</h1>${withTagline ? '<p>Build a five-card hand each week, win matchups for weekly points, and stack up a season win–loss record. Best record wins the cup. Every season hits all 16 varsity sports once.</p>' : ''}</div>
+        <div class="gh-title"><h1 class="display">Varsity Cup</h1>${withTagline ? '<p>Build a five-card hand each week and score points across four rounds. One weekly win or loss is added to your season record; best record wins the cup. Every season hits all 16 varsity sports once.</p>' : ''}</div>
       </div>`;
   }
 
@@ -899,8 +899,8 @@
     const rnd = (G.state.lastRoundReveal?.round ?? 0) + 1;
     const headline = won ? 'You won the matchup!' : 'You lost the matchup';
     const lead = won
-      ? 'Roll on this week\'s scoring chart next — the win is already on your season record.'
-      : 'You won\'t roll for points this round.';
+      ? 'Roll for weekly points next. Your season win or loss is decided after all four rounds.'
+      : 'You won\'t roll for points this round. Season record uses the full week\'s matchup.';
     boutResultOverlayOpen = true;
     const wrap = document.createElement('div');
     wrap.className = 'vc-roll-overlay vc-match-overlay';
@@ -1289,7 +1289,7 @@
       ${revealPlayCardsHtml(play)}
       <p class="vc-reveal-total"><b>${tot.total}</b> total <span class="muted-sm">(${tot.str} + d6 ${tot.d6})</span></p>
       <p class="vc-reveal-pts">${won ? `+<b>${pts}</b> this week` : '0 this week'} ${scoreDetail}</p>
-      <p class="vc-reveal-pts muted-sm">Season ${E.recordLabel(pl)}</p>
+      <p class="vc-reveal-pts muted-sm">Season ${E.recordLabel(pl)} — one win/loss per week after all four rounds</p>
     </div>`;
   }
 
@@ -1386,7 +1386,7 @@
     }).join('');
     const scoreSeat = uiScoreRollSeat();
     const lead = scoreSeat >= 0 && !G.state.players[scoreSeat].ai
-      ? '<p class="hint">You won a matchup — the <b>scoring d10</b> roller will appear. Basketball needs two d10 rolls.</p>'
+      ? '<p class="hint">You won a matchup — the <b>scoring d10</b> roller will appear. Basketball uses four d10 rolls.</p>'
       : '<p class="hint">Winners are rolling on the scoring chart in the center pop-up…</p>';
     const seat = scoreSeat >= 0 ? scoreSeat : uiSeat();
     const panel = `<p class="vc-compete-lead">${sportLabelHtml(sportId)} Roll on this sport's scoring table for weekly points.</p>
