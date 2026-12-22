@@ -183,7 +183,7 @@
     },
     {
       title: 'Fighting & owning land',
-      body: 'Moving onto an enemy warrior starts a battle (both sides roll, higher wins; ties favor the defender). Winning removes the loser’s warrior. Owning tiles matters for mustering, scoring, and many special powers.',
+      body: 'Moving onto an enemy warrior starts a battle (both sides roll, higher wins; ties favor the defender). Winning removes the loser’s warrior. Owned tiles show that player’s color on the border, a light tint, and their icon in the corner; neutral hexes have a dashed outline. You must own a hex to muster there and for many scoring powers.',
     },
     {
       title: 'Glory & victory',

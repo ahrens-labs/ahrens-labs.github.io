@@ -319,8 +319,23 @@
       </ol>
       <div class="mv-turn-now blurb">${blurbHtml}</div>
       ${terrainKeyHtml()}
+      ${ownershipKeyHtml(seat, s)}
       ${actionsHtml}
     </section>`;
+  }
+
+  function ownershipKeyHtml(seat, state) {
+    const yours = F.byId[state.players[seat]?.factionId];
+    const rivals = state.players
+      .map((pl, i) => ({ pl, i, fac: F.byId[pl.factionId] }))
+      .filter((x) => x.i !== seat && x.fac);
+    return `<div class="mv-ownership-key" aria-label="Who owns map tiles">
+      <span class="mv-own-legend-label">Territory</span>
+      <span class="mv-own-chip neutral" title="No one controls this hex">◎ Neutral</span>
+      ${yours ? `<span class="mv-own-chip mine" style="--own:${yours.color}" title="Your border + tint + badge">${yours.icon} Yours</span>` : ''}
+      ${rivals.map(({ pl, fac }) =>
+        `<span class="mv-own-chip rival" style="--own:${fac.color}" title="${esc(pl.name)}">${fac.icon} ${esc(pl.name)}</span>`).join('')}
+    </div>`;
   }
 
   function terrainKeyHtml() {
@@ -524,22 +539,43 @@
       const cx = x + ox;
       const cy = y + oy;
       const owner = tile.owner;
-      const fac = owner != null ? F.byId[state.players[owner]?.factionId] : null;
-      const stroke = fac ? fac.color : 'rgba(30,20,40,0.5)';
+      const isOwned = owner != null;
+      const isMine = isOwned && owner === seat;
+      const fac = isOwned ? F.byId[state.players[owner]?.factionId] : null;
+      const terrLabel = E.TERRAIN_RULES[tile.terrain]?.label || tile.terrain;
+      const ownerLabel = !isOwned
+        ? 'Neutral — no owner'
+        : isMine
+          ? `Yours (${fac?.name || 'your people'})`
+          : `${state.players[owner]?.name || 'Rival'} (${fac?.name || ''})`;
+      const stroke = isOwned && fac ? fac.color : 'rgba(28, 18, 38, 0.55)';
+      const strokeW = !isOwned ? 1.75 : (isMine ? 4.25 : 3);
       const cls = [
         'mv-hex',
         `ter-${tile.terrain}`,
         hl.has(tile.id) ? 'hl' : '',
         ui.fromId === tile.id ? 'sel' : '',
-        tile.owner != null ? 'owned' : '',
+        isOwned ? (isMine ? 'owned own-mine' : 'owned own-rival') : 'neutral',
       ].filter(Boolean).join(' ');
       const label = pieceLabel(tile, state);
       const mk = markerText(tile);
       const gid = TERRAIN_GLYPH[tile.terrain] || 'mv-plains';
       const gsz = HEX_R * 1.15;
+      const tint = isOwned && fac
+        ? `<polygon class="mv-territory-tint${isMine ? ' mine' : ''}" points="${hexCorners(cx, cy, HEX_R - 3)}" fill="${fac.color}" fill-opacity="${isMine ? 0.38 : 0.24}" pointer-events="none"/>`
+        : '';
+      const ring = isMine && fac
+        ? `<polygon class="mv-territory-ring" points="${hexCorners(cx, cy, HEX_R - 0.5)}" fill="none" stroke="#fff8e8" stroke-width="2" pointer-events="none" opacity="0.85"/>`
+        : '';
+      const badge = isOwned && fac
+        ? `<text class="mv-owner-badge${isMine ? ' mine' : ''}" x="${cx}" y="${cy + HEX_R - 6}" text-anchor="middle">${fac.icon}</text>`
+        : '';
       return `<g class="hex-g" data-tile="${tile.id}">
-        <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainFill(tile.terrain)}" data-tile="${tile.id}" stroke="${stroke}" stroke-width="${tile.owner != null ? 2.5 : 1.5}"/>
+        <title>${esc(terrLabel)} · ${esc(ownerLabel)}</title>
+        <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainFill(tile.terrain)}" data-tile="${tile.id}" stroke="${stroke}" stroke-width="${strokeW}"/>
+        ${tint}${ring}
         <use class="mv-terrain-glyph" href="${GLYPH_HREF}#${gid}" xlink:href="${GLYPH_HREF}#${gid}" x="${(cx - gsz / 2).toFixed(1)}" y="${(cy - gsz / 2).toFixed(1)}" width="${gsz.toFixed(1)}" height="${gsz.toFixed(1)}"/>
+        ${badge}
         ${label ? `<text class="mv-piece" x="${cx}" y="${cy + 5}" text-anchor="middle">${label}</text>` : ''}
         ${mk ? `<text class="mv-marker" x="${cx}" y="${cy - 10}" text-anchor="middle">${mk}</text>` : ''}
       </g>`;
@@ -804,15 +840,21 @@
       : '';
     const sideBody = s.phase === 'over' || waitAi ? body : '';
 
+    const yourTiles = s.tiles.filter((t) => t.owner === seat).length;
+
     return `${playTopbar()}<div class="mv-app"><div class="mv-meters">
       <div class="meter"><b>Players</b><span>${s.players.length}</span></div>
       <div class="meter"><b>Your people</b><span>${fac ? `${fac.icon} ${esc(fac.name)}` : '—'}</span></div>
+      <div class="meter" title="Hexes with your colored border and ${fac?.icon || ''} badge"><b>Your territory</b><span>${yourTiles}</span></div>
       <div class="meter"><b>Action points</b><span>${s.apLeft}</span></div>
       <div class="meter"><b>Glory</b><span>${p.glory} / ${E.gloryTarget(seat, s)}</span></div>
     </div>
     <div class="mv-play">
       <div class="mv-map-stack">
-        <div class="mv-board-wrap" style="--mv-map-bg:url('${ART.mapBg}')">${renderBoardSvg(s, seat)}</div>
+        <div class="mv-board-wrap" style="--mv-map-bg:url('${ART.mapBg}')">
+          <p class="mv-map-caption">Hex border + tint + corner badge = who owns the tile. <b>Muster and many powers need hexes you own.</b></p>
+          ${renderBoardSvg(s, seat)}
+        </div>
         ${turnBoard}
       </div>
       <div class="mv-side">
