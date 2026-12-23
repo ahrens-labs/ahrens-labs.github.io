@@ -70,8 +70,9 @@
     }
   }
 
+  const musicBtn = () => (window.GameMusic ? GameMusic.buttonHtml('btn ghost sm gh-music', 'bt') : '');
   const topRow = (extra = '') =>
-    `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby">← <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${extra}</div>`;
+    `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby">← <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${musicBtn()}${extra}</div>`;
 
   function playTopbar() {
     const s = G.state;
@@ -84,6 +85,7 @@
       </div>
       <div class="top-mid"><div class="top-chips"><span class="chip">${fac ? `${fac.icon} ${esc(fac.name)}` : '—'} acts</span><span class="chip">${s.apLeft} AP left</span></div></div>
       <div class="top-actions">
+        ${musicBtn()}
         ${topTabs('play')}
         <button type="button" class="btn ghost sm" data-act="home" title="Return to setup">✨<span class="bt"> New game</span></button>
         <a class="btn ghost sm" href="/settings" title="Ahrens Games settings">⚙️<span class="bt"> Settings</span></a>

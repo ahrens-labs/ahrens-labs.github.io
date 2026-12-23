@@ -18,7 +18,8 @@
   const $ = (sel, r = document) => r.querySelector(sel);
 
   // ---------------------------------------------------------------- the home screen frame (shared game-home.css)
-  const topRow = (extra = '') => `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby">← <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${extra}</div>`;
+  const musicBtn = () => (window.GameMusic ? GameMusic.buttonHtml('btn ghost sm gh-music', 'bt') : '');
+  const topRow = (extra = '') => `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby">← <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${musicBtn()}${extra}</div>`;
   function heroHtml(withTagline) {
     const snow = Array.from({ length: 18 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(-i * 0.7).toFixed(1)}s;animation-duration:${(6 + (i % 5)).toFixed(1)}s"></i>`).join('');
     return `${topRow()}
@@ -447,6 +448,7 @@
           <div class="top-chips">${chips.join('')}</div>
         </div>
         <div class="top-actions">
+          ${musicBtn()}
           ${G.mode === 'online' && G.status === 'active' ? '<button type="button" class="btn ghost sm" id="leave-online" aria-label="Leave the mission">🏳️<span class="bt"> Leave</span></button>' : ''}
           <button type="button" class="btn ghost sm" id="rules-btn" aria-label="Rules">📜<span class="bt"> Rules</span></button>
           <button type="button" class="btn ghost sm" id="new-mission" aria-label="${G.mode === 'online' ? 'Online games' : 'New mission'}" title="${G.mode === 'online' ? 'Back to your online games' : 'Start a new mission (this one stays saved under Your games)'}">${home}</button>
