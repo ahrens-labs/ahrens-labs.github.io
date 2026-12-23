@@ -135,8 +135,9 @@ body {
 .mv-map-toolbar-hint {
   margin: 0 0 0.4rem;
   font-size: 0.78rem;
-  opacity: 0.88;
-  color: #f5ecd8;
+  line-height: 1.35;
+  color: var(--ink);
+  opacity: 0.9;
 }
 .mv-map-toolbar-row {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between;
@@ -148,7 +149,9 @@ body {
 .mv-gather-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .mv-gather-btn { display: inline-flex; align-items: center; gap: 5px; }
 .mv-gather-label { font-weight: 700; }
-.mv-gather-yield { font-size: 0.78rem; opacity: 0.92; color: #2d5016; }
+.mv-gather-yield { font-size: 0.78rem; font-weight: 600; opacity: 0.92; }
+.mv-gather-btn .mv-gather-yield { color: #fff8ec; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35); }
+.mv-gather-btn .mv-gather-ap { color: #fff6e2; opacity: 0.88; }
 .mv-gather-ap { font-size: 0.72rem; opacity: 0.75; }
 .mv-end-turn {
   flex-shrink: 0;
@@ -408,7 +411,7 @@ body {
   padding: 0.1rem 0.35rem; border-radius: 6px;
   background: rgba(74, 47, 110, 0.55);
 }
-.mv-vale-ap.free { background: rgba(40, 90, 50, 0.65); }
+.mv-vale-ap.free { background: rgba(74, 47, 110, 0.72); }
 .mv-res-cost-item {
   display: inline-flex; align-items: center; gap: 2px;
   font-family: "Lilita One", var(--ahrens-ui-font), sans-serif;
