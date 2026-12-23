@@ -131,6 +131,12 @@
 
   let G = null;
   let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0 };
+
+  function clearActionTargets() {
+    ui.fromId = null;
+    ui.swapA = null;
+    ui.cardId = null;
+  }
   let setup = {
     mode: 'ai',
     rivalCount: 1,
@@ -257,7 +263,7 @@
         return false;
       }
       Online.send(a);
-      ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: ui.rulesOpen, setupPreviewSeat: ui.setupPreviewSeat };
+      clearActionTargets();
       return true;
     }
     const seat = activeTurnSeat();
@@ -275,7 +281,7 @@
       return false;
     }
     G.moved = true;
-    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: ui.rulesOpen, setupPreviewSeat: ui.setupPreviewSeat };
+    clearActionTargets();
     runAiTurns();
     save();
     render();
@@ -1269,10 +1275,6 @@
     const myTurn = G.mode !== 'online' || isMyOnlineTurn();
     const waitAi = s.phase !== 'over' && ((tp && tp.ai && G.mode !== 'online') || (G.mode === 'online' && !myTurn));
     const specials = s.phase === 'over' ? [] : specialButtons(turn, s);
-    if (['gather_wood', 'gather_stone', 'gather_gold'].includes(ui.tool) && !E.anyLegalGather(s, turn, ui.tool)) {
-      ui.tool = 'march';
-    }
-
     const mobDirs = (ui.tool === 'mob_shift' && ui.fromId != null && s.phase !== 'over' && !waitAi)
       ? `<div class="mv-mob-dirs"><span class="hint">Mob direction:</span>${[0, 1, 2, 3, 4, 5].map((d) =>
         `<button type="button" class="btn sm" data-mob-dir="${d}">→${d + 1}</button>`).join('')}</div>`
@@ -1744,7 +1746,7 @@
       });
       if (v.now) G.skew = v.now - Date.now();
       if (v.state) G.state = v.state;
-      ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: ui.rulesOpen, setupPreviewSeat: ui.setupPreviewSeat };
+      clearActionTargets();
       render();
       if (G.gmode === 'quick' && G.status === 'active') Online.tickClock();
     },
