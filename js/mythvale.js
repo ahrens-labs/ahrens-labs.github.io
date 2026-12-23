@@ -200,19 +200,58 @@
     setTimeout(() => t.remove(), ms);
   }
 
-  function playSeat() {
-    const w = E.waitingOn(G.state);
-    if (w.length) return w[0];
-    const h = G.state.players.findIndex((p) => !p.ai);
-    return h >= 0 ? h : 0;
+  function activeTurnSeat() {
+    return G?.state?.turnSeat ?? 0;
+  }
+
+  /** Seat whose hand, stock, and “your territory” the UI represents. */
+  function viewerSeat() {
+    if (!G?.state?.players) return 0;
+    const humans = G.state.players.map((p, i) => (p && !p.ai ? i : -1)).filter((i) => i >= 0);
+    if (humans.length === 1) return humans[0];
+    return G.state.turnSeat;
   }
 
   function runAiTurns() {
-    E.runComputers(G.state, 120);
+    if (!G?.state) return;
+    let guard = 0;
+    while (G.state.phase !== 'over' && guard < 2000) {
+      guard += 1;
+      const seat = G.state.turnSeat;
+      const pl = G.state.players[seat];
+      if (!pl?.ai) break;
+      const choice = E.aiChoose(G.state, seat);
+      if (!choice) break;
+      const r = E.apply(G.state, seat, choice);
+      if (!r.ok) break;
+    }
+  }
+
+  async function confirmEndTurn() {
+    const ask = window.GamesConfirm?.ask;
+    if (!ask) return true;
+    const rivals = G.state.players.filter((pl) => pl.ai).length;
+    const msg = rivals
+      ? 'You will score Glory for this Ledger step. Computer rivals play their full turns before it is yours again.'
+      : 'You will score Glory for this Ledger step. Play passes to the next player.';
+    return ask({
+      title: 'Close your turn?',
+      message: msg,
+      okLabel: 'Close turn',
+      cancelLabel: 'Keep playing',
+    });
   }
 
   function act(a) {
-    const seat = playSeat();
+    const seat = activeTurnSeat();
+    const pl = G.state.players[seat];
+    if (G.state.phase === 'over' || !pl) return false;
+    if (pl.ai) {
+      runAiTurns();
+      save();
+      render();
+      return false;
+    }
     const r = E.apply(G.state, seat, a);
     if (!r.ok) {
       toast(esc(r.error || 'Not allowed.'));
@@ -367,7 +406,8 @@
     });
   }
 
-  function turnBoardHtml(seat, s, { blurbHtml }) {
+  function turnBoardHtml(seat, s, { blurbHtml, handSeat }) {
+    const hand = handSeat == null ? seat : handSeat;
     const p = s.players[seat];
     const fac = F.byId[p?.factionId];
     const guide = TURN_GUIDE[p?.factionId] || DEFAULT_TURN_GUIDE;
@@ -404,8 +444,8 @@
       <ol class="mv-turn-lane mv-turn-lane--${laneN}" aria-label="Turn guide">${laneItems.join('')}</ol>
       <div class="mv-turn-now blurb">${blurbHtml}</div>
       ${terrainKeyHtml()}
-      ${ownershipKeyHtml(seat, s)}
-      ${valeHandHtml(seat, s)}
+      ${ownershipKeyHtml(hand, s)}
+      ${valeHandHtml(hand, s)}
     </section>`;
   }
 
@@ -744,7 +784,8 @@
     return hl;
   }
 
-  function renderBoardSvg(state, seat) {
+  function renderBoardSvg(state, viewer, highlightSeat) {
+    const seat = highlightSeat ?? viewer;
     const hl = tileHighlights(state, seat);
     const coords = state.tiles.map((t) => hexPixel(t.q, t.r));
     let minX = Infinity; let minY = Infinity; let maxX = -Infinity; let maxY = -Infinity;
@@ -764,7 +805,7 @@
       const cy = y + oy;
       const owner = tile.owner;
       const isOwned = owner != null;
-      const isMine = isOwned && owner === seat;
+      const isMine = isOwned && owner === viewer;
       const fac = isOwned ? F.byId[state.players[owner]?.factionId] : null;
       const terrLabel = E.TERRAIN_RULES[tile.terrain]?.label || tile.terrain;
       const ownerLabel = !isOwned
@@ -995,7 +1036,7 @@
   }
 
   function onHexClick(tileId) {
-    const seat = playSeat();
+    const seat = activeTurnSeat();
     const p = G.state.players[seat];
     if (G.state.phase === 'over' || !p || p.ai) return;
     const tile = G.state.tiles[tileId];
@@ -1175,12 +1216,15 @@
 
   function renderPlay() {
     const s = G.state;
-    const seat = playSeat();
-    const p = s.players[seat];
-    const fac = F.byId[p?.factionId];
-    const waitAi = p && p.ai && s.phase !== 'over';
-    const specials = s.phase === 'over' ? [] : specialButtons(seat, s);
-    if (['gather_wood', 'gather_stone', 'gather_gold'].includes(ui.tool) && !E.anyLegalGather(s, seat, ui.tool)) {
+    const turn = activeTurnSeat();
+    const viewer = viewerSeat();
+    const tp = s.players[turn];
+    const vp = s.players[viewer];
+    const turnFac = F.byId[tp?.factionId];
+    const viewFac = F.byId[vp?.factionId];
+    const waitAi = tp && tp.ai && s.phase !== 'over';
+    const specials = s.phase === 'over' ? [] : specialButtons(turn, s);
+    if (['gather_wood', 'gather_stone', 'gather_gold'].includes(ui.tool) && !E.anyLegalGather(s, turn, ui.tool)) {
       ui.tool = 'march';
     }
 
@@ -1189,7 +1233,7 @@
         `<button type="button" class="btn sm" data-mob-dir="${d}">→${d + 1}</button>`).join('')}</div>`
       : '';
 
-    const gatherBar = (s.phase === 'over' || waitAi) ? '' : gatherToolbarHtml(seat, s);
+    const gatherBar = (s.phase === 'over' || waitAi) ? '' : gatherToolbarHtml(turn, s);
     const mapToolbar = (s.phase === 'over' || waitAi) ? '' : `<div class="mv-map-toolbar panel">
       <p class="mv-map-toolbar-hint"><b>March</b> or <b>Muster</b> · press <b>Chop / Quarry / Prospect</b> then tap the highlighted resource hex</p>
       ${gatherBar}
@@ -1197,8 +1241,8 @@
         <div class="mv-actions">
           <button type="button" class="btn sm${ui.tool === 'march' ? ' on' : ''}" data-tool="march" title="Select warrior, then yellow hexes to march">March</button>
           <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster" title="Highlight legal muster hexes">Muster</button>
-          ${E.STRUCTURE_BY_FACTION[p?.factionId] ? (() => {
-        const br = R ? R.costHtml(R.buildCost(), R.amounts(p)) : '';
+          ${E.STRUCTURE_BY_FACTION[tp?.factionId] ? (() => {
+        const br = R ? R.costHtml(R.buildCost(), R.amounts(tp)) : '';
         return `<button type="button" class="btn sm mv-build-btn${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build <span class="mv-build-cost">2 AP ${br}</span></button>`;
       })() : ''}
           ${specials.map((b) => (b.tool
@@ -1215,7 +1259,7 @@
     const body = s.phase === 'over'
       ? `<div class="mv-actions"><button type="button" class="btn big" data-act="again">New match</button><a class="btn ghost" href="/">Lobby</a></div>`
       : waitAi
-        ? `<p class="blurb muted">Waiting for ${esc(fac?.name || 'rival')}…</p><button type="button" class="btn" data-act="ai">Continue</button>`
+        ? `<p class="blurb muted">${esc(tp?.name || turnFac?.name || 'Computer')} is taking its turn…</p><button type="button" class="btn" data-act="ai">Run rivals now</button>`
         : '';
 
     const battle = s.lastBattle
@@ -1233,32 +1277,32 @@
       : '';
 
     const turnBoard = (s.phase !== 'over' && !waitAi)
-      ? turnBoardHtml(seat, s, { blurbHtml: phaseBlurb(seat) })
+      ? turnBoardHtml(turn, s, { blurbHtml: phaseBlurb(turn), handSeat: viewer })
       : '';
     const sideBody = s.phase === 'over' || waitAi ? body : '';
 
-    const yourTiles = s.tiles.filter((t) => t.owner === seat).length;
+    const yourTiles = s.tiles.filter((t) => t.owner === viewer).length;
 
     return `${playTopbar()}<div class="mv-app"><div class="mv-meters">
       <div class="meter"><b>Players</b><span>${s.players.length}</span></div>
-      <div class="meter"><b>Your people</b><span>${fac ? `${fac.icon} ${esc(fac.name)}` : '—'}</span></div>
+      <div class="meter"><b>Your people</b><span>${viewFac ? `${viewFac.icon} ${esc(viewFac.name)}` : '—'}</span></div>
       <div class="meter" title="Hexes with your colored border"><b>Your territory</b><span>${yourTiles}</span></div>
-      <div class="meter"><b>Action points</b><span>${s.apLeft}</span></div>
-      ${R ? `<div class="meter mv-res-meter" title="Wood, Stone, and Gold"><b>Stock</b><span class="mv-res-meter-items">${R.walletHtml(R.amounts(p), 16)}</span></div>` : ''}
-      <div class="meter"><b>Glory</b><span>${p.glory} / ${E.gloryTarget(seat, s)}</span></div>
+      <div class="meter"><b>Action points</b><span>${waitAi ? '—' : s.apLeft}</span></div>
+      ${R ? `<div class="meter mv-res-meter" title="Wood, Stone, and Gold"><b>Stock</b><span class="mv-res-meter-items">${R.walletHtml(R.amounts(vp), 16)}</span></div>` : ''}
+      <div class="meter"><b>Glory</b><span>${vp.glory} / ${E.gloryTarget(viewer, s)}</span></div>
     </div>
     <div class="mv-play">
       <div class="mv-map-stack">
         <div class="mv-board-wrap" style="--mv-map-bg:url('${ART.mapBg}')">
           ${mapToolbar}
           <p class="mv-map-caption">Colored borders = ownership. Use <b>March</b> / <b>Muster</b> above; materials need Chop / Quarry / Prospect.</p>
-          ${renderBoardSvg(s, seat)}
+          ${renderBoardSvg(s, viewer, turn)}
         </div>
         ${turnBoard}
       </div>
       <div class="mv-side">
         <div class="mv-play-panel">
-          ${s.phase === 'over' ? '<h2 class="display">Victory!</h2>' : waitAi ? `<h2 class="display">${fac?.icon || ''} ${esc(fac?.name || 'Rival')}</h2>` : ''}
+          ${s.phase === 'over' ? '<h2 class="display">Victory!</h2>' : waitAi ? `<h2 class="display">${turnFac?.icon || ''} ${esc(tp?.name || turnFac?.name || 'Rival')}</h2>` : ''}
           ${battle}
           ${sideBody}
           ${s.phase !== 'over' && !waitAi ? `<p class="hint">Tools sit <b>above the map</b>. Turn guide and cards are below it. <b>Rules</b> in the bar.</p>` : ''}
@@ -1266,7 +1310,7 @@
         </div>
         <div class="mv-faction-card">
           <div class="mv-faction-card-head"><h3>Your people</h3><button type="button" class="btn sm ghost" data-open-rules>Your powers</button></div>
-          ${factionCard(seat)}
+          ${factionCard(viewer)}
         </div>
         <div class="mv-faction-card"><h3>Standings</h3><div class="mv-roster">${rosterHtml()}</div></div>
         ${gameLink}
@@ -1275,7 +1319,7 @@
           return `<li>${esc(who?.name || '?')}: ${esc(l.msg)}</li>`;
         }).join('')}</ul></div>
       </div>
-    </div></div>${rulesModalHtml(seat)}`;
+    </div></div>${rulesModalHtml(viewer)}`;
   }
 
   let suppressHexClick = false;
@@ -1293,7 +1337,8 @@
       const tileId = tileFromEvent(e);
       if (tileId == null) return;
       const tile = G.state.tiles[tileId];
-      const seat = playSeat();
+      const seat = activeTurnSeat();
+      if (G.state.players[seat]?.ai) return;
       if (!tile?.piece || !E.isMover(tile.piece) || tile.piece.seat !== seat) return;
       ptr = { x: e.clientX, y: e.clientY, fromId: tileId, moved: false };
       ui.fromId = tileId;
@@ -1365,7 +1410,9 @@
       });
     });
     app.querySelectorAll('[data-act-key="end"]').forEach((end) => {
-      end.onclick = () => act({ t: 'endTurn' });
+      end.onclick = async () => {
+        if (await confirmEndTurn()) act({ t: 'endTurn' });
+      };
     });
     const rid = app.querySelector('[data-act-key="riddle"]');
     if (rid) rid.onclick = () => act({ t: 'riddle_payout' });
