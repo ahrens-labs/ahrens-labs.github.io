@@ -504,6 +504,14 @@
     tile.piece = fresh ? { kind: 'warrior', seat, fresh: true } : { kind: 'warrior', seat };
   }
 
+  /** Preserve fresh recruits when moving so border paint matches Deeds rules. */
+  function copyMoverForSeat(mover, seat) {
+    if (!mover || !isMover(mover)) return null;
+    if (mover.kind === 'herald') return { kind: 'herald', seat };
+    if (mover.fresh) return { kind: 'warrior', seat, fresh: true };
+    return { kind: 'warrior', seat };
+  }
+
   function setOwner(tile, seat) {
     if (seat == null) return;
     tile.owner = seat;
@@ -684,7 +692,7 @@
       if (opts?.autoAdvance && fromTile.piece && fromTile.piece.seat === attackerSeat) {
         const mover = fromTile.piece;
         fromTile.piece = null;
-        toTile.piece = { kind: mover.kind, seat: attackerSeat };
+        toTile.piece = copyMoverForSeat(mover, attackerSeat);
         setOwner(toTile, attackerSeat);
         afterBoardChange(state);
         log(state, attackerSeat, result.kind === 'structure' ? 'Assault and advance.' : 'Won the clash and advanced.');
@@ -1536,7 +1544,7 @@
         if (action.advance) {
           const mover = from.piece;
           from.piece = null;
-          to.piece = { kind: mover.kind, seat };
+          to.piece = copyMoverForSeat(mover, seat);
           setOwner(to, seat);
           log(state, seat, 'Advanced after victory.');
         } else log(state, seat, 'Held position after victory.');
@@ -1596,7 +1604,7 @@
         spendAp(state, cost);
         const mover = from.piece;
         from.piece = null;
-        to.piece = { kind: mover.kind, seat };
+        to.piece = copyMoverForSeat(mover, seat);
         setOwner(to, seat);
         log(state, seat, `Marched (${cost} AP).`);
         trackMoverStep(state, seat, action.fromId, action.toId);
@@ -1738,12 +1746,13 @@
       if (afford !== true) return afford;
       if (!dry) {
         spendAp(state, AP_COST.gleam_rush);
+        const mover = start.piece;
         if (end.piece && end.piece.kind === 'warrior' && end.piece.seat !== seat) {
           const b = battle(state, seat, start, end);
           if (!b.ok) return b;
         }
         start.piece = null;
-        end.piece = { kind: 'warrior', seat };
+        end.piece = copyMoverForSeat(mover, seat);
         setOwner(end, seat);
         log(state, seat, 'Gleam rush (2 AP) through the wildwood.');
         trackMoverStep(state, seat, fromId, toId);
@@ -1775,12 +1784,13 @@
       if (afford !== true) return afford;
       if (!dry) {
         spendAp(state, AP_COST.soar);
+        const mover = from.piece;
         if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
           const b = battle(state, seat, from, to);
           if (!b.ok) return b;
         }
         from.piece = null;
-        to.piece = { kind: 'warrior', seat };
+        to.piece = copyMoverForSeat(mover, seat);
         setOwner(to, seat);
         log(state, seat, 'Soared to the peaks (1 AP).');
         trackMoverStep(state, seat, action.fromId, action.toId);
@@ -1799,12 +1809,13 @@
       if (afford !== true) return afford;
       if (!dry) {
         spendAp(state, AP_COST.pixie_lift);
+        const mover = from.piece;
         if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
           const b = battle(state, seat, from, to);
           if (!b.ok) return b;
         }
         from.piece = null;
-        to.piece = { kind: 'warrior', seat };
+        to.piece = copyMoverForSeat(mover, seat);
         setOwner(to, seat);
         log(state, seat, 'Pixie lift (1 AP).');
         trackMoverStep(state, seat, action.fromId, action.toId);

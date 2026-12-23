@@ -686,8 +686,12 @@
     if (G.state.phase === 'over') {
       cancelAi();
       maybeShowVictory(false);
-    } else if (G.state.pendingBattle && !G.state.players[activeTurnSeat()]?.ai) {
-      showAdvanceChoice(() => finishAct());
+    } else if (G.state.pendingBattle && !ui.battleModal) {
+      const pb = G.state.pendingBattle;
+      const atkPl = G.state.players[pb.atk];
+      if (atkPl && !atkPl.ai && pb.atk === activeTurnSeat()) {
+        showAdvanceChoice(() => finishAct());
+      }
     }
   }
 
@@ -980,6 +984,7 @@
             const atkSeat = G.state.pendingBattle?.atk ?? viewerSeat();
             const r = E.apply(G.state, atkSeat, { t: 'battle_resolve', advance });
             if (!r.ok) toast(esc(r.error || 'Could not resolve.'));
+            else if (E.afterBoardChange) E.afterBoardChange(G.state);
             onDone();
           };
         });
@@ -1072,6 +1077,7 @@
         closeBattleModal();
         const r = E.apply(G.state, pb.atk, { t: 'battle_resolve', advance });
         if (!r.ok) toast(esc(r.error || 'Could not resolve.'));
+        else if (E.afterBoardChange) E.afterBoardChange(G.state);
         onDone();
       };
     });
@@ -1956,7 +1962,7 @@
       const mk = markerText(tile);
       const gid = TERRAIN_GLYPH[tile.terrain] || 'mv-plains';
       const gsz = HEX_R * 1.15;
-      if (isOwned && fac && !isMarchDest && !isBattleDest && !isMarchSource) {
+      if (isOwned && fac) {
         territoryRings.push({
           cx,
           cy,
@@ -2701,11 +2707,6 @@
     else save();
     scheduleAi();
     maybeFlashTurnBanner();
-    const pb = G.state.pendingBattle;
-    const pbHuman = humanSeatInBattle(G.state.lastBattle) ?? viewerSeat();
-    if (pb && pb.atk === pbHuman && !G.state.players[pb.atk]?.ai && !ui.battleModal) {
-      showAdvanceChoice(() => { save(); render(); });
-    }
     if (ui.scrollToMap) {
       ui.scrollToMap = false;
       requestAnimationFrame(() => requestAnimationFrame(scrollHexMapIntoView));
