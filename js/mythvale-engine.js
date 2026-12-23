@@ -112,18 +112,8 @@
   }
   const UNICORN_GLEAM_MAX_STEPS = 2;
 
-  const GLORY_TARGET = {
-    dragon: 20,
-    unicorn: 20,
-    elf: 17,
-    goblin: 16,
-    phoenix: 18,
-    griffin: 17,
-    kraken: 19,
-    fairy: 16,
-    troll: 18,
-    sphinx: 15,
-  };
+  /** First player to this Glory wins (all peoples). */
+  const GLORY_WIN = GLORY_MAX;
 
   const AXIAL = [
     [1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1],
@@ -211,8 +201,106 @@
   }
 
   function gloryTarget(seat, state) {
+    return GLORY_WIN;
+  }
+
+  function awardGlory(state, seat, amount, message) {
+    const n = amount | 0;
+    if (n <= 0 || !state.players[seat]) return;
+    state.players[seat].glory = (state.players[seat].glory || 0) + n;
+    log(state, seat, message || `+${n} Glory.`);
+    checkWin(state);
+  }
+
+  function playerFactionId(state, seat) {
+    return state.players[seat]?.factionId;
+  }
+
+  function checkFairyTerritoryMilestone(state, seat) {
+    if (playerFactionId(state, seat) !== 'fairy') return;
     const p = state.players[seat];
-    return GLORY_TARGET[p.factionId] || 18;
+    const owned = state.tiles.filter((t) => t.owner === seat).length;
+    const prevM = Math.floor((p.factionState.gloryTerritoryMark || 0) / 5);
+    const nextM = Math.floor(owned / 5);
+    p.factionState.gloryTerritoryMark = owned;
+    if (nextM > prevM) awardGlory(state, seat, (nextM - prevM) * 2, 'Realm gleam (+2 Glory per 5 hexes).');
+  }
+
+  function goblinWildClaimGlory(state, seat, tile) {
+    if (playerFactionId(state, seat) !== 'goblin' || !tile || tile.terrain !== 'wild') return;
+    if (!tile.piece || tile.piece.seat !== seat || !isMover(tile.piece)) return;
+    const p = state.players[seat];
+    p.factionState.wildGloryHexes = p.factionState.wildGloryHexes || [];
+    if (p.factionState.wildGloryHexes.includes(tile.id)) return;
+    p.factionState.wildGloryHexes.push(tile.id);
+    awardGlory(state, seat, 1, 'Wild hex seized (+1 Glory).');
+  }
+
+  function griffinSummitSeizedGlory(state, seat, tile) {
+    if (playerFactionId(state, seat) !== 'griffin' || !tile?.summit) return;
+    if (!tile.piece || tile.piece.seat !== seat) return;
+    if (state.tiles.some((o) => o.summit && o.piece && o.piece.seat !== seat)) return;
+    const p = state.players[seat];
+    p.factionState.summitGloryHexes = p.factionState.summitGloryHexes || [];
+    if (p.factionState.summitGloryHexes.includes(tile.id)) return;
+    p.factionState.summitGloryHexes.push(tile.id);
+    awardGlory(state, seat, 2, 'Summit seized (+2 Glory).');
+  }
+
+  function gloryOnGather(state, seat, tile, gatherType) {
+    if (!tile) return;
+    const fid = playerFactionId(state, seat);
+    if (fid === 'dragon' && gatherType === 'gather_gold' && tile.terrain === 'mountain') {
+      awardGlory(state, seat, 1, 'Mountain hoarding (+1 Glory).');
+    } else if (fid === 'unicorn' && gatherType === 'gather_wood' && tile.markers?.blessing) {
+      awardGlory(state, seat, 1, 'Sacred timber (+1 Glory).');
+    } else if (fid === 'griffin' && gatherType === 'gather_gold' && tile.summit) {
+      awardGlory(state, seat, 1, 'Summit tribute (+1 Glory).');
+    } else if (fid === 'kraken' && gatherType === 'gather_gold' && coastal(tile, state)) {
+      awardGlory(state, seat, 1, 'Tideline tribute (+1 Glory).');
+    } else if (fid === 'phoenix' && gatherType === 'gather_gold' && tile.markers?.ash) {
+      awardGlory(state, seat, 1, 'Ash alchemy (+1 Glory).');
+    } else if (fid === 'troll' && gatherType === 'gather_stone' && tile.markers?.pass) {
+      awardGlory(state, seat, 2, 'Pass quarry (+2 Glory).');
+    }
+  }
+
+  function gloryOnBuild(state, seat, subtype) {
+    const fid = playerFactionId(state, seat);
+    const bonus = {
+      hoard: 3,
+      sanctum: 2,
+      outpost: 2,
+      warren: 2,
+      pyre: 2,
+      aerie: 2,
+      pool: 2,
+      bridge: 2,
+      obelisk: 2,
+    }[subtype] || 2;
+    if (fid === 'dragon' && subtype === 'hoard') awardGlory(state, seat, bonus, 'Hoard raised (+3 Glory).');
+    else awardGlory(state, seat, bonus, `Structure raised (+${bonus} Glory).`);
+  }
+
+  function gloryOnBattleWon(state, attackerSeat, fromTile, toTile, result) {
+    if (!result?.won) return;
+    const fid = playerFactionId(state, attackerSeat);
+    if (result.kind === 'warrior') {
+      if (fid === 'elf' && toTile.terrain === 'forest') {
+        awardGlory(state, attackerSeat, 1, 'Forest ambush (+1 Glory).');
+      }
+      if (fid === 'sphinx') {
+        const obeliskNear = neighbors(toTile).some((n) => {
+          const t = tileAt(state, n.q, n.r);
+          return t?.piece?.subtype === 'obelisk' && t.piece.seat === attackerSeat;
+        });
+        if (obeliskNear) awardGlory(state, attackerSeat, 1, 'Obelisk witness (+1 Glory).');
+      }
+      griffinSummitSeizedGlory(state, attackerSeat, toTile);
+    } else if (result.kind === 'structure') {
+      if (fid === 'dragon') awardGlory(state, attackerSeat, 1, 'Breached the works (+1 Glory).');
+      if (fid === 'troll') awardGlory(state, attackerSeat, 2, 'Works shattered (+2 Glory).');
+    }
   }
 
   function emptyHex(tile) {
@@ -535,6 +623,7 @@
 
   function afterBoardChange(state) {
     recomputeTerritoryClaims(state);
+    state.players.forEach((_, seat) => checkFairyTerritoryMilestone(state, seat));
   }
 
   function territorySeat(state, tile) {
@@ -589,9 +678,11 @@
     if (victimPlayer && victimPlayer.factionId === 'phoenix') {
       tile.markers.ash = true;
       log(state, seat, 'Ash left where the flame fell.');
+      awardGlory(state, victim, 1, 'Fallen to ash (+1 Glory).');
     }
     if (seat != null && state.players[seat]?.factionId === 'sphinx') {
       state.players[seat].factionState.riddles = (state.players[seat].factionState.riddles || 0) + 1;
+      awardGlory(state, seat, 1, 'Riddle claimed (+1 Glory).');
     }
   }
 
@@ -779,6 +870,7 @@
     if (dry) return true;
     recordLastBattle(state, result);
     if (result.won) {
+      gloryOnBattleWon(state, attackerSeat, fromTile, toTile, result);
       if (result.kind === 'warrior') removeWarrior(state, toTile, attackerSeat);
       else toTile.piece = null;
       if (opts?.autoAdvance && fromTile.piece && fromTile.piece.seat === attackerSeat) {
@@ -938,6 +1030,7 @@
             const nt = tileAt(state, adj.q, adj.r);
             placeWarrior(nt, seat, { fresh: true });
             setOwner(nt, seat);
+            awardGlory(state, seat, 1, 'Warren churn (+1 Glory).');
           }
         }
       });
@@ -987,106 +1080,13 @@
     beginTurnDeedTrack(state, seat);
   }
 
-  /** At most +1 Ledger Glory per turn from stocking one resource (high threshold). */
-  const WALLET_LEDGER_RULES = {
-    unicorn: { pool: 'wood', step: 15, cap: 1 },
-    elf: { pool: 'wood', step: 12, cap: 1 },
-    phoenix: { pool: 'gold', step: 12, cap: 1 },
-    griffin: { pool: 'gold', step: 15, cap: 1 },
-    kraken: { pool: 'stone', step: 15, cap: 1 },
-    fairy: { pool: 'gold', step: 15, cap: 1 },
-    troll: { pool: 'stone', step: 15, cap: 1 },
-    sphinx: { pool: 'gold', step: 15, cap: 1 },
-  };
-
-  function walletLedgerGlory(fid, wallet) {
-    const rule = WALLET_LEDGER_RULES[fid];
-    if (!rule || !wallet) return 0;
-    const n = wallet[rule.pool] || 0;
-    return Math.min(rule.cap, Math.floor(n / rule.step));
-  }
-
-  /** Expected Ledger Glory at end of turn (read-only; mirrors scoreFaction). */
+  /** Reserved for AI heuristics; Glory is awarded during deeds, not at end turn. */
   function ledgerGloryGain(state, seat) {
-    const p = state.players[seat];
-    const fid = p.factionId;
-    const wallet = Res() ? Res().amounts(p) : { wood: 0, stone: 0, gold: 0 };
-    let gain = 0;
-    if (fid === 'unicorn') {
-      gain = state.tiles.filter((t) => t.owner === seat && t.terrain === 'forest' && t.markers.blessing).length;
-      const heraldTile = state.tiles.find((t) => t.piece?.kind === 'herald' && t.piece.seat === seat);
-      if (heraldTile && heraldTile.owner === seat && heraldTile.terrain === 'forest' && heraldTile.markers?.blessing) {
-        gain += 2;
-      }
-      gain += walletLedgerGlory(fid, wallet);
-    } else if (fid === 'elf') {
-      gain = state.tiles.filter((t) => t.piece?.kind === 'structure' && t.piece.subtype === 'outpost' && t.piece.seat === seat).length;
-      gain += walletLedgerGlory(fid, wallet);
-    } else if (fid === 'goblin') {
-      gain = state.tiles.filter((t) => t.terrain === 'wild' && t.piece && isMover(t.piece) && t.piece.seat === seat).length;
-    } else if (fid === 'phoenix') {
-      const ashes = state.tiles.filter((t) => t.markers.ash).length;
-      gain = Math.floor(ashes / 2) + walletLedgerGlory(fid, wallet);
-    } else if (fid === 'griffin') {
-      gain = state.tiles.filter((t) => {
-        if (!t.summit || !t.piece || t.piece.seat !== seat) return false;
-        return !state.tiles.some((o) => o.summit && o.piece && o.piece.seat !== seat);
-      }).length * 3;
-      gain += walletLedgerGlory(fid, wallet);
-    } else if (fid === 'kraken') {
-      gain = state.tiles.filter((t) => t.terrain === 'water' && t.markers.tentacle && t.owner === seat).length;
-      gain += walletLedgerGlory(fid, wallet);
-    } else if (fid === 'fairy') {
-      const owned = state.tiles.filter((t) => t.owner === seat).length;
-      gain = Math.floor(owned / 4);
-      gain += state.tiles.filter((t) => t.terrain === 'plains' && t.markers.sparkle && t.owner === seat).length;
-      gain += walletLedgerGlory(fid, wallet);
-    } else if (fid === 'troll') {
-      gain = state.tiles.filter((t) => t.markers.pass && t.owner === seat).length * 2;
-      gain += walletLedgerGlory(fid, wallet);
-    } else if (fid === 'sphinx') {
-      gain += walletLedgerGlory(fid, wallet);
-    }
-    return gain;
+    return 0;
   }
 
   function hoardGemsReady(state, seat) {
-    let g = 0;
-    state.tiles.forEach((t) => {
-      if (t.piece?.subtype === 'hoard' && t.piece.seat === seat) g += t.piece.gems || 0;
-    });
-    return g;
-  }
-
-  function scoreFaction(state, seat) {
-    const p = state.players[seat];
-    const gain = ledgerGloryGain(state, seat);
-    if (p.factionId === 'unicorn') {
-      const heraldTile = state.tiles.find((t) => t.piece?.kind === 'herald' && t.piece.seat === seat);
-      if (heraldTile && heraldTile.owner === seat && heraldTile.terrain === 'forest' && heraldTile.markers?.blessing) {
-        log(state, seat, 'Herald safe in blessed wood — +2 Glory.');
-      } else if (heraldAlive(state, seat)) {
-        log(state, seat, 'Herald survives but earns no bonus (needs blessed forest you own).');
-      }
-    }
-    if (gain > 0) {
-      p.glory += gain;
-      log(state, seat, `Ledger scored +${gain} Glory.`);
-    }
-  }
-
-  function bankDragon(state, seat) {
-    let g = 0;
-    state.tiles.forEach((t) => {
-      if (t.piece && t.piece.subtype === 'hoard' && t.piece.seat === seat) {
-        g += t.piece.gems || 0;
-        t.piece.gems = 0;
-      }
-    });
-    if (g > 0) {
-      state.players[seat].glory += g;
-      log(state, seat, `Banked hoard for +${g} Glory.`);
-    }
+    return 0;
   }
 
   function checkWin(state) {
@@ -1103,8 +1103,6 @@
     const seat = state.turnSeat;
     releaseFreshWarriors(state);
     afterBoardChange(state);
-    if (state.players[seat].factionId === 'dragon') bankDragon(state, seat);
-    scoreFaction(state, seat);
     checkWin(state);
     if (state.phase === 'over') return;
     state.turn += 1;
@@ -1341,19 +1339,19 @@
     if (eff === 'glory_if_wild') {
       const n = state.tiles.filter((t) => t.terrain === 'wild' && t.piece && t.piece.kind === 'warrior' && t.piece.seat === seat).length;
       if (n < 1) return dry ? false : { ok: false, error: 'Need a warrior on wild hex.' };
-      if (!dry) { p.glory += 1; log(state, seat, 'War Cry +1 Glory.'); checkWin(state); }
+      if (!dry) awardGlory(state, seat, 1, 'War Cry +1 Glory.');
       return true;
     }
     if (eff === 'glory_if_ash') {
       const n = state.tiles.filter((t) => t.markers.ash).length;
       if (n < (card.amount || 2)) return dry ? false : { ok: false, error: `Need ${card.amount || 2}+ Ash markers.` };
-      if (!dry) { p.glory += 1; log(state, seat, 'Solar Wash +1 Glory.'); checkWin(state); }
+      if (!dry) awardGlory(state, seat, 1, 'Solar Wash +1 Glory.');
       return true;
     }
     if (eff === 'glory_if_pass') {
       const n = state.tiles.filter((t) => t.markers.pass && t.owner === seat).length;
       if (n < 1) return dry ? false : { ok: false, error: 'Need a pass you own.' };
-      if (!dry) { p.glory += 2; log(state, seat, 'Pass Toll +2 Glory.'); checkWin(state); }
+      if (!dry) awardGlory(state, seat, 2, 'Pass Toll +2 Glory.');
       return true;
     }
     if (eff === 'burn_structure') {
@@ -1698,6 +1696,7 @@
         spendAp(state, cost);
         placeWarrior(tile, seat, { fresh: true });
         log(state, seat, 'Mustered a warrior.');
+        goblinWildClaimGlory(state, seat, tile);
         afterBoardChange(state);
       }
       return dry ? true : { ok: true };
@@ -1732,6 +1731,8 @@
         to.piece = copyMoverForSeat(mover, seat);
         log(state, seat, `Marched (${cost} AP).`);
         trackMoverStep(state, seat, action.fromId, action.toId);
+        goblinWildClaimGlory(state, seat, to);
+        griffinSummitSeizedGlory(state, seat, to);
         afterBoardChange(state);
       }
       return dry ? true : { ok: true };
@@ -1757,6 +1758,8 @@
         if (subtype === 'pool') tile.markers.tentacle = true;
         log(state, seat, `Built ${subtype}.`);
         markPasses(state);
+        gloryOnBuild(state, seat, subtype);
+        afterBoardChange(state);
       }
       return dry ? true : { ok: true };
     }
@@ -1768,8 +1771,10 @@
       if (afford !== true) return afford;
       if (!dry) {
         spendAp(state, AP_COST.bless_grove);
+        const fresh = !tile.markers?.blessing;
         tile.markers.blessing = true;
         log(state, seat, 'Blessed the forest.');
+        if (fresh) awardGlory(state, seat, 1, 'Blessed grove (+1 Glory).');
       }
       return dry ? true : { ok: true };
     }
@@ -1783,6 +1788,7 @@
         spendAp(state, AP_COST.sparkle);
         tile.markers.sparkle = true;
         log(state, seat, 'Sparkled the meadow.');
+        awardGlory(state, seat, 1, 'Sparkled meadow (+1 Glory).');
       }
       return dry ? true : { ok: true };
     }
@@ -1798,6 +1804,7 @@
         tile.markers.tentacle = true;
         tile.owner = seat;
         log(state, seat, 'Tentacle spread.');
+        awardGlory(state, seat, 1, 'Tentacle spread (+1 Glory).');
         afterBoardChange(state);
       }
       return dry ? true : { ok: true };
@@ -1819,6 +1826,7 @@
         tile.piece = { kind: 'warrior', seat };
         setOwner(tile, seat);
         log(state, seat, 'Kindled rebirth.');
+        awardGlory(state, seat, 2, 'Kindled rebirth (+2 Glory).');
         afterBoardChange(state);
       }
       return dry ? true : { ok: true };
@@ -1836,6 +1844,7 @@
         spendAp(state, AP_COST.flame_sweep);
         tile.piece = null;
         log(state, seat, 'Flame swept a structure.');
+        awardGlory(state, seat, 2, 'Flame swept ruin (+2 Glory).');
       }
       return dry ? true : { ok: true };
     }
@@ -1856,6 +1865,7 @@
         if (smashCost === 0) state.freeSmash = false;
         removeWarrior(state, to, seat);
         log(state, seat, 'Smashed a warrior.');
+        awardGlory(state, seat, 1, 'Smashed a foe (+1 Glory).');
       }
       return dry ? true : { ok: true };
     }
@@ -1882,6 +1892,9 @@
         end.piece = copyMoverForSeat(mover, seat);
         log(state, seat, 'Gleam rush (2 AP) through the wildwood.');
         trackMoverStep(state, seat, fromId, toId);
+        if (end.terrain === 'forest' && axialDist(start, end) >= 2) {
+          awardGlory(state, seat, 1, 'Wildwood gleam (+1 Glory).');
+        }
         afterBoardChange(state);
       }
       return dry ? true : { ok: true };
@@ -1892,9 +1905,7 @@
       if (r < 3) return dry ? false : { ok: false, error: 'Need 3 Riddle tokens.' };
       if (!dry) {
         p.factionState.riddles -= 3;
-        p.glory += 2;
-        log(state, seat, 'Traded riddles for Glory.');
-        checkWin(state);
+        awardGlory(state, seat, 3, 'Three riddles answered (+3 Glory).');
       }
       return dry ? true : { ok: true };
     }
@@ -1919,6 +1930,7 @@
         to.piece = copyMoverForSeat(mover, seat);
         log(state, seat, 'Soared to the peaks (1 AP).');
         trackMoverStep(state, seat, action.fromId, action.toId);
+        griffinSummitSeizedGlory(state, seat, to);
         afterBoardChange(state);
       }
       return dry ? true : { ok: true };
@@ -1970,6 +1982,7 @@
         } else {
           log(state, seat, 'Undertow drowned a warrior in deep water.');
         }
+        awardGlory(state, seat, 2, 'Undertow drag (+2 Glory).');
       }
       return dry ? true : { ok: true };
     }
@@ -1987,6 +2000,7 @@
         a.piece = b.piece;
         b.piece = pa;
         log(state, seat, 'Glamour swap (2 AP).');
+        awardGlory(state, seat, 1, 'Glamour swap (+1 Glory).');
         afterBoardChange(state);
       }
       return dry ? true : { ok: true };
@@ -2014,6 +2028,7 @@
         dest.piece = copyMoverForSeat(mover, seat);
         log(state, seat, `Mob shift (${shiftCost} AP).`);
         trackMoverStep(state, seat, hub.id, dest.id);
+        goblinWildClaimGlory(state, seat, dest);
         afterBoardChange(state);
       }
       return dry ? true : { ok: true };
@@ -2029,9 +2044,7 @@
       if (!dry) {
         spendAp(state, AP_COST.raid);
         state.raidUsed = true;
-        p.glory += 1;
-        log(state, seat, 'Raided the wild (+1 Glory, 1 AP).');
-        checkWin(state);
+        awardGlory(state, seat, 1, 'Raided the wild (+1 Glory).');
       }
       return dry ? true : { ok: true };
     }
@@ -2044,6 +2057,7 @@
         p.factionState.supplies = (p.factionState.supplies || 0) + 1;
         gainResources(state, seat, { wood: 0, stone: 0, gold: 1 });
         log(state, seat, 'Prophesy (1 AP): +1 supply and +1 Gold.');
+        awardGlory(state, seat, 1, 'Prophesy (+1 Glory).');
       }
       return dry ? true : { ok: true };
     }
@@ -2057,6 +2071,7 @@
         spendAp(state, AP_COST.bulwark);
         tile.piece.shield = (tile.piece.shield || 0) + 1;
         log(state, seat, 'Bulwark (1 AP): +1 shield on structure.');
+        awardGlory(state, seat, 1, 'Bulwark raised (+1 Glory).');
       }
       return dry ? true : { ok: true };
     }
@@ -2071,6 +2086,7 @@
         const got = yieldGatherWood(state, seat, tile);
         gainResources(state, seat, got);
         log(state, seat, `Gathered +${got.wood} Wood.`);
+        gloryOnGather(state, seat, tile, t);
       }
       return dry ? true : { ok: true };
     }
@@ -2087,6 +2103,7 @@
         const bits = [`+${got.stone} Stone`];
         if (got.gold) bits.push(`+${got.gold} Gold`);
         log(state, seat, `Quarried ${bits.join(', ')}.`);
+        gloryOnGather(state, seat, tile, t);
       }
       return dry ? true : { ok: true };
     }
@@ -2101,6 +2118,7 @@
         const got = yieldGatherGold(state, seat, tile);
         gainResources(state, seat, got);
         log(state, seat, `Prospected +${got.gold} Gold.`);
+        gloryOnGather(state, seat, tile, t);
       }
       return dry ? true : { ok: true };
     }
@@ -2124,7 +2142,8 @@
         spendResources(state, seat, heraldCost);
         spendAp(state, AP_COST.crown_herald);
         tile.piece = { kind: 'herald', seat };
-        log(state, seat, 'Crowned Herald — protect them in blessed wood for big Ledger Glory.');
+        log(state, seat, 'Crowned Herald.');
+        awardGlory(state, seat, 3, 'Herald crowned (+3 Glory).');
       }
       return dry ? true : { ok: true };
     }
@@ -2152,6 +2171,7 @@
         if (arrowCost === 0) p.factionState.freeArrow = false;
         removeWarrior(state, to, seat);
         log(state, seat, 'Arrow found its mark.');
+        awardGlory(state, seat, 1, 'Arrow shot (+1 Glory).');
       }
       return dry ? true : { ok: true };
     }
@@ -2432,7 +2452,6 @@
       const hoards = state.tiles.filter((x) => x.piece?.subtype === 'hoard' && x.piece.seat === seat).length;
       if (t === 'build' && tile?.terrain === 'mountain' && emptyHex(tile)) b += hoards < 2 ? 10 : 5;
       if (t === 'gather_gold' && tile && hoardAdjacent(state, seat, tile)) b += 3;
-      if (t === 'endTurn') b += hoardGemsReady(state, seat) * 1.75;
     } else if (fid === 'goblin') {
       if (t === 'raid') b += 6;
       if ((t === 'march' || t === 'mob_shift') && (to?.terrain === 'wild' || tile?.terrain === 'wild')) b += 4;
@@ -2474,8 +2493,26 @@
   function aiImmediateGlory(state, seat, action) {
     const t = action.t;
     const fid = state.players[seat].factionId;
+    const tile = action.tileId != null ? state.tiles[action.tileId] : null;
+    const to = action.toId != null ? state.tiles[action.toId] : null;
     if (t === 'raid' && fid === 'goblin') return 1;
-    if (t === 'riddle_payout' && fid === 'sphinx') return 2;
+    if (t === 'riddle_payout' && fid === 'sphinx') return 3;
+    if (t === 'kindle' && fid === 'phoenix') return 2;
+    if (t === 'flame_sweep' && fid === 'dragon') return 2;
+    if (t === 'sparkle' && fid === 'fairy') return 1;
+    if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing) return 1;
+    if (t === 'tentacle' && fid === 'kraken') return 1;
+    if (t === 'smash' && fid === 'troll') return 1;
+    if (t === 'arrow_shot' && fid === 'elf') return 1;
+    if (t === 'prophesy' && fid === 'sphinx') return 1;
+    if (t === 'undertow' && fid === 'kraken') return 2;
+    if (t === 'crown_herald' && fid === 'unicorn') return 3;
+    if (t === 'soar' && fid === 'griffin' && to?.summit) return 2;
+    if (t === 'bulwark' && fid === 'troll') return 1;
+    if (t === 'glamour_swap' && fid === 'fairy') return 1;
+    if (t === 'build' && fid === 'dragon') return 3;
+    if (t === 'build' && fid === 'elf') return 2;
+    if (t === 'gather_gold' || t === 'gather_wood' || t === 'gather_stone') return 0.85;
     return 0;
   }
 
@@ -2500,18 +2537,9 @@
     return s;
   }
 
-  function aiWalletBonusGlory(fid, wallet) {
-    return walletLedgerGlory(fid, wallet || { wood: 0, stone: 0, gold: 0 });
-  }
-
   function aiMarginalResourceGlory(state, seat, got) {
     if (!got || (!got.wood && !got.stone && !got.gold)) return 0;
-    const fid = state.players[seat].factionId;
-    const w = Res() ? Res().amounts(state.players[seat]) : { wood: 0, stone: 0, gold: 0 };
-    const after = { wood: w.wood + (got.wood || 0), stone: w.stone + (got.stone || 0), gold: w.gold + (got.gold || 0) };
-    let delta = aiWalletBonusGlory(fid, after) - aiWalletBonusGlory(fid, w);
-    const press = aiGloryPressure(state, seat);
-    return delta * (3.2 * press) + (got.wood || 0) * 0.06 + (got.stone || 0) * 0.08 + (got.gold || 0) * 0.1;
+    return 0.12;
   }
 
   function aiLeaderSeat(state) {
@@ -2540,9 +2568,7 @@
     const toWin = Math.max(0, tgt - g);
     if (toWin <= 5) m += (6 - toWin) * 0.14;
     if (toWin <= 2) m += 0.4;
-    const ledger = ledgerGloryGain(state, oppSeat);
-    const bank = p.factionId === 'dragon' ? hoardGemsReady(state, oppSeat) : 0;
-    const incoming = ledger + bank;
+    const incoming = 0;
     if (incoming >= toWin && toWin > 0) m += 1.35;
     else if (incoming >= Math.max(1, toWin * 0.55)) m += 0.45;
     return m;
@@ -2658,22 +2684,12 @@
   }
 
   function aiEndTurnGlory(state, seat) {
-    const p = state.players[seat];
-    let score = ledgerGloryGain(state, seat);
-    const gems = p.factionId === 'dragon' ? hoardGemsReady(state, seat) : 0;
-    score += gems;
+    let score = 1.8;
     const need = aiGloryStillNeeded(state, seat);
-    if (score >= need && need > 0) score += 95;
-    else if (score >= need * 0.6) score += 14;
-    else if (score >= 1) score += 8 + gems * 0.6;
-    score += aiGloryTilt(state, seat, score) * 0.42;
+    if (need <= 4) score += 4;
     score += aiFactionPlaybookBonus(state, seat, { t: 'endTurn' });
     const waste = Math.max(0, state.apLeft);
-    const canCash = score >= 1;
-    const rushed = aiGloryStillNeeded(state, seat) <= 4;
-    if (waste > 0 && canCash && !rushed) score -= waste * 0.12;
-    else if (waste > 0 && canCash) score -= waste * 0.35;
-    else if (waste > 0) score -= waste * (rushed ? 0.55 : 0.82);
+    if (waste > 0) score -= waste * (need <= 5 ? 0.9 : 0.55);
     return score;
   }
 
@@ -2756,7 +2772,7 @@
       const tileVal = to ? aiTileGloryValue(state, seat, to) : 0;
       if (!action.advance) score = to && to.terrain === 'water' ? 2 : 0.8;
       else score = 2.8 + tileVal * 1.35 + aiLedgerBumpFromAction(state, seat, { t: 'march', toId: to?.id });
-    } else if (t === 'riddle_payout') score = 17 + aiGloryPressure(state, seat) * 4;
+    } else if (t === 'riddle_payout') score = 14 + aiGloryPressure(state, seat) * 4;
     else if (t === 'raid') score = 12 + aiGloryPressure(state, seat) * 3;
     else if (t === 'playCard') score = aiScoreCardPlay(state, seat, action);
     else if (t === 'gather_wood' || t === 'gather_stone' || t === 'gather_gold') {
@@ -3024,18 +3040,8 @@
     if (best.t !== 'endTurn' && aiFutilityPenalty(state, seat, best) <= -22 && endScore >= bestScore - 1.5) {
       return endAct;
     }
-    const p = state.players[seat];
-    const endValue = ledgerGloryGain(state, seat)
-      + (p.factionId === 'dragon' ? hoardGemsReady(state, seat) : 0);
-    if (best.t !== 'endTurn' && endValue > 0 && state.apLeft <= 1 && endScore >= bestScore - 0.75) {
-      return endAct;
-    }
-    if (best.t !== 'endTurn' && endValue >= 1 && bestScore < 3 && endScore > bestScore + 0.2) {
-      return endAct;
-    }
-    if (best.t !== 'endTurn' && endValue >= 3 && endScore >= bestScore - 0.5) {
-      return endAct;
-    }
+    if (best.t !== 'endTurn' && state.apLeft <= 0) return endAct;
+    if (best.t !== 'endTurn' && state.apLeft <= 1 && endScore >= bestScore + 0.35) return endAct;
     return best;
   }
 
@@ -3065,7 +3071,8 @@
     TERRAINS,
     TERRAIN_RULES,
     AP_COST,
-    GLORY_TARGET,
+    GLORY_WIN,
+    GLORY_TARGET: { default: GLORY_WIN },
     unicornGleamMaxSteps: UNICORN_GLEAM_MAX_STEPS,
     STRUCTURE_BY_FACTION,
     BUILD_BY_SUBTYPE,

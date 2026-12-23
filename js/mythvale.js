@@ -524,8 +524,8 @@
     if (!ask) return true;
     const rivals = G.state.players.filter((pl) => pl.ai).length;
     const msg = rivals
-      ? 'You will score Glory for this Ledger step. Computer rivals play their full turns before it is yours again.'
-      : 'You will score Glory for this Ledger step. Play passes to the next player.';
+      ? 'End your turn? Computer rivals play their full turns before it is yours again.'
+      : 'End your turn? Play passes to the next player.';
     return ask({
       title: 'End your turn?',
       message: msg,
@@ -1267,110 +1267,99 @@
   }
 
   const DEFAULT_TURN_GUIDE = {
-    summary: 'Vale cards dealt at dawn. Act on the map, then end turn to score Glory.',
+    summary: 'Vale cards at dawn. Earn Glory as you act on the map, then pass the turn.',
     steps: [
       { key: 'omen', title: 'Dawn', lead: 'Powers refreshed; cards drawn.' },
-      { key: 'act', title: 'On the map', lead: 'Spend 5 AP — march/muster (sticky tools, map rings); Chop / Quarry / Prospect gather instantly; play Vale & Wayfarer cards.' },
-      { key: 'ledger', title: 'End turn', lead: 'Tally Glory for your people.' },
+      { key: 'act', title: 'On the map', lead: 'Spend 5 AP — Glory pings when you hit your people’s scoring deeds.' },
+      { key: 'ledger', title: 'End turn', lead: 'Pass play to the next rival.' },
     ],
   };
 
   const TURN_GUIDE = {
     dragon: {
-      summary: 'Hoards gain gems at dawn — raid the vale, then bank gems when you end the turn.',
+      summary: 'Raise hoards, burn works, and quarry mountains — Glory lands as you do it.',
       steps: [
-        { key: 'omen', title: 'Hoard gleam', lead: 'Gems swell on each Hoard you hold.' },
-        { key: 'act', title: 'Raid & quarry', lead: 'March, quarry by Hoards, stock Wood and Stone.' },
-        { key: 'ledger', title: 'Bank hoard', lead: 'End turn to cash gems into Glory.' },
+        { key: 'omen', title: 'Hoard gleam', lead: 'Gems swell on each Hoard (for cards & flex).' },
+        { key: 'act', title: 'Burn & quarry', lead: 'Flame Sweep, mountain Gold, assaults for +Glory.' },
+        { key: 'ledger', title: 'End turn', lead: 'Pass when your 5 AP are spent.' },
       ],
     },
     unicorn: {
-      summary: 'Bless forests, crown a Herald, and end turn while they stand on sacred groves.',
+      summary: 'Bless groves, gleam through the wood, crown a Herald for a Glory burst.',
       steps: [
         { key: 'omen', title: 'Sanctum wake', lead: 'Draw Vale & Wayfarer cards.' },
-        { key: 'act', title: 'Bless & gleam', lead: 'Chop blessed wood, gleam through forests, crown Herald.' },
-        { key: 'ledger', title: 'Herald vigil', lead: 'Glory for blessings and a safe Herald.' },
+        { key: 'act', title: 'Bless & gleam', lead: '+1 bless, +1 long gleam, +3 Herald, sacred chops.' },
+        { key: 'ledger', title: 'End turn', lead: 'Pass when finished.' },
       ],
     },
     elf: {
-      summary: 'Five action points — stretch Outpost lines through the forest.',
+      summary: 'Outposts, arrows, and forest ambushes pay Glory on the spot.',
       steps: [
-        { key: 'act', title: 'Forest vigil (5 AP)', lead: 'Free Arrow once; cheap marches from Outposts into woods.' },
-        { key: 'ledger', title: 'Outpost tally', lead: 'End turn for Glory per Outpost on the map.' },
+        { key: 'act', title: 'Forest vigil (5 AP)', lead: 'Build outposts (+2), snipe (+1), win in forest (+1).' },
+        { key: 'ledger', title: 'End turn', lead: 'Pass when finished.' },
       ],
     },
     goblin: {
-      summary: 'Warrens spawn goblins, then the mob surges with five action points.',
+      summary: 'Raid, seize wild hexes, and churn warrens for steady +1 pings.',
       steps: [
-        { key: 'omen', title: 'Warren churn', lead: 'Warrens may spawn warriors on empty neighbors.' },
-        { key: 'act', title: 'Mob & chop (5 AP)', lead: 'Shift the mob, chop wild hexes, raid for Glory.' },
-        { key: 'ledger', title: 'Wild count', lead: 'Glory for warriors standing on wild hexes.' },
+        { key: 'omen', title: 'Warren churn', lead: 'Spawns may grant +1 Glory each.' },
+        { key: 'act', title: 'Mob & raid (5 AP)', lead: 'Raid, mob shift onto new wild hexes, build warrens.' },
+        { key: 'ledger', title: 'End turn', lead: 'Pass when finished.' },
       ],
     },
     phoenix: {
-      summary: 'Ash and Pyres feed rebirth — pair ash markers when you end the turn.',
+      summary: 'Fall to ash for +1, kindle for +2, prospect embers for more.',
       steps: [
-        { key: 'omen', title: 'Ember breath', lead: 'Draw cards; kindle from ash when ready.' },
-        { key: 'act', title: 'Ash & flame', lead: 'Place ash, flame sweep, prospect on ash for Gold.' },
-        { key: 'ledger', title: 'Ash pairs', lead: 'Glory from paired ash markers on the map.' },
+        { key: 'omen', title: 'Ember breath', lead: 'Draw cards.' },
+        { key: 'act', title: 'Ash & flame', lead: 'Kindle, prospect ash, raise pyres — Glory immediately.' },
+        { key: 'ledger', title: 'End turn', lead: 'Pass when finished.' },
       ],
     },
     griffin: {
-      summary: 'Summits grant extra AP — soar between peaks, then claim uncontested summits.',
+      summary: 'Seize lonely summits (+2 once each) and tribute their Gold.',
       steps: [
         { key: 'omen', title: 'Thermals', lead: 'Warriors on summits gain +1 AP this turn.' },
-        { key: 'act', title: 'Soar & strike', lead: 'March or Soar between mountains; prospect summits.' },
-        { key: 'ledger', title: 'Peak claim', lead: 'Big Glory for summits only you hold.' },
+        { key: 'act', title: 'Soar & strike', lead: 'Soar to peaks, prospect summits for +Glory.' },
+        { key: 'ledger', title: 'End turn', lead: 'Pass when finished.' },
       ],
     },
     kraken: {
-      summary: 'Tentacles creep through water; own the coast when you ledger.',
+      summary: 'Every tentacle and undertow drag feeds Glory immediately.',
       steps: [
-        { key: 'omen', title: 'Undertow', lead: 'Tentacles may spread along water.' },
-        { key: 'act', title: 'Tentacle web', lead: 'Mark tentacles, undertow rivals, coastal Gold.' },
-        { key: 'ledger', title: 'Tideline', lead: 'Glory for tentacle water you own.' },
+        { key: 'omen', title: 'Undertow', lead: 'Tide gifts at dawn.' },
+        { key: 'act', title: 'Tentacle web', lead: '+1 tentacles, +2 undertow, coastal tribute.' },
+        { key: 'ledger', title: 'End turn', lead: 'Pass when finished.' },
       ],
     },
     fairy: {
-      summary: 'Claim a wide realm — every four hexes you own scores at the Ledger, plus Sparkle bonuses.',
+      summary: 'Sparkle meadows, swap warriors, grow the realm in chunks of five.',
       steps: [
-        { key: 'act', title: 'Glamour & sparkle', lead: 'March, muster, and sparkle to grow your bordered territory.' },
-        { key: 'ledger', title: 'Realm tally', lead: '+1 Glory per 4 hexes you own, +1 per sparkled plains.' },
+        { key: 'act', title: 'Glamour & sparkle', lead: '+1 sparkle/swap; +2 Glory every 5 hexes you own.' },
+        { key: 'ledger', title: 'End turn', lead: 'Pass when finished.' },
       ],
     },
     troll: {
-      summary: 'Five AP and a free Smash — hold mountain passes when you close.',
+      summary: 'Smash, bulwark, and quarry passes — each deed scores now.',
       steps: [
-        { key: 'omen', title: 'Bulwark ready', lead: 'Free Smash charged; bridges toll passes.' },
-        { key: 'act', title: 'Smash & quarry (5 AP)', lead: 'Smash foes, quarry passes, bulwark structures.' },
-        { key: 'ledger', title: 'Pass toll', lead: 'Glory for passes you own.' },
+        { key: 'omen', title: 'Bulwark ready', lead: 'Free Smash charged.' },
+        { key: 'act', title: 'Smash & quarry (5 AP)', lead: '+1 smash/bulwark; +2 pass quarries; breach bonus.' },
+        { key: 'ledger', title: 'End turn', lead: 'Pass when finished.' },
       ],
     },
     sphinx: {
-      summary: 'Supplies and riddles — Prophesy for Gold, then ledger your stores.',
+      summary: 'Slay for riddles (+1 Glory), cash 3 riddles for +3, prophesy for +1.',
       steps: [
-        { key: 'omen', title: 'Whisper', lead: 'May gain supply from prophetic dreams.' },
-        { key: 'act', title: 'Riddle & march', lead: 'Prophesy, play Vale cards, maneuver warriors.' },
-        { key: 'ledger', title: 'Lore due', lead: 'Exchange supplies / riddles for Glory when you choose.' },
+        { key: 'omen', title: 'Whisper', lead: 'May gain supply from dreams.' },
+        { key: 'act', title: 'Riddle & march', lead: 'Fight by obelisks, prophesy, trade 3 riddles anytime.' },
+        { key: 'ledger', title: 'End turn', lead: 'Pass when finished.' },
       ],
     },
   };
 
   function ledgerStepNote(seat, s) {
     const fid = s.players[seat]?.factionId;
-    const notes = {
-      dragon: 'Bank gems from Hoards into Glory.',
-      unicorn: 'Blessed forests you hold add Glory.',
-      elf: 'Forest outposts add Glory.',
-      goblin: 'Warriors on wild hexes add Glory.',
-      phoenix: 'Pairs of ash markers add Glory.',
-      griffin: 'Uncontested summits add Glory.',
-      kraken: 'Tentacle water you own adds Glory.',
-      fairy: '+1 Glory per 4 hexes you own, plus sparkled meadows.',
-      troll: 'Mountain passes you hold add Glory.',
-      sphinx: 'Use supplies and riddle exchanges when you choose.',
-    };
-    return notes[fid] || 'Tally Glory from your people\'s rules.';
+    const fac = F.byId[fid];
+    return fac?.scoring ? `Goal: 25 Glory — ${fac.scoring.split('. ').slice(1).join('. ') || fac.scoring}` : 'Pass the turn when you are out of deeds.';
   }
 
   function turnLaneSteps(seat, s) {
@@ -1476,7 +1465,7 @@
 
   function factionRulesDetailHtml(fac, opts = {}) {
     if (!fac) return '';
-    const tgt = opts.gloryTarget != null ? opts.gloryTarget : (E.GLORY_TARGET[fac.id] || 18);
+    const tgt = opts.gloryTarget != null ? opts.gloryTarget : E.GLORY_WIN;
     const now = opts.gloryNow;
     const extra = opts.extra || '';
     const buildLine = E.buildCostForFaction(fac.id) ? buildCostCue(fac.id) : '';
@@ -1543,7 +1532,7 @@
   }
 
   function allPeoplesRulesHtml() {
-    return F.FACTIONS.map((fac) => factionRulesDetailHtml(fac, { gloryTarget: E.GLORY_TARGET[fac.id] })).join('');
+    return F.FACTIONS.map((fac) => factionRulesDetailHtml(fac, { gloryTarget: E.GLORY_WIN })).join('');
   }
 
   function openFullRulesModal() {
@@ -2158,7 +2147,7 @@
     }
     if (fid === 'sphinx') {
       btns.push({ act: { t: 'prophesy' }, label: `Prophesy ${apTag(1)}` });
-      if ((p.factionState.riddles || 0) >= 3) btns.push({ act: { t: 'riddle_payout' }, label: `Trade 3 riddles → 2 Glory ${apTag(0, true)}` });
+      if ((p.factionState.riddles || 0) >= 3) btns.push({ act: { t: 'riddle_payout' }, label: `Trade 3 riddles → 3 Glory ${apTag(0, true)}` });
     }
     return btns;
   }
@@ -2169,7 +2158,7 @@
     if (!fac) return '';
     let extra = p.factionId === 'sphinx' ? `<p class="hint">Riddle tokens: ${p.factionState.riddles || 0}</p>` : '';
     if (p.factionId === 'unicorn' && E.heraldAlive?.(G.state, seat)) {
-      extra += '<p class="hint">Herald is on the map — keep them on <b>blessed forest you own</b> for +2 Ledger Glory.</p>';
+      extra += '<p class="hint">Herald is on the map — crown and protect them in blessed forest you own.</p>';
     }
     if (R) {
       const a = R.amounts(p);
@@ -2238,7 +2227,7 @@
       const bc = buildCostCue(s.players[seat]?.factionId);
       return `Build: <b>amber rings</b> = hexes your people may build on (terrain rules). Your structure costs <b>${bc}</b>. See Rules.`;
     }
-    if (ui.tool === 'crown_herald') return 'Crown Herald <b>(2 AP + 1 Wood + 1 Gold)</b>: convert your warrior on <b>blessed forest you own</b>. +2 Glory each Ledger if they stay there.';
+    if (ui.tool === 'crown_herald') return 'Crown Herald <b>(2 AP + 1 Wood + 1 Gold)</b>: convert your warrior on <b>blessed forest you own</b> — <b>+3 Glory</b> instantly.';
     if (ui.tool === 'gleam_rush') {
       return ui.fromId == null
         ? 'Gleam rush <b>(2 AP)</b>: tap your warrior in forest, then destination up to 2 forest steps away.'
