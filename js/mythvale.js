@@ -1466,6 +1466,7 @@
     if (tile.markers.sparkle) bits.push('✨');
     if (tile.markers.ash) bits.push('🌑');
     if (tile.markers.tentacle) bits.push('〜');
+    if (tile.summit) bits.push('▲');
     if (tile.markers.pass) bits.push('⛰');
     return bits.join('');
   }
