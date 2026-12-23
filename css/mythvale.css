@@ -233,6 +233,15 @@ body {
   color: var(--mv-accent); font-size: 0.85rem;
 }
 .mv-vale-text { font-size: 0.68rem; line-height: 1.25; opacity: 0.92; }
+.mv-piece-img { pointer-events: none; }
+.mv-gem-count, .mv-shield-count {
+  font-family: "Lilita One", var(--ahrens-ui-font), sans-serif;
+  font-size: 11px; fill: #1a0f2e; pointer-events: none;
+}
+.mv-seat-token { border-radius: 4px; vertical-align: middle; }
+.mv-vale-tag { font-size: 0.62rem; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.04em; }
+.mv-owner-badge-img { pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.35)); }
+
 .mv-vale-play-cta {
   margin-top: 0.35rem; font-size: 0.72rem; font-weight: 700; color: var(--mv-accent); text-align: center;
 }

@@ -4,7 +4,8 @@
 
   const Factions = root.MythvaleFactions;
   const Cards = root.MythvaleCards;
-  const SAVE_V = 6;
+  const Res = root.MythvaleResources;
+  const SAVE_V = 7;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
@@ -235,6 +236,63 @@
     if (state.log.length > 80) state.log.shift();
   }
 
+  function stockAmount(p) {
+    return Res ? Res.amount(p) : 0;
+  }
+
+  function affordResource(state, seat, cost, dry, needMsg) {
+    if (!cost || cost <= 0) return true;
+    const p = state.players[seat];
+    if (!Res) return true;
+    const have = stockAmount(p);
+    if (have < cost) {
+      const msg = needMsg || `Need ${cost} ${Res.label(null, cost)} (${have} held).`;
+      return dry ? false : { ok: false, error: msg };
+    }
+    return true;
+  }
+
+  function spendResource(state, seat, cost) {
+    if (!cost || cost <= 0) return;
+    const p = state.players[seat];
+    if (Res) p.factionState[Res.KEY] = stockAmount(p) - cost;
+  }
+
+  function gainResource(state, seat, amount) {
+    if (!amount || amount <= 0) return;
+    const p = state.players[seat];
+    if (Res) {
+      Res.initPlayer(p);
+      p.factionState[Res.KEY] = stockAmount(p) + amount;
+    }
+  }
+
+  function hexHasAdjacentEnemyWarrior(state, tile, forSeat) {
+    return neighbors(tile).some((n) => {
+      const t = tileAt(state, n.q, n.r);
+      return t?.piece?.kind === 'warrior' && t.piece.seat !== forSeat;
+    });
+  }
+
+  function spreadWarriorClaims(state) {
+    state.players.forEach((pl, seat) => {
+      state.tiles.forEach((wt) => {
+        if (wt.piece?.kind !== 'warrior' || wt.piece.seat !== seat) return;
+        neighbors(wt).forEach((n) => {
+          const adj = tileAt(state, n.q, n.r);
+          if (!adj || adj.terrain === 'water') return;
+          if (adj.piece?.kind === 'warrior' && adj.piece.seat !== seat) return;
+          if (hexHasAdjacentEnemyWarrior(state, adj, seat)) return;
+          setOwner(adj, seat);
+        });
+      });
+    });
+  }
+
+  function afterBoardChange(state) {
+    spreadWarriorClaims(state);
+  }
+
   function setOwner(tile, seat) {
     if (seat == null) return;
     tile.owner = seat;
@@ -380,10 +438,12 @@
       p.factionState.nextTurnApBonus = 0;
     }
     p.factionState.battleBuff = false;
+    if (Res) Res.omenRefresh(state, seat);
     if (Cards) {
       Cards.ensurePiles(state);
-      Cards.drawCards(state, seat, 1);
+      Cards.drawCards(state, seat, 1, 1);
     }
+    afterBoardChange(state);
     state.tiles.forEach((t) => {
       if (t.markers?.snare && t.piece && t.piece.seat === seat) delete t.markers.snare;
       if (t.markers?.elfVeil && t.piece && t.piece.seat === seat) delete t.markers.elfVeil;
@@ -516,14 +576,17 @@
       const next = LEGACY_TERRAIN[t.terrain];
       if (next) t.terrain = next;
     });
+    if (Res && state.players) state.players.forEach((p) => Res.initPlayer(p));
     if (Cards && state.players) {
       state.players.forEach((p, i) => {
         if (!p.cards) {
           p.cards = Cards.newPile(p.factionId, state);
-          Cards.drawCards(state, i, 2);
+          Cards.drawCards(state, i, 1, 1);
         }
       });
+      Cards.ensurePiles(state);
     }
+    if (state.v < SAVE_V) afterBoardChange(state);
     state.v = SAVE_V;
     return state;
   }
@@ -585,7 +648,7 @@
       return true;
     }
     if (eff === 'draw') {
-      if (!dry && Cards) Cards.drawCards(state, seat, card.amount || 1);
+      if (!dry && Cards) Cards.drawFactionOnly(state, seat, card.amount || 1);
       return true;
     }
     if (eff === 'riddle') {
@@ -594,6 +657,42 @@
     }
     if (eff === 'supply') {
       if (!dry) p.factionState.supplies = (p.factionState.supplies || 0) + (card.amount || 1);
+      return true;
+    }
+    if (eff === 'supply_lore') {
+      if (!dry) {
+        p.factionState.supplies = (p.factionState.supplies || 0) + (card.amount || 1);
+        gainResource(state, seat, card.amount || 1);
+      }
+      return true;
+    }
+    if (eff === 'gain_stock') {
+      if (!dry) gainResource(state, seat, card.amount || 1);
+      return true;
+    }
+    if (eff === 'draw_common') {
+      if (!dry && Cards) Cards.drawCommonOnly(state, seat, card.amount || 1);
+      return true;
+    }
+    if (eff === 'draw_both') {
+      if (!dry && Cards) Cards.drawCards(state, seat, card.amount || 1, card.amount || 1);
+      return true;
+    }
+    if (eff === 'claim_pulse') {
+      if (!tile || !tile.piece || tile.piece.seat !== seat || tile.piece.kind !== 'warrior') {
+        return dry ? false : { ok: false, error: 'Select your warrior.' };
+      }
+      let found = false;
+      for (const n of neighbors(tile)) {
+        const adj = tileAt(state, n.q, n.r);
+        if (!adj || adj.terrain === 'water') continue;
+        if (adj.piece?.kind === 'warrior' && adj.piece.seat !== seat) continue;
+        if (hexHasAdjacentEnemyWarrior(state, adj, seat)) continue;
+        found = true;
+        if (!dry) setOwner(adj, seat);
+        break;
+      }
+      if (!found) return dry ? false : { ok: false, error: 'No open neighbor without rival warriors nearby.' };
       return true;
     }
     if (eff === 'next_turn_ap') {
@@ -778,6 +877,7 @@
         glory: 0,
         factionState: { riddles: 0, supplies: 2 },
       };
+      if (Res) Res.initPlayer(p);
       state.players.push(p);
       let sp = spawns[i];
       let tile = tileAt(state, sp.q, sp.r);
@@ -818,7 +918,7 @@
     if (Cards) {
       state.players.forEach((pl, i) => {
         pl.cards = Cards.newPile(pl.factionId, state);
-        Cards.drawCards(state, i, 2);
+        Cards.drawCards(state, i, 1, 1);
       });
     }
     refreshTurn(state, 0);
@@ -849,7 +949,7 @@
   function legalCard(state, seat, cardId, payload) {
     if (!Cards) return false;
     const r = Cards.execute(state, seat, cardId, payload || { cardId }, true, {
-      affordAp, spendAp, log, runCardEffect,
+      affordAp, spendAp, affordResource, spendResource, log, runCardEffect, afterBoardChange,
     });
     return r === true;
   }
@@ -877,6 +977,7 @@
         spendAp(state, cost);
         tile.piece = { kind: 'warrior', seat };
         log(state, seat, 'Mustered a warrior.');
+        afterBoardChange(state);
       }
       return dry ? true : { ok: true };
     }
@@ -898,6 +999,7 @@
         to.piece = { kind: 'warrior', seat };
         setOwner(to, seat);
         log(state, seat, `Marched (${cost} AP).`);
+        afterBoardChange(state);
       }
       return dry ? true : { ok: true };
     }
@@ -909,9 +1011,13 @@
       if (!tile || !emptyHex(tile) || tile.owner !== seat) return dry ? false : { ok: false, error: 'Need empty owned hex.' };
       if (!terrainAllowsStructure(fid, tile.terrain, subtype)) return dry ? false : { ok: false, error: 'Wrong terrain for this build.' };
       if (!ownedAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to your forces.' };
+      const buildStock = Res ? Res.buildCost(fid) : 1;
+      const affordR = affordResource(state, seat, buildStock, dry, buildStock ? `Need ${buildStock} ${Res.label(null, buildStock)} to build.` : '');
+      if (affordR !== true) return affordR;
       const afford = affordAp(state, AP_COST.build, dry, 'Need 2 AP.');
       if (afford !== true) return afford;
       if (!dry) {
+        spendResource(state, seat, buildStock);
         spendAp(state, AP_COST.build);
         tile.piece = { kind: 'structure', seat, subtype, gems: 0, shield: 0 };
         if (subtype === 'pool') tile.markers.tentacle = true;
@@ -1208,7 +1314,7 @@
     if (t === 'playCard') {
       if (!Cards) return dry ? false : { ok: false, error: 'Cards unavailable.' };
       return Cards.execute(state, seat, action.cardId, action, dry, {
-        affordAp, spendAp, log, runCardEffect,
+        affordAp, spendAp, affordResource, spendResource, log, runCardEffect, afterBoardChange,
       });
     }
 
@@ -1269,13 +1375,14 @@
     const hand = state.players[seat]?.cards?.hand || [];
     for (const cid of hand) {
       const card = Cards?.byId[cid];
-      if (!card || state.apLeft < card.cost) continue;
+      if (!card || state.apLeft < (card.cost || 0)) continue;
+      if (card.res && Res && Res.amount(state.players[seat]) < card.res) continue;
       if (card.target === 'none' && legalCard(state, seat, cid, { cardId: cid })) {
         return { t: 'playCard', cardId: cid };
       }
       const single = [
         'own_structure', 'own_forest', 'own_empty_adj_warrior', 'own_empty', 'own_ash', 'own_plains',
-        'own_forest_warrior', 'enemy_warrior', 'mountain_enemy', 'enemy_warrior_wild', 'water_empty',
+        'own_forest_warrior', 'own_warrior', 'enemy_warrior', 'mountain_enemy', 'enemy_warrior_wild', 'water_empty',
       ];
       if (single.includes(card.target)) {
         for (const t of state.tiles) {

@@ -182,8 +182,16 @@
       body: 'Each turn has three steps on the turn ladder under the map: Omen (your people’s powers refresh at the start — you also draw one Vale card), Deeds (spend action points — costs in parentheses on the buttons), Ledger (press Close turn to tally Glory and pass the vale). Basics: Muster (1+ AP) on an empty owned hex next to your warriors; March (1+ AP) one hex — fight if you enter an enemy; Build (2 AP) your structure on the right terrain. Water cannot be marched onto.',
     },
     {
-      title: 'Vale cards',
-      body: 'Each people has its own deck of illustrated Vale cards (max 4 in hand). Tap a card under the map, pay its AP cost, and follow the targeting hints — many cards echo your people’s powers in surprising ways. Played cards go to your discard pile and recycle when the deck empties.',
+      title: 'Materials & builds',
+      body: 'Besides action points, everyone uses the same pool of Materials (meter strip). You gain +1 Material each Omen. Building a structure costs 2 AP plus 2 Materials. Many Vale and Wayfarer cards spend Materials instead of—or in addition to—AP.',
+    },
+    {
+      title: 'Vale & Wayfarer cards',
+      body: 'Your faction Vale deck plus a shared Wayfarer deck any player can use. Each Omen, draw one of each (max 5 cards in hand). Tap a card, pay its costs, and target highlighted hexes. Illustrated art only—no symbol placeholders.',
+    },
+    {
+      title: 'Warrior borders',
+      body: 'After you march or muster, empty hexes next to your warriors become yours automatically when those hexes are not adjacent to any rival warriors. Wayfarer Waystone can push the border one more step.',
     },
     {
       title: 'Fighting & owning land',

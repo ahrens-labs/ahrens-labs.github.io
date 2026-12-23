@@ -4,6 +4,8 @@
   const E = window.MythvaleEngine;
   const F = window.MythvaleFactions;
   const C = window.MythvaleCards;
+  const R = window.MythvaleResources;
+  const P = window.MythvalePieces;
   const app = document.querySelector('#app');
   const SAVE_KEY = 'mythvale.save';
   const ART = {
@@ -403,16 +405,30 @@
     });
   }
 
-  function pieceLabel(tile, state) {
-    if (!tile.piece) return '';
+  function pieceMarkup(tile, state, cx, cy) {
+    if (!tile.piece || !P) return '';
     const p = tile.piece;
     const pl = state.players[p.seat];
-    const fac = F.byId[pl?.factionId];
-    if (p.kind === 'structure') {
-      const sub = p.subtype === 'hoard' && p.gems ? `💎${p.gems}` : '🏛';
-      return sub;
+    const fid = pl?.factionId;
+    if (!fid) return '';
+    const sz = HEX_R * 1.15;
+    const x = (cx - sz / 2).toFixed(1);
+    const y = (cy - sz / 2 + 2).toFixed(1);
+    const sw = sz.toFixed(1);
+    if (p.kind === 'warrior') {
+      const href = P.warriorUrl(fid);
+      return `<image class="mv-piece-img" href="${href}" xlink:href="${href}" x="${x}" y="${y}" width="${sw}" height="${sw}"/>`;
     }
-    return fac?.icon || '⚔️';
+    if (p.kind === 'structure') {
+      const href = P.structureUrl(fid);
+      let gems = '';
+      if (p.subtype === 'hoard' && p.gems) {
+        gems = `<text class="mv-gem-count" x="${cx}" y="${cy + HEX_R - 4}" text-anchor="middle">${p.gems}</text>`;
+      }
+      const sh = p.shield ? `<text class="mv-shield-count" x="${cx + 10}" y="${cy - 12}" text-anchor="middle">+${p.shield}</text>` : '';
+      return `<image class="mv-piece-img structure" href="${href}" xlink:href="${href}" x="${x}" y="${y}" width="${sw}" height="${sw}"/>${gems}${sh}`;
+    }
+    return '';
   }
 
   function markerText(tile) {
@@ -437,7 +453,7 @@
     const cid = ui.cardId;
     const singleTile = [
       'own_structure', 'own_forest', 'own_empty_adj_warrior', 'own_empty', 'own_ash', 'own_plains',
-      'own_forest_warrior', 'enemy_warrior', 'mountain_enemy', 'enemy_warrior_wild', 'water_empty',
+      'own_forest_warrior', 'own_warrior', 'enemy_warrior', 'mountain_enemy', 'enemy_warrior_wild', 'water_empty',
     ];
     if (singleTile.includes(card.target)) {
       state.tiles.forEach((t) => {
@@ -649,7 +665,8 @@
         ui.fromId === tile.id ? 'sel' : '',
         isOwned ? (isMine ? 'owned own-mine' : 'owned own-rival') : 'neutral',
       ].filter(Boolean).join(' ');
-      const label = pieceLabel(tile, state);
+      const label = '';
+      const pieceImg = pieceMarkup(tile, state, cx, cy);
       const mk = markerText(tile);
       const gid = TERRAIN_GLYPH[tile.terrain] || 'mv-plains';
       const gsz = HEX_R * 1.15;
@@ -660,7 +677,7 @@
         ? `<polygon class="mv-territory-ring" points="${hexCorners(cx, cy, HEX_R - 0.5)}" fill="none" stroke="#fff8e8" stroke-width="2" pointer-events="none" opacity="0.85"/>`
         : '';
       const badge = isOwned && fac
-        ? `<text class="mv-owner-badge${isMine ? ' mine' : ''}" x="${cx}" y="${cy + HEX_R - 6}" text-anchor="middle">${fac.icon}</text>`
+        ? (P ? `<image class="mv-owner-badge-img${isMine ? ' mine' : ''}" href="${P.warriorUrl(fac.id)}" xlink:href="${P.warriorUrl(fac.id)}" x="${(cx - 9).toFixed(1)}" y="${(cy + HEX_R - 18).toFixed(1)}" width="18" height="18"/>` : '')
         : '';
       return `<g class="hex-g" data-tile="${tile.id}">
         <title>${esc(terrLabel)} · ${esc(ownerLabel)}</title>
@@ -668,7 +685,7 @@
         ${tint}${ring}
         <use class="mv-terrain-glyph" href="${GLYPH_HREF}#${gid}" xlink:href="${GLYPH_HREF}#${gid}" x="${(cx - gsz / 2).toFixed(1)}" y="${(cy - gsz / 2).toFixed(1)}" width="${gsz.toFixed(1)}" height="${gsz.toFixed(1)}"/>
         ${badge}
-        ${label ? `<text class="mv-piece" x="${cx}" y="${cy + 5}" text-anchor="middle">${label}</text>` : ''}
+        ${pieceImg}
         ${mk ? `<text class="mv-marker" x="${cx}" y="${cy - 10}" text-anchor="middle">${mk}</text>` : ''}
       </g>`;
     }).join('');
@@ -733,8 +750,9 @@
       const tgt = E.gloryTarget(i, G.state);
       const pct = Math.min(100, Math.round((p.glory / tgt) * 100));
       const on = i === G.state.turnSeat && G.state.phase !== 'over' ? ' on' : '';
+      const tok = fac && P ? `<img class="mv-seat-token" src="${P.warriorUrl(fac.id)}" alt="" width="22" height="22">` : (fac?.icon || '?');
       return `<div class="mv-seat${on}" style="--fc:${fac?.color || '#888'}">
-        <span>${fac?.icon || '?'}</span>
+        <span class="mv-seat-icon">${tok}</span>
         <span>${esc(p.name)}${p.ai ? ' · AI' : ''}</span>
         <span class="glory-bar" title="${p.glory}/${tgt} Glory"><i style="width:${pct}%"></i></span>
         <b>${p.glory}</b>
@@ -795,13 +813,26 @@
     return 'You are on <b>Deeds</b>: play a Vale card, pick March, Muster, Build, or a special power, then tap the map. When out of plans, <b>Close turn</b> for the Ledger.';
   }
 
+  function stockLabel(seat, s) {
+    const p = s.players[seat];
+    if (!p || !R) return '';
+    return `${R.PLURAL}: ${R.amount(p)}`;
+  }
+
+  function cardCostLabel(card, s, seat) {
+    const bits = [];
+    if (card.cost) bits.push(`${card.cost} AP`);
+    if (card.res && R) bits.push(`${card.res} ${R.label(null, card.res)}`);
+    return bits.length ? bits.join(' + ') : 'free';
+  }
+
   function valeHandHtml(seat, s) {
     if (!C || s.phase === 'over') return '';
     const pile = s.players[seat]?.cards;
     if (!pile) return '';
     const hand = pile.hand || [];
-    const deckN = pile.deck?.length || 0;
-    const discN = pile.discard?.length || 0;
+    const deckN = (pile.factionDeck?.length || 0) + (pile.commonDeck?.length || 0);
+    const discN = (pile.factionDiscard?.length || 0) + (pile.commonDiscard?.length || 0);
     if (!hand.length) {
       return `<section class="mv-hand panel" aria-label="Vale cards"><p class="mv-hand-kicker">Vale cards</p><p class="hint">Hand empty · ${deckN} in deck · ${discN} discarded</p></section>`;
     }
@@ -809,16 +840,19 @@
       const card = C.byId[cid];
       if (!card) return '';
       const on = ui.tool === 'playCard' && ui.cardId === cid;
-      const afford = s.apLeft >= card.cost;
+      const affordAp = s.apLeft >= (card.cost || 0);
+      const affordRes = !card.res || (R && R.amount(s.players[seat]) >= card.res);
+      const afford = affordAp && affordRes;
+      const tag = card.factionId === 'common' ? 'Wayfarer' : 'Vale';
       return `<button type="button" class="mv-vale-card${on ? ' on' : ''}${afford ? '' : ' broke'}" data-vale-card="${esc(cid)}" ${afford ? '' : 'disabled'}>
         <img class="mv-vale-art" src="${C.artUrl(card)}" alt="" loading="lazy" width="132" height="184">
-        <span class="mv-vale-meta"><b>${esc(card.name)}</b><span class="mv-vale-cost">${card.cost} AP</span></span>
+        <span class="mv-vale-meta"><b>${esc(card.name)}</b><span class="mv-vale-tag">${tag}</span><span class="mv-vale-cost">${esc(cardCostLabel(card, s, seat))}</span></span>
         <span class="mv-vale-text">${esc(card.text)}</span>
         ${card.target === 'none' ? `<span class="mv-vale-play-cta">Play card</span>` : ''}
       </button>`;
     }).join('');
     return `<section class="mv-hand panel" aria-label="Vale cards">
-      <p class="mv-hand-kicker">Vale cards <span class="hint">· draw 1 each Omen · max 4 in hand · ${deckN} left</span></p>
+      <p class="mv-hand-kicker">Your hand <span class="hint">· Omen: +1 Vale & +1 Wayfarer · max ${C.HAND_MAX} · ${deckN} in decks</span></p>
       <div class="mv-hand-row">${cards}</div>
     </section>`;
   }
@@ -972,7 +1006,11 @@
     const toolRow = s.phase === 'over' ? '' : `<div class="mv-actions">
       <button type="button" class="btn sm${ui.tool === 'march' ? ' on' : ''}" data-tool="march">March (1+ AP)</button>
       <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster">Muster (1+ AP)</button>
-      ${E.STRUCTURE_BY_FACTION[p?.factionId] ? `<button type="button" class="btn sm${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build (2 AP)</button>` : ''}
+      ${E.STRUCTURE_BY_FACTION[p?.factionId] ? (() => {
+        const bc = R ? R.buildCost(p.factionId) : 1;
+        const lbl = R ? R.label(p.factionId, bc) : 'stock';
+        return `<button type="button" class="btn sm${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build (2 AP + ${bc} ${lbl})</button>`;
+      })() : ''}
       ${specials.map((b) => (b.tool
         ? `<button type="button" class="btn sm${ui.tool === b.tool ? ' on' : ''}" data-tool="${b.tool}">${esc(b.label)}</button>`
         : `<button type="button" class="btn sm" data-act-key="${b.act?.t === 'prophesy' ? 'prophesy' : 'riddle'}">${esc(b.label)}</button>`
@@ -1013,6 +1051,7 @@
       <div class="meter"><b>Your people</b><span>${fac ? `${fac.icon} ${esc(fac.name)}` : '—'}</span></div>
       <div class="meter" title="Hexes with your colored border and ${fac?.icon || ''} badge"><b>Your territory</b><span>${yourTiles}</span></div>
       <div class="meter"><b>Action points</b><span>${s.apLeft}</span></div>
+      <div class="meter" title="Materials spent on builds and many cards"><b>Materials</b><span>${R ? R.amount(p) : 0}</span></div>
       <div class="meter"><b>Glory</b><span>${p.glory} / ${E.gloryTarget(seat, s)}</span></div>
     </div>
     <div class="mv-play">
