@@ -615,6 +615,9 @@ button.mv-seat:hover { background: rgba(255,248,232,0.85); }
 .mv-seat .glory-bar i {
   display: block; height: 100%; background: linear-gradient(90deg, #c9a227, #e8c84a); border-radius: 6px;
 }
+.mv-seat .mv-glory-frac {
+  flex-shrink: 0; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
 
 .log-box {
   padding: 0.65rem 0.85rem; border-radius: 12px; background: rgba(0,0,0,0.25); color: #f0e6d0;

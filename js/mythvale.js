@@ -2196,8 +2196,8 @@
       return `<button type="button" class="mv-seat${on}${peek}${you}" style="--fc:${fac?.color || '#888'}" data-roster-seat="${i}" aria-pressed="${ui.rosterPeekSeat === i ? 'true' : 'false'}" title="${hint}">
         <span class="mv-seat-icon">${tok}</span>
         <span class="mv-seat-name">${label}</span>
-        <span class="glory-bar" title="${p.glory}/${tgt} Glory"><i style="width:${pct}%"></i></span>
-        <b>${p.glory}</b>
+        <span class="glory-bar" title="${p.glory || 0} of ${tgt} Glory"><i style="width:${pct}%"></i></span>
+        <b class="mv-glory-frac">${p.glory || 0}/${tgt}</b>
       </button>`;
     }).join('');
   }
