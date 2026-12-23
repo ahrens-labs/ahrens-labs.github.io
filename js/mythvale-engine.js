@@ -272,12 +272,9 @@
     return !!(piece && piece.seat != null && piece.seat !== seat);
   }
 
-  /** Phoenix ash from your warrior's death on hexes rivals now own (not card-placed ash on your soil). */
-  function phoenixFallenAshOnRivalGround(state, seat) {
-    return state.tiles.filter((t) => {
-      if (!t.markers?.ash || t.owner == null || t.owner === seat) return false;
-      return t.markers.ashFrom === seat;
-    });
+  /** Ash left when your Phoenix warriors fell (card-placed ash has no ashFrom). */
+  function phoenixFallenAshMarkers(state, seat) {
+    return state.tiles.filter((t) => t.markers?.ash && t.markers.ashFrom === seat);
   }
 
   function playerFactionId(state, seat) {
@@ -1151,44 +1148,36 @@
     const fid = p.factionId;
     let gain = 0;
     if (fid === 'unicorn') {
-      gain = state.tiles.filter((t) => {
-        if (t.owner !== seat || t.terrain !== 'forest' || !t.markers?.blessing) return false;
-        return !tileTouchedByRivalForce(state, t, seat);
-      }).length;
+      gain = state.tiles.filter((t) => (
+        t.owner === seat && t.terrain === 'forest' && t.markers?.blessing
+      )).length;
     } else if (fid === 'elf') {
-      gain = state.tiles.filter((t) => {
-        if (t.piece?.kind !== 'structure' || t.piece.subtype !== 'outpost' || t.piece.seat !== seat) return false;
-        return tileTouchedByRivalForce(state, t, seat);
-      }).length;
+      gain = state.tiles.filter((t) => (
+        t.piece?.kind === 'structure' && t.piece.subtype === 'outpost' && t.piece.seat === seat
+      )).length;
     } else if (fid === 'goblin') {
-      gain = state.tiles.filter((t) => {
-        if (t.terrain !== 'wild' || !t.piece || !isMover(t.piece) || t.piece.seat !== seat) return false;
-        return tileTouchedByRivalForce(state, t, seat);
-      }).length;
+      gain = state.tiles.filter((t) => (
+        t.terrain === 'wild' && t.piece && isMover(t.piece) && t.piece.seat === seat
+      )).length;
     } else if (fid === 'phoenix') {
-      const ashesOnRivalLand = phoenixFallenAshOnRivalGround(state, seat).length;
-      gain = Math.floor(ashesOnRivalLand / 2);
+      gain = Math.floor(phoenixFallenAshMarkers(state, seat).length / 2);
     } else if (fid === 'griffin') {
-      gain = state.tiles.filter((t) => {
-        if (!t.summit || !t.piece || t.piece.seat !== seat) return false;
-        return !state.tiles.some((o) => o.summit && o.piece && o.piece.seat !== seat);
-      }).length * 2;
+      gain = state.tiles.filter((t) => (
+        t.summit && t.piece && t.piece.seat === seat
+      )).length * 2;
     } else if (fid === 'kraken') {
-      gain = state.tiles.filter((t) => {
-        if (t.terrain !== 'water' || !t.markers?.tentacle || t.owner !== seat) return false;
-        return neighbors(t).some((n) => {
-          const adj = tileAt(state, n.q, n.r);
-          return adj && adj.terrain !== 'water' && adj.owner != null && adj.owner !== seat;
-        });
-      }).length;
+      gain = state.tiles.filter((t) => (
+        t.terrain === 'water' && t.markers?.tentacle && t.owner === seat
+      )).length;
     } else if (fid === 'fairy') {
       const owned = state.tiles.filter((t) => t.owner === seat).length;
       gain = Math.floor(owned / FAIRY_LEDGER_HEX_CHUNK);
     } else if (fid === 'troll') {
-      gain = state.tiles.filter((t) => {
-        if (!t.markers?.pass || t.owner !== seat) return false;
-        return tileTouchedByRivalForce(state, t, seat);
-      }).length * 2;
+      gain = state.tiles.filter((t) => t.markers?.pass && t.owner === seat).length * 2;
+    } else if (fid === 'sphinx') {
+      gain = state.tiles.filter((t) => (
+        t.piece?.kind === 'structure' && t.piece.subtype === 'obelisk' && t.piece.seat === seat
+      )).length;
     }
     return gain;
   }
@@ -1476,25 +1465,24 @@
       return true;
     }
     if (eff === 'glory_if_wild') {
-      if (!hasOpponent(state, seat)) return dry ? false : { ok: false, error: 'Need a rival in the match.' };
-      const ok = state.tiles.some((t) => t.terrain === 'wild' && t.piece?.kind === 'warrior' && t.piece.seat === seat
-        && tileTouchedByRivalForce(state, t, seat));
-      if (!ok) return dry ? false : { ok: false, error: 'Need a warrior on wild with a rival next door.' };
+      const ok = state.tiles.some((t) => (
+        t.terrain === 'wild' && territoryOwnedBy(state, seat, t)
+        && t.piece?.kind === 'warrior' && t.piece.seat === seat
+      ));
+      if (!ok) return dry ? false : { ok: false, error: 'Need your warrior on wild hexes you own.' };
       if (!dry) awardGlory(state, seat, 1, 'War Cry in the wild (+1 Glory).');
       return true;
     }
     if (eff === 'glory_if_ash') {
-      if (!hasOpponent(state, seat)) return dry ? false : { ok: false, error: 'Need a rival in the match.' };
-      const n = phoenixFallenAshOnRivalGround(state, seat).length;
-      if (n < (card.amount || 2)) return dry ? false : { ok: false, error: `Need ${card.amount || 2}+ fallen Ash on rival ground (your warriors removed there).` };
-      if (!dry) awardGlory(state, seat, 1, 'Solar wash on rival turf (+1 Glory).');
+      const n = phoenixFallenAshMarkers(state, seat).length;
+      if (n < (card.amount || 2)) return dry ? false : { ok: false, error: `Need ${card.amount || 2}+ fallen Ash on the map (your warriors removed).` };
+      if (!dry) awardGlory(state, seat, 1, 'Solar wash (+1 Glory).');
       return true;
     }
     if (eff === 'glory_if_pass') {
-      if (!hasOpponent(state, seat)) return dry ? false : { ok: false, error: 'Need a rival in the match.' };
-      const ok = state.tiles.some((t) => t.markers?.pass && t.owner === seat && tileTouchedByRivalForce(state, t, seat));
-      if (!ok) return dry ? false : { ok: false, error: 'Need a contested pass you own.' };
-      if (!dry) awardGlory(state, seat, 1, 'Pass toll under fire (+1 Glory).');
+      const ok = state.tiles.some((t) => t.markers?.pass && t.owner === seat);
+      if (!ok) return dry ? false : { ok: false, error: 'Need a mountain pass in your territory.' };
+      if (!dry) awardGlory(state, seat, 1, 'Pass toll (+1 Glory).');
       return true;
     }
     if (eff === 'burn_structure') {
@@ -2525,14 +2513,12 @@
 
   function aiGriffinSummitLedgerBump(state, seat, dest) {
     if (!dest?.summit) return 0;
-    const rivalOnOtherSummit = state.tiles.some((o) => o.summit && o.id !== dest.id && o.piece && o.piece.seat !== seat);
-    if (rivalOnOtherSummit) return 0;
     if (dest.piece && dest.piece.seat !== seat) return 0;
     return 2;
   }
 
   function aiPhoenixAshPairBump(state, seat, addAsh, removeAsh) {
-    const ashes = phoenixFallenAshOnRivalGround(state, seat).length;
+    const ashes = phoenixFallenAshMarkers(state, seat).length;
     const after = Math.max(0, ashes + (addAsh || 0) - (removeAsh || 0));
     return Math.floor(after / 2) - Math.floor(ashes / 2);
   }
@@ -2544,7 +2530,7 @@
     const tile = action.tileId != null ? state.tiles[action.tileId] : null;
     const to = action.toId != null ? state.tiles[action.toId] : null;
 
-    if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing && !tileTouchedByRivalForce(state, tile, seat)) return 1;
+    if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing && tile.terrain === 'forest') return 1;
     if (t === 'build' && fid === 'elf' && tile && emptyHex(tile)) return 1;
     if (t === 'raid' && fid === 'goblin') return 0;
 
@@ -2558,10 +2544,13 @@
     const goblinWildWarriorBump = (dest) => {
       if (fid !== 'goblin' || !dest || dest.terrain !== 'wild') return 0;
       if (dest.piece && isMover(dest.piece) && dest.piece.seat === seat) return 0;
-      return tileTouchedByRivalForce(state, dest, seat) ? 1 : 0;
+      return 1;
     };
 
-    const trollPassBump = () => 0;
+    const trollPassBump = (dest) => {
+      if (fid !== 'troll' || !dest?.markers?.pass) return 0;
+      return dest.owner === seat ? 2 : 0;
+    };
 
     if (t === 'march' && to && emptyHex(to)) {
       return fairyTerritoryBump(1) + goblinWildWarriorBump(to) + trollPassBump(to)
@@ -2850,10 +2839,13 @@
     const tile = action.tileId != null ? state.tiles[action.tileId] : null;
     const to = action.toId != null ? state.tiles[action.toId] : tile;
     if (eff === 'glory_if_wild') {
-      const has = state.tiles.some((t) => t.terrain === 'wild' && t.piece && t.piece.kind === 'warrior' && t.piece.seat === seat);
+      const has = state.tiles.some((t) => (
+        t.terrain === 'wild' && territoryOwnedBy(state, seat, t)
+        && t.piece?.kind === 'warrior' && t.piece.seat === seat
+      ));
       if (has) s += 16 * aiGloryPressure(state, seat);
     } else if (eff === 'glory_if_ash') {
-      const n = state.tiles.filter((t) => t.markers.ash).length;
+      const n = phoenixFallenAshMarkers(state, seat).length;
       if (n >= (card.amount || 2)) s += 14 * aiGloryPressure(state, seat);
     } else if (eff === 'glory_if_pass') {
       if (state.tiles.some((t) => t.markers.pass && t.owner === seat)) s += 18 * aiGloryPressure(state, seat);

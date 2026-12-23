@@ -354,6 +354,7 @@
       if (modalBattle) {
         viewerBattle = modalBattle;
         viewerApply = r;
+        fightPrevBattle = prevBattle;
         break;
       }
       if (!r.ok) break;
@@ -363,7 +364,7 @@
       }
     }
     if (viewerBattle) {
-      openBattleModalIfNeeded(prevBattle, { ...viewerApply, battle: viewerBattle }, () => {
+      openBattleModalIfNeeded(fightPrevBattle, { ...viewerApply, battle: viewerBattle }, () => {
         save();
         if (G.state.phase === 'over') maybeShowVictory(false);
         else if (isAiTask()) runAiTurnsInstant();
@@ -1184,7 +1185,7 @@
     else if (eff === 'snare') toast('Warrior snared — no march next turn');
     else if (eff === 'glory_if_wild') toast('+1 Glory');
     else if (eff === 'glory_if_ash') toast('+1 Glory');
-    else if (eff === 'glory_if_pass') toast('+2 Glory');
+    else if (eff === 'glory_if_pass') toast('+1 Glory');
     else if (eff === 'burn_structure') toast('Structure destroyed');
     else if (eff === 'remove_warrior' || eff === 'arrow_shot' || eff === 'smash') toast('Enemy warrior removed');
     else if (eff === 'tentacle') toast('Tentacle spread');
@@ -1323,7 +1324,7 @@
       steps: [
         { key: 'omen', title: 'Sanctum wake', lead: 'Draw Vale & Wayfarer cards.' },
         { key: 'act', title: 'Bless & gleam', lead: 'Bless safe forest, gleam, crown Herald (no Glory — rivals hunt it).' },
-        { key: 'ledger', title: 'End turn', lead: '+1 per blessed forest with no foe next door.' },
+        { key: 'ledger', title: 'End turn', lead: '+1 per blessed forest you own.' },
       ],
     },
     elf: {
@@ -1337,8 +1338,8 @@
       summary: 'Camp wild hexes under pressure for Ledger; raid for map control, not Glory.',
       steps: [
         { key: 'omen', title: 'Warren churn', lead: 'Warrens spawn warriors on the wild border.' },
-        { key: 'act', title: 'Mob & raid (5 AP)', lead: 'Mob shift and raid — Glory only if wild camps touch rivals.' },
-        { key: 'ledger', title: 'End turn', lead: '+1 per warrior on wild beside enemy forces.' },
+        { key: 'act', title: 'Mob & raid (5 AP)', lead: 'Mob shift, raid wilds, and camp warriors on bog hexes.' },
+        { key: 'ledger', title: 'End turn', lead: '+1 per warrior on wild hexes.' },
       ],
     },
     phoenix: {
@@ -1346,15 +1347,15 @@
       steps: [
         { key: 'omen', title: 'Ember breath', lead: 'Draw cards.' },
         { key: 'act', title: 'Ash & flame', lead: 'Kindle, prospect ash, raise pyres.' },
-        { key: 'ledger', title: 'End turn', lead: '+1 per pair of Ash markers (+ gold bonus).' },
+        { key: 'ledger', title: 'End turn', lead: '+1 per pair of fallen Ash from your warriors.' },
       ],
     },
     griffin: {
       summary: 'Hold lone summits for +2 each Ledger; contest every peak.',
       steps: [
         { key: 'omen', title: 'Thermals', lead: 'Warriors on summits gain +1 AP this turn.' },
-        { key: 'act', title: 'Soar & strike', lead: 'Soar to peaks, fight for uncontested summits.' },
-        { key: 'ledger', title: 'End turn', lead: '+2 per summit you alone hold.' },
+        { key: 'act', title: 'Soar & strike', lead: 'Soar to peaks and fight for high ground.' },
+        { key: 'ledger', title: 'End turn', lead: '+2 per summit you occupy.' },
       ],
     },
     kraken: {
@@ -1385,7 +1386,7 @@
       steps: [
         { key: 'omen', title: 'Whisper', lead: 'May gain supply from dreams.' },
         { key: 'act', title: 'Riddle & march', lead: 'Hunt Heralds and hoards; cash 5 riddles for +3 Glory.' },
-        { key: 'ledger', title: 'End turn', lead: 'No routine Ledger — Glory from rare deeds.' },
+        { key: 'ledger', title: 'End turn', lead: '+1 per Obelisk; cash 5 riddles for +3 anytime.' },
       ],
     },
   };

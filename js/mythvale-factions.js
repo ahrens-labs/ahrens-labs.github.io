@@ -38,7 +38,7 @@
       icon: '🦄',
       color: '#9b59b6',
       tagline: 'Bless the deep woods and outrun foes through the wildwood.',
-      scoring: `Reach ${GLORY_GOALS.unicorn} Glory. End turn: +1 per blessed forest you own with no rival next door. Now: +2 slay a rival Herald; upset battle wins.`,
+      scoring: `Reach ${GLORY_GOALS.unicorn} Glory. End turn: +1 per blessed forest you still own. Now: +2 slay a rival Herald; upset battle wins.`,
       turn: 'Draw at dawn · Spend 5 AP painting and blessing forest · End turn tallies blessed woods (rivals contest your border).',
       actions: ['march', 'muster', 'bless_grove', 'gleam_rush', 'build_sanctum'],
       unique: [
@@ -55,7 +55,7 @@
       icon: '🏹',
       color: '#27ae60',
       tagline: 'Hold the tree-line with outposts and striking at range.',
-      scoring: `Reach ${GLORY_GOALS.elf} Glory. End turn: +1 per Outpost with a rival force next door. Now: +2 slay Heralds or seize summits; upset wins.`,
+      scoring: `Reach ${GLORY_GOALS.elf} Glory. End turn: +1 per Outpost on the map. Now: +2 slay Heralds or seize summits; upset wins.`,
       turn: 'Free Arrow at dawn · Spend 5 AP on shots and outposts · End turn pays for each outpost you still hold.',
       actions: ['march', 'muster', 'build_outpost', 'arrow_shot', 'fade_back'],
       unique: [
@@ -72,7 +72,7 @@
       icon: '👺',
       color: '#6c8d3b',
       tagline: 'Spill from warrens and overrun the wild hexes in a mob.',
-      scoring: `Reach ${GLORY_GOALS.goblin} Glory. End turn: +1 per warrior on wild hexes beside rival forces. Raids earn stock and pressure, not Glory.`,
+      scoring: `Reach ${GLORY_GOALS.goblin} Glory. End turn: +1 per warrior camped on wild hexes. Raids earn stock and map pressure, not Glory.`,
       turn: 'Warrens spawn at dawn · Spend 5 AP mobbing the wild · End turn counts warriors still camped on wild terrain.',
       actions: ['march', 'muster', 'build_warren', 'mob_shift', 'raid'],
       unique: [
@@ -89,7 +89,7 @@
       icon: '🔥',
       color: '#e67e22',
       tagline: 'Fall to ash and rise again; the map remembers every flame.',
-      scoring: `Reach ${GLORY_GOALS.phoenix} Glory. End turn: +1 per pair of Ash on rival-owned hexes where your warriors fell. Card-placed Ash is for kindling, not Ledger or Solar Wash.`,
+      scoring: `Reach ${GLORY_GOALS.phoenix} Glory. End turn: +1 per pair of fallen-Ash markers from your warriors (anywhere). Card-placed Ash is for kindling only.`,
       turn: 'Ashes linger on the map · Spend 5 AP kindling and prospecting · End turn scores ash pairs and ember gold.',
       actions: ['march', 'muster', 'build_pyre', 'kindle', 'rebirth'],
       unique: [
@@ -105,8 +105,8 @@
       icon: '🦅',
       color: '#2980b9',
       tagline: 'Strike from the sky and lock the high passes.',
-      scoring: `Reach ${GLORY_GOALS.griffin} Glory. End turn: +2 per uncontested summit you hold. Now: +2 win a battle on a summit; +2 slay Heralds.`,
-      turn: 'Summit warriors gain +1 AP · Spend 5 AP soaring between peaks · End turn pays uncontested summits.',
+      scoring: `Reach ${GLORY_GOALS.griffin} Glory. End turn: +2 per summit hex you occupy. Now: +2 win a battle on a summit; +2 slay Heralds.`,
+      turn: 'Summit warriors gain +1 AP · Spend 5 AP soaring between peaks · End turn pays for each summit you hold.',
       actions: ['march', 'muster', 'soar', 'build_aerie', 'talon_grab'],
       unique: [
         'Soar (1 AP): move warrior to any mountain within 3 hexes ignoring blockers.',
@@ -121,7 +121,7 @@
       icon: '🦑',
       color: '#16a085',
       tagline: 'Crawl the shores and drag the land into the tide.',
-      scoring: `Reach ${GLORY_GOALS.kraken} Glory. End turn: +1 per tentacle water touching rival shores. Now: +2 when Undertow drowns a foe in deep water (no tentacle).`,
+      scoring: `Reach ${GLORY_GOALS.kraken} Glory. End turn: +1 per tentacle water hex you control. Now: +2 when Undertow drowns a foe in deep water (no tentacle).`,
       turn: 'Tide creeps at dawn · Spend 5 AP on tentacles and drags · End turn scores your water web.',
       actions: ['march', 'muster', 'build_pool', 'tentacle', 'undertow'],
       unique: [
@@ -153,7 +153,7 @@
       icon: '🧌',
       color: '#7f5539',
       tagline: 'Smash bridges and toll the mountain gates.',
-      scoring: `Reach ${GLORY_GOALS.troll} Glory. End turn: +2 per pass you own under rival pressure. Now: +1 smash on summit/pass; +2 plunder hoards; break shields.`,
+      scoring: `Reach ${GLORY_GOALS.troll} Glory. End turn: +2 per mountain pass in your territory. Now: +1 smash on summit/pass; +2 plunder hoards; break shields.`,
       turn: 'Free Smash at dawn · Spend 5 AP smashing and fortifying passes · End turn tolls your passes.',
       actions: ['march', 'muster', 'build_bridge', 'smash', 'bulwark'],
       unique: [
@@ -169,7 +169,7 @@
       icon: '🦁',
       color: '#d4ac0d',
       tagline: 'Hoard riddles won from battle and prophesy the next clash.',
-      scoring: `Reach ${GLORY_GOALS.sphinx} Glory. No steady Ledger — Glory from rare deeds: trade 5 Riddle tokens for +3; +2 slay Heralds; upset wins; plunder hoards.`,
+      scoring: `Reach ${GLORY_GOALS.sphinx} Glory. End turn: +1 per Obelisk. Now: trade 5 Riddle tokens for +3; +2 slay Heralds; plunder hoards.`,
       turn: 'Whispers at dawn · Spend 5 AP on riddles and omens · End turn scores your vault.',
       actions: ['march', 'muster', 'build_obelisk', 'prophesy', 'riddle_payout'],
       unique: [
