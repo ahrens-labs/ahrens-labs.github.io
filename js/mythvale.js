@@ -307,10 +307,10 @@
       ],
     },
     fairy: {
-      summary: 'Sparkle meadows first, then prospect those hexes for Gold.',
+      summary: 'Claim a wide realm — every four hexes you own scores at the Ledger, plus Sparkle bonuses.',
       steps: [
-        { key: 'act', title: 'Glamour & sparkle', lead: 'Mark plains, swap warriors, lift allies.' },
-        { key: 'ledger', title: 'Sparkle shine', lead: 'Glory for sparkled plains you own.' },
+        { key: 'act', title: 'Glamour & sparkle', lead: 'March, muster, and sparkle to grow your bordered territory.' },
+        { key: 'ledger', title: 'Realm tally', lead: '+1 Glory per 4 hexes you own, +1 per sparkled plains.' },
       ],
     },
     troll: {
@@ -341,7 +341,7 @@
       phoenix: 'Pairs of ash markers add Glory.',
       griffin: 'Uncontested summits add Glory.',
       kraken: 'Tentacle water you own adds Glory.',
-      fairy: 'Sparkled plains add Glory.',
+      fairy: '+1 Glory per 4 hexes you own, plus sparkled meadows.',
       troll: 'Mountain passes you hold add Glory.',
       sphinx: 'Use supplies and riddle exchanges when you choose.',
     };
