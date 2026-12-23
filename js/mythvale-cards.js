@@ -35,7 +35,7 @@
     { id: 'troll_timber_mend', factionId: 'troll', name: 'Timber Mend', cost: 1, res: 1, target: 'own_structure', text: '+1 structure shield.', effect: 'structure_shield', amount: 1 },
     { id: 'troll_pass_toll', factionId: 'troll', name: 'Pass Toll', cost: 1, res: 2, target: 'none', text: '+2 Glory if you own a pass.', effect: 'glory_if_pass' },
     { id: 'sphinx_riddle_snare', factionId: 'sphinx', name: 'Riddle Snare', cost: 0, res: 1, target: 'none', text: '+1 Riddle token.', effect: 'riddle', amount: 1 },
-    { id: 'sphinx_prophecy_scroll', factionId: 'sphinx', name: 'Prophecy Scroll', cost: 0, res: 1, target: 'none', text: '+1 Material and +1 supply.', effect: 'supply_lore', amount: 1 },
+    { id: 'sphinx_prophecy_scroll', factionId: 'sphinx', name: 'Prophecy Scroll', cost: 0, res: 1, target: 'none', text: '+1 Material and +1 supply.', effect: 'supply_lore', amount: 1, loreGain: 'wood' },
     { id: 'sphinx_sand_lash', factionId: 'sphinx', name: 'Sand Lash', cost: 1, res: 1, target: 'enemy_warrior_wild', text: 'Remove enemy on wild.', effect: 'remove_warrior' },
     { id: 'dragon_cinder_hoard', factionId: 'dragon', name: 'Cinder Hoard', cost: 0, res: 1, target: 'own_structure', text: '+1 gem to your Hoard.', effect: 'hoard_gems', amount: 1 },
     { id: 'dragon_dragon_roar', factionId: 'dragon', name: 'Dragon Roar', cost: 1, res: 1, target: 'none', text: 'Next battle +1 roll.', effect: 'battle_buff' },

@@ -987,6 +987,7 @@
       return false;
     }
     cancelAi();
+    const prevBattle = G.state.lastBattle;
     const r = E.apply(G.state, seat, a);
     if (!r.ok) {
       if (r.battle && openBattleModalIfViewer(r.battle, r, () => {
@@ -1001,6 +1002,7 @@
     if (r.battle && openBattleModalIfViewer(r.battle, r, () => afterBattleUiDone(() => finishAct()))) {
       return true;
     }
+    if (a.t === 'playCard') maybeShowBattleFromState(prevBattle);
     finishAct();
     return true;
   }
@@ -1966,8 +1968,9 @@
       const affordAp = s.apLeft >= (card.cost || 0);
       const affordRes = !C?.resourceCost || !R || R.canAfford(s.players[seat], C.resourceCost(card));
       const afford = affordAp && affordRes;
+      const playable = afford && E.cardCanPlay(s, seat, cid);
       const tag = card.factionId === 'common' ? 'Wayfarer' : 'Vale';
-      return `<button type="button" class="mv-vale-card${on ? ' on' : ''}${afford ? '' : ' broke'}" data-vale-card="${esc(cid)}" ${afford ? '' : 'disabled'}>
+      return `<button type="button" class="mv-vale-card${on ? ' on' : ''}${playable ? '' : ' broke'}" data-vale-card="${esc(cid)}" ${playable ? '' : 'disabled'} title="${playable ? '' : afford ? 'No legal target right now' : 'Cannot afford'}">
         <div class="mv-vale-art-wrap">
           <img class="mv-vale-art" src="${C.artUrl(card)}" alt="" loading="lazy" width="132" height="184">
           <div class="mv-vale-cost-banner">${valeCostBanner(card, seat, s)}</div>
@@ -2362,8 +2365,17 @@
         const cid = btn.dataset.valeCard;
         const card = C?.byId[cid];
         if (!card) return;
+        const seat = G.mode === 'online' ? G.me : activeTurnSeat();
         if (card.target === 'none') {
+          if (!E.cardCanPlay(G.state, seat, cid)) {
+            toast('No legal play for that card right now.');
+            return;
+          }
           act({ t: 'playCard', cardId: cid });
+          return;
+        }
+        if (!E.cardCanPlay(G.state, seat, cid)) {
+          toast('No legal target for that card right now.');
           return;
         }
         ui.tool = 'playCard';

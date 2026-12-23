@@ -670,6 +670,20 @@
     return emptyHex(to);
   }
 
+  /** Goblin Sneak Line / Mire Step: adjacent march into wild (empty or enemy warrior). */
+  function canMarchWildFree(state, seat, fromId, toId) {
+    const from = state.tiles[fromId];
+    const to = state.tiles[toId];
+    if (!from || !to || !from.piece || from.piece.kind !== 'warrior' || from.piece.seat !== seat) return false;
+    if (from.markers?.snare) return false;
+    if (!neighbors(from).some((n) => n.q === to.q && n.r === to.r)) return false;
+    if (to.terrain !== 'wild') return false;
+    if (to.piece && to.piece.kind === 'structure') return false;
+    if (to.piece && to.piece.kind === 'warrior' && to.piece.seat === seat) return false;
+    if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) return true;
+    return emptyHex(to);
+  }
+
   function krakenHasTentaclePath(state, seat, tile) {
     if (tile.markers.tentacle) return true;
     return neighbors(tile).some((n) => {
@@ -851,16 +865,17 @@
     refreshTurn(state, next);
   }
 
-  function gleamPathExists(state, seat, fromId, toId) {
+  function gleamPathExists(state, seat, fromId, toId, maxSteps = 3) {
     const start = state.tiles[fromId];
     const end = state.tiles[toId];
     if (!start || !end || !start.piece || start.piece.seat !== seat) return false;
+    const limit = Math.max(1, maxSteps | 0);
     const q = [{ id: fromId, depth: 0 }];
     const seen = new Set([fromId]);
     while (q.length) {
       const { id, depth } = q.shift();
-      if (id === toId) return depth >= 1 && depth <= 3;
-      if (depth >= 3) continue;
+      if (id === toId) return depth >= 1 && depth <= limit;
+      if (depth >= limit) continue;
       const tile = state.tiles[id];
       for (const n of neighbors(tile)) {
         const nt = tileAt(state, n.q, n.r);
@@ -954,7 +969,7 @@
       if (!forcesAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to warriors.' };
       if (!dry) {
         placeWarrior(tile, seat, { fresh: true });
-        log(state, seat, 'Healing Hoof mustered a warrior.');
+        log(state, seat, `${card.name} mustered a warrior.`);
         afterBoardChange(state);
       }
       return true;
@@ -965,7 +980,7 @@
       return true;
     }
     if (eff === 'kindle_ash') {
-      if (!tile || !tile.markers.ash || tile.piece) return dry ? false : { ok: false, error: 'Need ash on empty hex.' };
+      if (!tile || tile.owner !== seat || !tile.markers.ash || tile.piece) return dry ? false : { ok: false, error: 'Need your Ash on an empty hex.' };
       if (!dry) {
         delete tile.markers.ash;
         tile.piece = { kind: 'warrior', seat };
@@ -993,9 +1008,12 @@
       return true;
     }
     if (eff === 'supply_lore') {
+      const n = card.amount || 1;
+      const loreGain = card.loreGain === 'wood' ? 'wood' : 'gold';
       if (!dry) {
-        p.factionState.supplies = (p.factionState.supplies || 0) + (card.amount || 1);
-        gainResources(state, seat, { wood: 0, stone: 0, gold: card.amount || 1 });
+        p.factionState.supplies = (p.factionState.supplies || 0) + n;
+        if (loreGain === 'wood') gainResources(state, seat, { wood: n, stone: 0, gold: 0 });
+        else gainResources(state, seat, { wood: 0, stone: 0, gold: n });
       }
       return true;
     }
@@ -1043,7 +1061,9 @@
       return true;
     }
     if (eff === 'forest_buff') {
-      if (!tile || !tile.piece || tile.piece.seat !== seat || tile.terrain !== 'forest') return dry ? false : { ok: false, error: 'Your warrior on forest.' };
+      if (!tile || !tile.piece || tile.piece.kind !== 'warrior' || tile.piece.seat !== seat || tile.terrain !== 'forest') {
+        return dry ? false : { ok: false, error: 'Your warrior on forest.' };
+      }
       if (!dry) tile.markers.elfVeil = true;
       return true;
     }
@@ -1100,7 +1120,7 @@
       return true;
     }
     if (eff === 'tentacle') {
-      if (!tile || tile.terrain !== 'water') return dry ? false : { ok: false, error: 'Need water.' };
+      if (!tile || tile.terrain !== 'water' || !emptyHex(tile)) return dry ? false : { ok: false, error: 'Need open water.' };
       if (!krakenHasTentaclePath(state, seat, tile)) return dry ? false : { ok: false, error: 'Extend from tentacle or pool.' };
       if (!dry) { tile.markers.tentacle = true; tile.owner = seat; }
       return true;
@@ -1130,31 +1150,44 @@
       return true;
     }
     if (eff === 'gleam_n') {
-      if (!from || !to || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your warrior in forest.' };
+      const steps = card.amount ?? 2;
+      if (!from || !to || !from.piece || from.piece.kind !== 'warrior' || from.piece.seat !== seat) {
+        return dry ? false : { ok: false, error: 'Your warrior in forest.' };
+      }
       if (from.terrain !== 'forest' || to.terrain !== 'forest') return dry ? false : { ok: false, error: 'Forest path only.' };
-      if (axialDist(from, to) > (card.amount || 2) || axialDist(from, to) < 1) return dry ? false : { ok: false, error: 'Up to 2 forest steps.' };
+      if (to.piece && !(to.piece.kind === 'warrior' && to.piece.seat !== seat)) {
+        return dry ? false : { ok: false, error: 'Destination must be empty or enemy warrior.' };
+      }
+      if (!gleamPathExists(state, seat, from.id, to.id, steps)) {
+        const err = steps === 1 ? 'Need 1 forest step along the wildwood.' : `Need up to ${steps} forest steps.`;
+        return dry ? false : { ok: false, error: err };
+      }
       if (!dry) {
         if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
           const b = battle(state, seat, from, to);
           if (!b.ok) return b;
+        } else {
+          from.piece = null;
+          to.piece = { kind: 'warrior', seat };
+          setOwner(to, seat);
         }
-        from.piece = null;
-        to.piece = { kind: 'warrior', seat };
-        setOwner(to, seat);
       }
       return true;
     }
     if (eff === 'march_wild_free') {
-      if (!from || !to || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your warrior.' };
-      if (to.terrain !== 'wild' || !canMarchTo(state, seat, from.id, to.id)) return dry ? false : { ok: false, error: 'Illegal wild march.' };
+      if (!from || !to || !from.piece || from.piece.kind !== 'warrior' || from.piece.seat !== seat) {
+        return dry ? false : { ok: false, error: 'Your warrior.' };
+      }
+      if (!canMarchWildFree(state, seat, from.id, to.id)) return dry ? false : { ok: false, error: 'Illegal wild march.' };
       if (!dry) {
         if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
           const b = battle(state, seat, from, to);
           if (!b.ok) return b;
+        } else {
+          from.piece = null;
+          to.piece = { kind: 'warrior', seat };
+          setOwner(to, seat);
         }
-        from.piece = null;
-        to.piece = { kind: 'warrior', seat };
-        setOwner(to, seat);
       }
       return true;
     }
@@ -1835,75 +1868,80 @@
     return acts;
   }
 
-  function aiTryPlayCard(state, seat) {
+  function findLegalCardPayload(state, seat, cardId) {
     const deck = Cards();
     if (!deck?.byId) return null;
+    const card = deck.byId[cardId];
+    if (!card || state.apLeft < (card.cost || 0)) return null;
+    if (deck.resourceCost && Res() && !Res().canAfford(state.players[seat], deck.resourceCost(card))) return null;
+    const base = { cardId };
+    if (card.target === 'none' && legalCard(state, seat, cardId, base)) return base;
+    const single = [
+      'own_structure', 'own_forest', 'own_empty_adj_warrior', 'own_empty', 'own_ash', 'own_plains',
+      'own_forest_warrior', 'own_warrior', 'enemy_warrior', 'mountain_enemy', 'enemy_warrior_wild', 'water_empty',
+    ];
+    if (single.includes(card.target)) {
+      for (const t of state.tiles) {
+        const payload = { ...base, tileId: t.id };
+        if (legalCard(state, seat, cardId, payload)) return payload;
+      }
+    }
+    if (card.target === 'adj_enemy_warrior' || card.target === 'adj_enemy_structure') {
+      for (const from of state.tiles) {
+        if (!from.piece || from.piece.seat !== seat || from.piece.kind !== 'warrior') continue;
+        for (const n of neighbors(from)) {
+          const nt = tileAt(state, n.q, n.r);
+          if (!nt) continue;
+          const payload = { ...base, fromId: from.id, tileId: nt.id };
+          if (legalCard(state, seat, cardId, payload)) return payload;
+        }
+      }
+    }
+    const two = ['gleam_two', 'march_wild', 'undertow', 'smash'];
+    if (two.includes(card.target)) {
+      for (const from of state.tiles) {
+        if (!from.piece || from.piece.seat !== seat || from.piece.kind !== 'warrior') continue;
+        for (const dest of state.tiles) {
+          if (dest.id === from.id) continue;
+          const payload = { ...base, fromId: from.id, toId: dest.id };
+          if (legalCard(state, seat, cardId, payload)) return payload;
+        }
+      }
+    }
+    if (card.target === 'arrow_two') {
+      for (const from of state.tiles) {
+        if (!from.piece || from.piece.seat !== seat || from.piece.kind !== 'warrior') continue;
+        for (const dest of state.tiles) {
+          if (axialDist(from, dest) !== 2) continue;
+          const payload = { ...base, fromId: from.id, toId: dest.id };
+          if (legalCard(state, seat, cardId, payload)) return payload;
+        }
+      }
+    }
+    if (card.target === 'glamour_swap') {
+      for (let i = 0; i < state.tiles.length; i++) {
+        const a = state.tiles[i];
+        if (!a.piece || a.piece.kind !== 'warrior') continue;
+        for (let j = i + 1; j < state.tiles.length; j++) {
+          const b = state.tiles[j];
+          if (!b.piece || b.piece.kind !== 'warrior') continue;
+          const payload = { ...base, aId: a.id, bId: b.id };
+          if (legalCard(state, seat, cardId, payload)) return payload;
+        }
+      }
+    }
+    return null;
+  }
+
+  function cardCanPlay(state, seat, cardId) {
+    return findLegalCardPayload(state, seat, cardId) != null;
+  }
+
+  function aiTryPlayCard(state, seat) {
     const hand = state.players[seat]?.cards?.hand || [];
     for (const cid of hand) {
-      const card = deck.byId[cid];
-      if (!card || state.apLeft < (card.cost || 0)) continue;
-      if (deck.resourceCost && Res() && !Res().canAfford(state.players[seat], deck.resourceCost(card))) continue;
-      if (card.target === 'none' && legalCard(state, seat, cid, { cardId: cid })) {
-        return { t: 'playCard', cardId: cid };
-      }
-      const single = [
-        'own_structure', 'own_forest', 'own_empty_adj_warrior', 'own_empty', 'own_ash', 'own_plains',
-        'own_forest_warrior', 'own_warrior', 'enemy_warrior', 'mountain_enemy', 'enemy_warrior_wild', 'water_empty',
-      ];
-      if (single.includes(card.target)) {
-        for (const t of state.tiles) {
-          if (legalCard(state, seat, cid, { cardId: cid, tileId: t.id })) {
-            return { t: 'playCard', cardId: cid, tileId: t.id };
-          }
-        }
-      }
-      if (card.target === 'adj_enemy_warrior' || card.target === 'adj_enemy_structure') {
-        for (const from of state.tiles) {
-          if (!from.piece || from.piece.seat !== seat || from.piece.kind !== 'warrior') continue;
-          for (const n of neighbors(from)) {
-            const nt = tileAt(state, n.q, n.r);
-            if (nt && legalCard(state, seat, cid, { cardId: cid, fromId: from.id, tileId: nt.id })) {
-              return { t: 'playCard', cardId: cid, fromId: from.id, tileId: nt.id };
-            }
-          }
-        }
-      }
-      const two = ['gleam_two', 'march_wild', 'undertow', 'smash'];
-      if (two.includes(card.target)) {
-        for (const from of state.tiles) {
-          if (!from.piece || from.piece.seat !== seat || from.piece.kind !== 'warrior') continue;
-          for (const dest of state.tiles) {
-            if (dest.id === from.id) continue;
-            if (legalCard(state, seat, cid, { cardId: cid, fromId: from.id, toId: dest.id })) {
-              return { t: 'playCard', cardId: cid, fromId: from.id, toId: dest.id };
-            }
-          }
-        }
-      }
-      if (card.target === 'arrow_two') {
-        for (const from of state.tiles) {
-          if (!from.piece || from.piece.seat !== seat || from.piece.kind !== 'warrior') continue;
-          for (const dest of state.tiles) {
-            if (axialDist(from, dest) !== 2) continue;
-            if (legalCard(state, seat, cid, { cardId: cid, fromId: from.id, toId: dest.id })) {
-              return { t: 'playCard', cardId: cid, fromId: from.id, toId: dest.id };
-            }
-          }
-        }
-      }
-      if (card.target === 'glamour_swap') {
-        for (let i = 0; i < state.tiles.length; i++) {
-          const a = state.tiles[i];
-          if (!a.piece || a.piece.kind !== 'warrior') continue;
-          for (let j = i + 1; j < state.tiles.length; j++) {
-            const b = state.tiles[j];
-            if (!b.piece || b.piece.kind !== 'warrior') continue;
-            if (legalCard(state, seat, cid, { cardId: cid, aId: a.id, bId: b.id })) {
-              return { t: 'playCard', cardId: cid, aId: a.id, bId: b.id };
-            }
-          }
-        }
-      }
+      const payload = findLegalCardPayload(state, seat, cid);
+      if (payload) return { t: 'playCard', cardId: cid, ...payload };
     }
     return null;
   }
@@ -2007,6 +2045,8 @@
     gleamPathExists,
     forcesAdjacent,
     legalCard,
+    cardCanPlay,
+    findLegalCardPayload,
     canGatherWood,
     canGatherStone,
     canGatherGold,
