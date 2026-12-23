@@ -8,7 +8,7 @@
   const SAVE_V = 19;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
-  const DEFAULT_AP = 4;
+  const DEFAULT_AP = 5;
 
   const TERRAINS = ['plains', 'forest', 'mountain', 'water', 'wild'];
   /** Relative frequency: plains > forest > mountain > water (wild = scarce ruins/bogs). */
@@ -675,10 +675,7 @@
     const p = state.players[seat];
     const fid = p.factionId;
     p.factionState = p.factionState || {};
-    let ap = DEFAULT_AP;
-    if (fid === 'goblin') ap = 5;
-    if (fid === 'elf' || fid === 'troll') ap = 3;
-    state.apLeft = ap;
+    state.apLeft = DEFAULT_AP;
     state.apMax = ap;
     state.freeSmash = fid === 'troll';
     state.raidUsed = false;

@@ -881,7 +881,7 @@
     elf: {
       summary: 'Three action points — stretch Outpost lines through the forest.',
       steps: [
-        { key: 'act', title: 'Forest vigil (3 AP)', lead: 'Free Arrow once; cheap marches from Outposts into woods.' },
+        { key: 'act', title: 'Forest vigil (5 AP)', lead: 'Free Arrow once; cheap marches from Outposts into woods.' },
         { key: 'ledger', title: 'Outpost tally', lead: 'End turn for Glory per Outpost and stocked Wood.' },
       ],
     },
@@ -928,7 +928,7 @@
       summary: 'Three AP and a free Smash — hold mountain passes when you close.',
       steps: [
         { key: 'omen', title: 'Bulwark ready', lead: 'Free Smash charged; bridges toll passes.' },
-        { key: 'act', title: 'Smash & quarry (3 AP)', lead: 'Smash foes, quarry passes, bulwark structures.' },
+        { key: 'act', title: 'Smash & quarry (5 AP)', lead: 'Smash foes, quarry passes, bulwark structures.' },
         { key: 'ledger', title: 'Pass toll', lead: 'Glory for passes you own.' },
       ],
     },

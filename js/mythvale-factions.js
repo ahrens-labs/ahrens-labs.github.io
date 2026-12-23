@@ -187,7 +187,7 @@
     },
     {
       title: 'Action points each turn',
-      body: 'Most peoples refresh 4 AP at the start of Deeds. Elves and Trolls refresh 3; Goblins refresh 5. Griffin warriors standing on a mountain summit at dawn gain +1 AP that turn. Card effects and some powers can add more AP during the turn.',
+      body: 'Everyone refreshes 5 AP at the start of Deeds. Griffin warriors standing on a mountain summit at dawn gain +1 AP that turn. Card effects and some powers can add more AP during the turn.',
     },
     {
       title: 'March costs (why 1+ AP)',
