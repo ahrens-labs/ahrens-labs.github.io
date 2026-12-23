@@ -78,7 +78,7 @@
   function playTopNav() {
     return `<nav class="top-tabs" aria-label="Mythvale sections">
       <button type="button" class="btn ghost sm top-tab" data-game-rules-open="${GAME_ID}">📖<span class="bt"> Rules</span></button>
-      <button type="button" class="btn ghost sm top-tab${ui.recapOpen ? ' on' : ''}" data-open-recap title="Standings and chronicle">📋<span class="bt"> Recap</span></button>
+      <button type="button" class="btn ghost sm top-tab${ui.recapOpen ? ' on' : ''}" data-open-recap title="Chronicle and recent battles">📋<span class="bt"> Recap</span></button>
     </nav>`;
   }
 
