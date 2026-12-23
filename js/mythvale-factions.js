@@ -30,7 +30,7 @@
       actions: ['march', 'muster', 'bless_grove', 'gleam_rush', 'build_sanctum'],
       unique: [
         'Gleam Rush (2 AP): move one warrior up to 2 forest hexes (no battle mid-path).',
-        'Bless Forest (1 AP): place Blessing on a forest hex you own.',
+        'Bless Forest (3 AP): place Blessing on a forest hex you own.',
         'Sanctum (structure) on forest only; counts as warrior supply.',
         'Crown Herald (2 AP + 1 Wood + 1 Gold): upgrade a warrior on blessed forest — protect them for big Ledger points.',
         'Chop forest for Wood; blessed forests give +1 extra Wood per gather.',

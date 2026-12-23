@@ -1738,7 +1738,7 @@
     if (pickTo.includes(ui.tool) && ui.fromId != null) {
       const from = state.tiles[ui.fromId];
       state.tiles.forEach((t) => {
-        if (ui.tool === 'gleam_rush' && E.gleamPathExists(state, seat, ui.fromId, t.id)) hl.add(t.id);
+        if (ui.tool === 'gleam_rush' && E.gleamPathExists(state, seat, ui.fromId, t.id, E.unicornGleamMaxSteps)) hl.add(t.id);
         if (ui.tool === 'soar' && E.legal(state, seat, { t: 'soar', fromId: ui.fromId, toId: t.id })) hl.add(t.id);
         if (ui.tool === 'pixie_lift' && E.legal(state, seat, { t: 'pixie_lift', fromId: ui.fromId, toId: t.id })) hl.add(t.id);
         if (ui.tool === 'undertow' && E.legal(state, seat, { t: 'undertow', fromId: ui.fromId, toId: t.id })) hl.add(t.id);
@@ -2061,7 +2061,7 @@
     const fid = p.factionId;
     const btns = [];
     if (fid === 'unicorn') {
-      btns.push({ tool: 'bless_grove', label: `Bless forest ${apTag(1)}` });
+      btns.push({ tool: 'bless_grove', label: `Bless forest ${apTag(E.AP_COST.bless_grove)}` });
       btns.push({ tool: 'gleam_rush', label: `Gleam rush ${apTag(2)}` });
       btns.push({ tool: 'crown_herald', label: `Crown Herald ${apTag(E.AP_COST.crown_herald)} + 1W 1G` });
     }

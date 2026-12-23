@@ -42,7 +42,7 @@
   const AP_COST = {
     muster: 2,
     build: 2,
-    bless_grove: 1,
+    bless_grove: 3,
     sparkle: 1,
     tentacle: 1,
     kindle: 1,
@@ -1656,7 +1656,7 @@
     if (t === 'bless_grove' && fid === 'unicorn') {
       const tile = state.tiles[action.tileId];
       if (!tile || tile.terrain !== 'forest' || tile.owner !== seat) return dry ? false : { ok: false, error: 'Need your forest hex.' };
-      const afford = affordAp(state, AP_COST.bless_grove, dry, 'Need 1 AP.');
+      const afford = affordAp(state, AP_COST.bless_grove, dry, `Need ${AP_COST.bless_grove} AP.`);
       if (afford !== true) return afford;
       if (!dry) {
         spendAp(state, AP_COST.bless_grove);
@@ -2064,7 +2064,7 @@
       acts.push({ t: 'battle', fromId: -1, toId: -1 });
       if (STRUCTURE_BY_FACTION[fid]) acts.push({ t: 'build', tileId: -1 });
     }
-    if (fid === 'unicorn' && state.apLeft >= 1) acts.push({ t: 'bless_grove', tileId: -1 });
+    if (fid === 'unicorn' && state.apLeft >= AP_COST.bless_grove) acts.push({ t: 'bless_grove', tileId: -1 });
     if (fid === 'fairy' && state.apLeft >= 1) acts.push({ t: 'sparkle', tileId: -1 });
     if (fid === 'kraken' && state.apLeft >= 1) acts.push({ t: 'tentacle', tileId: -1 });
     if (fid === 'phoenix' && state.apLeft >= 1) acts.push({ t: 'kindle', tileId: -1 });
@@ -2871,6 +2871,7 @@
     TERRAIN_RULES,
     AP_COST,
     GLORY_TARGET,
+    unicornGleamMaxSteps: UNICORN_GLEAM_MAX_STEPS,
     STRUCTURE_BY_FACTION,
     newGame,
     afterBoardChange,
