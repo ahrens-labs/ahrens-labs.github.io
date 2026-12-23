@@ -568,7 +568,9 @@
       gain = state.tiles.filter((t) => t.terrain === 'water' && t.markers.tentacle && t.owner === seat).length;
       gain += Math.floor(wallet.stone / 5);
     } else if (fid === 'fairy') {
-      gain = state.tiles.filter((t) => t.terrain === 'plains' && t.markers.sparkle && t.owner === seat).length;
+      const owned = state.tiles.filter((t) => t.owner === seat).length;
+      gain = Math.floor(owned / 4);
+      gain += state.tiles.filter((t) => t.terrain === 'plains' && t.markers.sparkle && t.owner === seat).length;
       gain += Math.min(2, Math.floor(wallet.gold / 4));
     } else if (fid === 'troll') {
       gain = state.tiles.filter((t) => t.markers.pass && t.owner === seat).length * 2;
