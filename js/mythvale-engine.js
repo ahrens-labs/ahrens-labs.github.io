@@ -1605,11 +1605,13 @@
   }
 
   function aiTryPlayCard(state, seat) {
+    const deck = Cards();
+    if (!deck?.byId) return null;
     const hand = state.players[seat]?.cards?.hand || [];
     for (const cid of hand) {
-      const card = Cards?.byId[cid];
+      const card = deck.byId[cid];
       if (!card || state.apLeft < (card.cost || 0)) continue;
-      if (Cards()?.resourceCost && Res() && !Res().canAfford(state.players[seat], Cards().resourceCost(card))) continue;
+      if (deck.resourceCost && Res() && !Res().canAfford(state.players[seat], deck.resourceCost(card))) continue;
       if (card.target === 'none' && legalCard(state, seat, cid, { cardId: cid })) {
         return { t: 'playCard', cardId: cid };
       }
