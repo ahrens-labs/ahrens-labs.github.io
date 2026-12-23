@@ -141,13 +141,15 @@ body {
 .mv-hex.ter-wild { fill: #7a6a52 !important; }
 .mv-hex:hover { filter: brightness(1.08); }
 .mv-hex.hl { stroke: var(--mv-accent) !important; stroke-width: 3.5 !important; filter: brightness(1.12); }
+.mv-march-layer { pointer-events: none; }
 .mv-march-outline {
   stroke: #ffe566;
-  stroke-width: 3.5;
-  stroke-dasharray: 8 5;
+  stroke-width: 5;
+  stroke-dasharray: 10 6;
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 0 2px rgba(255, 229, 102, 0.55));
+  paint-order: stroke fill;
+  filter: drop-shadow(0 0 3px rgba(255, 229, 102, 0.85)) drop-shadow(0 0 1px rgba(0, 0, 0, 0.5));
 }
 .mv-hex.sel { stroke: #fff !important; stroke-width: 4 !important; }
 .mv-hex.neutral { stroke-dasharray: 6 4; stroke-linecap: round; opacity: 0.92; }

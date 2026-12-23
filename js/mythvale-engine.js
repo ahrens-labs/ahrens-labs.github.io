@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 10;
+  const SAVE_V = 11;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
@@ -385,27 +385,40 @@
     });
   }
 
+  function hexHasAdjacentOpponentPiece(state, tile, forSeat) {
+    return neighbors(tile).some((n) => {
+      const t = tileAt(state, n.q, n.r);
+      return t?.piece && t.piece.seat !== forSeat;
+    });
+  }
+
   function spreadWarriorClaims(state) {
-    let changed = true;
-    let guard = 0;
-    while (changed && guard < 48) {
-      guard += 1;
-      changed = false;
-      state.players.forEach((pl, seat) => {
-        state.tiles.forEach((wt) => {
-          if (!isMover(wt.piece) || wt.piece.seat !== seat) return;
-          neighbors(wt).forEach((n) => {
-            const adj = tileAt(state, n.q, n.r);
-            if (!adj || adj.terrain === 'water' || !emptyHex(adj)) return;
-            if (hexHasAdjacentEnemyWarrior(state, adj, seat)) return;
-            if (adj.owner !== seat) {
-              setOwner(adj, seat);
-              changed = true;
-            }
-          });
-        });
+    let changed = false;
+    state.players.forEach((pl, seat) => {
+      const queue = [];
+      const seen = new Set();
+      state.tiles.forEach((wt) => {
+        if (!isMover(wt.piece) || wt.piece.seat !== seat) return;
+        queue.push(wt);
+        seen.add(wt.id);
       });
-    }
+      for (let qi = 0; qi < queue.length; qi += 1) {
+        const cur = queue[qi];
+        neighbors(cur).forEach((n) => {
+          const adj = tileAt(state, n.q, n.r);
+          if (!adj || adj.terrain === 'water' || seen.has(adj.id)) return;
+          if (!emptyHex(adj)) return;
+          if (adj.owner != null && adj.owner !== seat) return;
+          if (hexHasAdjacentOpponentPiece(state, adj, seat)) return;
+          if (adj.owner !== seat) {
+            setOwner(adj, seat);
+            changed = true;
+          }
+          seen.add(adj.id);
+          queue.push(adj);
+        });
+      }
+    });
   }
 
   function afterBoardChange(state) {
@@ -828,7 +841,7 @@
       for (const n of neighbors(tile)) {
         const adj = tileAt(state, n.q, n.r);
         if (!adj || adj.terrain === 'water' || !emptyHex(adj)) continue;
-        if (hexHasAdjacentEnemyWarrior(state, adj, seat)) continue;
+        if (hexHasAdjacentOpponentPiece(state, adj, seat)) continue;
         found = true;
         if (!dry) {
           setOwner(adj, seat);

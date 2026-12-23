@@ -211,7 +211,7 @@
     },
     {
       title: 'Warrior borders',
-      body: 'After you march or muster, each empty hex adjacent to your warriors becomes yours if that hex is not adjacent to any rival warrior. This can expand owned territory without spending extra AP. Wayfarer Waystone can claim one valid neighbor hex when played.',
+      body: 'After you march or muster, empty hexes connected to your warriors or heralds spread your border — including along strips of territory you already own — as long as the hex is not adjacent to any rival piece (warrior or structure). Wayfarer Waystone can claim one valid neighbor hex when played.',
     },
     {
       title: 'Fighting',

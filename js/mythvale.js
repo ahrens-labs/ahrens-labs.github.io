@@ -800,6 +800,7 @@
     const ox = -minX + pad;
     const oy = -minY + pad;
 
+    const marchOverlays = [];
     const hexes = state.tiles.map((tile, i) => {
       const { x, y } = coords[i];
       const cx = x + ox;
@@ -819,9 +820,11 @@
       const marchMode = ui.tool === 'march';
       const isMarchDest = marchMode && ui.fromId != null && hl.has(tile.id) && ui.fromId !== tile.id;
       const hlClass = hl.has(tile.id) && !isMarchDest ? 'hl' : '';
-      const marchOutline = isMarchDest
-        ? `<polygon class="mv-march-outline" points="${hexCorners(cx, cy, HEX_R - 1.5)}" fill="none" pointer-events="none"/>`
-        : '';
+      if (isMarchDest) {
+        marchOverlays.push(
+          `<polygon class="mv-march-outline" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
+        );
+      }
       const cls = [
         'mv-hex',
         `ter-${tile.terrain}`,
@@ -833,16 +836,16 @@
       const mk = markerText(tile);
       const gid = TERRAIN_GLYPH[tile.terrain] || 'mv-plains';
       const gsz = HEX_R * 1.15;
-      const ownBorder = isOwned && fac
+      const ownBorder = isOwned && fac && !isMarchDest
         ? `<polygon class="mv-territory-border${isMine ? ' mine' : ' rival'}" points="${hexCorners(cx, cy, HEX_R - 0.25)}" fill="none" stroke="${fac.color}" stroke-width="${isMine ? 4.5 : 3.5}" pointer-events="none"/>`
         : '';
-      const mineHalo = isMine && fac
+      const mineHalo = isMine && fac && !isMarchDest
         ? `<polygon class="mv-territory-halo" points="${hexCorners(cx, cy, HEX_R - 0.25)}" fill="none" stroke="#fff8e8" stroke-width="1.75" pointer-events="none" opacity="0.9"/>`
         : '';
       return `<g class="hex-g" data-tile="${tile.id}">
         <title>${esc(terrLabel)} · ${esc(ownerLabel)}</title>
         <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainFill(tile.terrain)}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linejoin="round"/>
-        ${ownBorder}${mineHalo}${marchOutline}
+        ${ownBorder}${mineHalo}
         <use class="mv-terrain-glyph" href="${GLYPH_HREF}#${gid}" xlink:href="${GLYPH_HREF}#${gid}" x="${(cx - gsz / 2).toFixed(1)}" y="${(cy - gsz / 2).toFixed(1)}" width="${gsz.toFixed(1)}" height="${gsz.toFixed(1)}"/>
         ${pieceImg}
         ${mk ? `<text class="mv-marker" x="${cx}" y="${cy - 10}" text-anchor="middle">${mk}</text>` : ''}
@@ -850,8 +853,12 @@
     }).join('');
     const dispW = Math.min(960, w);
     const dispH = Math.min(720, h);
-    return `<svg class="mv-board" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%" style="max-width:${dispW}px;height:auto;min-height:${Math.min(dispH, 520)}px" role="img" aria-label="Mythvale map">
+    const marchLayer = marchOverlays.length
+      ? `<g class="mv-march-layer" aria-hidden="true">${marchOverlays.join('')}</g>`
+      : '';
+    return `<svg class="mv-board" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%" style="max-width:${dispW}px;height:auto;min-height:${Math.min(dispH, 520)}px" role="img" aria-label="Mythvale map" overflow="visible">
       ${hexes}
+      ${marchLayer}
     </svg>`;
   }
 
@@ -1360,7 +1367,13 @@
       const moved = ptr.moved;
       ptr = null;
       try { board.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
-      if (!moved) return;
+      if (!moved) {
+        suppressHexClick = true;
+        ui.fromId = ui.fromId === fromId ? null : fromId;
+        render();
+        setTimeout(() => { suppressHexClick = false; }, 0);
+        return;
+      }
       suppressHexClick = true;
       const toId = tileFromEvent(e);
       if (toId != null && toId !== fromId && E.legal(G.state, seat, { t: 'march', fromId, toId })) {
