@@ -1284,7 +1284,7 @@
     }
     if (eff === 'muster_free') {
       if (!tile || !emptyHex(tile) || tile.owner !== seat || tile.terrain === 'water') return dry ? false : { ok: false, error: 'Need empty owned hex.' };
-      if (!forcesAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to warriors.' };
+      if (!forcesAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to your warrior, Herald, or structure.' };
       const terrainCost = terrainMusterExtra(state, seat, tile);
       if (terrainCost > 0) {
         const afford = affordAp(state, terrainCost, dry, `Need ${terrainCost} AP for ${TERRAIN_RULES[tile.terrain]?.label || tile.terrain}.`);
