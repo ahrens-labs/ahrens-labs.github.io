@@ -3,7 +3,7 @@
   'use strict';
 
   const BASE = '/img/mythvale/pieces';
-  const V = 3;
+  const V = 4;
   const FACTIONS = [
     'dragon', 'unicorn', 'elf', 'goblin', 'phoenix',
     'griffin', 'kraken', 'fairy', 'troll', 'sphinx',
