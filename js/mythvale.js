@@ -676,26 +676,30 @@
       ? `<p class="mv-roll-side">Defenders need <b>${battle.target}</b> — adjacent warriors + shields.</p>`
       : `<p class="mv-roll-side">${defN} rolls <span class="mv-d6-show" id="mv-d6-def">?</span>${battle.dBonus ? ` <small>+${battle.dBonus} from allies &amp; terrain</small>` : ''} = <b id="mv-d6-dsum">?</b></p>`;
     root.innerHTML = `<div class="mv-battle-back" role="dialog" aria-modal="true">
-      <div class="mv-modal panel mv-battle-modal">
-        <h2 class="display">${title}</h2>
-        <p class="mv-roll-lead"><b>${atkN}</b> strikes at hex held by <b>${defN}</b>.</p>
-        <div class="mv-roll-dice-row">
-          <div class="mv-roll-col">
-            <div class="mv-d6" id="mv-d6-atk-wrap"><span id="mv-d6-atk">?</span></div>
-            <div class="mv-d6-track" id="mv-d6-atk-track">${d6Track(null)}</div>
-            <p class="mv-roll-side">${atkN}${battle.aBonus ? ` · +${battle.aBonus} support` : ''} = <b id="mv-d6-asum">?</b></p>
+      <div class="panel mv-battle-modal">
+        <div class="mv-battle-modal-body">
+          <h2 class="display">${title}</h2>
+          <p class="mv-roll-lead"><b>${atkN}</b> strikes at hex held by <b>${defN}</b>.</p>
+          <div class="mv-roll-dice-row">
+            <div class="mv-roll-col">
+              <div class="mv-d6" id="mv-d6-atk-wrap"><span id="mv-d6-atk">?</span></div>
+              <div class="mv-d6-track" id="mv-d6-atk-track">${d6Track(null)}</div>
+              <p class="mv-roll-side">${atkN}${battle.aBonus ? ` · +${battle.aBonus} support` : ''} = <b id="mv-d6-asum">?</b></p>
+            </div>
+            ${structure ? '' : `<div class="mv-roll-vs">vs</div><div class="mv-roll-col">
+              <div class="mv-d6 rival" id="mv-d6-def-wrap"><span id="mv-d6-def-face">?</span></div>
+              <div class="mv-d6-track" id="mv-d6-def-track">${d6Track(null)}</div>
+              ${defDieLine}
+            </div>`}
           </div>
-          ${structure ? '' : `<div class="mv-roll-vs">vs</div><div class="mv-roll-col">
-            <div class="mv-d6 rival" id="mv-d6-def-wrap"><span id="mv-d6-def-face">?</span></div>
-            <div class="mv-d6-track" id="mv-d6-def-track">${d6Track(null)}</div>
-            ${defDieLine}
-          </div>`}
+          ${structure ? `<p class="mv-roll-side">Your roll + support must reach <b>${battle.target}</b> (adjacent defenders + shields).</p>` : ''}
+          <p class="mv-roll-verdict" id="mv-roll-verdict"></p>
         </div>
-        ${structure ? `<p class="mv-roll-side">Your roll + support must reach <b>${battle.target}</b> (adjacent defenders + shields).</p>` : ''}
-        <p class="mv-roll-verdict" id="mv-roll-verdict"></p>
-        <div class="btn-row mv-roll-actions" id="mv-roll-actions">
-          <button type="button" class="btn" id="mv-roll-start">🎲 Roll dice</button>
-        </div>
+        <footer class="mv-battle-modal-foot">
+          <div class="btn-row mv-roll-actions" id="mv-roll-actions">
+            <button type="button" class="btn" id="mv-roll-start">🎲 Roll dice</button>
+          </div>
+        </footer>
       </div>
     </div>`;
     const verdict = root.querySelector('#mv-roll-verdict');
@@ -770,13 +774,17 @@
     const root = document.getElementById('mv-modal-root');
     if (!root) return;
     root.innerHTML = `<div class="mv-battle-back" role="dialog" aria-modal="true">
-      <div class="mv-modal panel mv-battle-modal">
-        <h2 class="display">After victory</h2>
-        <p>${atkN}, your warriors beat that hex. Advance or hold?</p>
-        <div class="btn-row">
-          <button type="button" class="btn" data-battle-advance="1">Advance</button>
-          <button type="button" class="btn ghost" data-battle-advance="0">Stay</button>
+      <div class="panel mv-battle-modal">
+        <div class="mv-battle-modal-body">
+          <h2 class="display">After victory</h2>
+          <p>${atkN}, your warriors beat that hex. Advance or hold?</p>
         </div>
+        <footer class="mv-battle-modal-foot">
+          <div class="btn-row mv-roll-actions">
+            <button type="button" class="btn" data-battle-advance="1">Advance</button>
+            <button type="button" class="btn ghost" data-battle-advance="0">Stay</button>
+          </div>
+        </footer>
       </div>
     </div>`;
     root.querySelectorAll('[data-battle-advance]').forEach((btn) => {
