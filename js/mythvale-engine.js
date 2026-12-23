@@ -2537,7 +2537,8 @@
     const to = action.toId != null ? state.tiles[action.toId] : null;
 
     if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing && tile.terrain === 'forest') return 1;
-    if (t === 'build' && fid === 'elf' && tile && emptyHex(tile)) return 1;
+    if (t === 'build' && fid === 'elf' && tile && emptyHex(tile) && tile.terrain === 'forest') return 1;
+    if (t === 'build' && fid === 'sphinx' && tile && emptyHex(tile) && tile.terrain === 'wild') return 1;
     if (t === 'raid' && fid === 'goblin') return 0;
 
     const ownedNow = state.tiles.filter((x) => x.owner === seat).length;
@@ -2580,6 +2581,111 @@
     return 0;
   }
 
+  /** Primary stackable Ledger pieces (outposts, blessings, wild camps, etc.). */
+  function aiLedgerUnitCount(state, seat) {
+    const fid = playerFactionId(state, seat);
+    if (fid === 'unicorn') {
+      return state.tiles.filter((t) => (
+        t.owner === seat && t.terrain === 'forest' && t.markers?.blessing
+      )).length;
+    }
+    if (fid === 'elf') {
+      return state.tiles.filter((t) => (
+        t.piece?.kind === 'structure' && t.piece.subtype === 'outpost' && t.piece.seat === seat
+      )).length;
+    }
+    if (fid === 'goblin') {
+      return state.tiles.filter((t) => (
+        t.terrain === 'wild' && t.piece && isMover(t.piece) && t.piece.seat === seat
+      )).length;
+    }
+    if (fid === 'phoenix') return phoenixFallenAshMarkers(state, seat).length;
+    if (fid === 'griffin') {
+      return state.tiles.filter((t) => t.summit && t.piece && t.piece.seat === seat).length;
+    }
+    if (fid === 'kraken') {
+      return state.tiles.filter((t) => (
+        t.terrain === 'water' && t.markers?.tentacle && t.owner === seat
+      )).length;
+    }
+    if (fid === 'fairy') return state.tiles.filter((t) => t.owner === seat).length;
+    if (fid === 'troll') return state.tiles.filter((t) => t.markers?.pass && t.owner === seat).length;
+    if (fid === 'sphinx') {
+      return state.tiles.filter((t) => (
+        t.piece?.kind === 'structure' && t.piece.subtype === 'obelisk' && t.piece.seat === seat
+      )).length;
+    }
+    if (fid === 'dragon') {
+      return state.tiles.filter((t) => t.piece?.subtype === 'hoard' && t.piece.seat === seat).length;
+    }
+    return ledgerGloryGain(state, seat);
+  }
+
+  /** How many Ledger units the AI still aims to accumulate before treating the plan as "done". */
+  function aiLedgerUnitTarget(state, seat) {
+    const fid = playerFactionId(state, seat);
+    const need = aiGloryStillNeeded(state, seat);
+    const tgt = gloryTarget(seat, state);
+    const cur = aiLedgerUnitCount(state, seat);
+    let goal = Math.max(cur + 1, 3, Math.ceil(tgt * 0.5));
+    if (need > 0) goal = Math.max(goal, Math.ceil(need * 0.55));
+    if (fid === 'elf' || fid === 'unicorn' || fid === 'kraken') goal = Math.max(goal, Math.ceil(tgt * 0.65));
+    if (fid === 'phoenix') goal = Math.max(goal, Math.ceil(need * 1.1), 6);
+    if (fid === 'griffin') {
+      const summitCap = state.tiles.filter((t) => t.summit).length;
+      goal = Math.min(summitCap, Math.max(goal, Math.ceil(need / 2) + 1));
+    }
+    if (fid === 'troll') goal = Math.max(goal, Math.ceil(need / 2) + 1);
+    if (fid === 'fairy') {
+      const chunks = Math.max(4, Math.ceil(tgt / FAIRY_LEDGER_HEX_CHUNK) + 1);
+      goal = Math.max(goal, chunks * FAIRY_LEDGER_HEX_CHUNK);
+    }
+    if (fid === 'sphinx') goal = Math.max(goal, Math.ceil(tgt * 0.45));
+    if (fid === 'dragon') goal = Math.max(goal, 3);
+    const caps = {
+      elf: 16, unicorn: 16, goblin: 14, phoenix: 16, griffin: 8, kraken: 16,
+      fairy: 64, troll: 10, sphinx: 12, dragon: 6,
+    };
+    const cap = caps[fid];
+    if (cap != null) goal = Math.min(cap, goal);
+    return goal;
+  }
+
+  function aiLedgerStackUrgency(state, seat) {
+    return Math.max(0, aiLedgerUnitTarget(state, seat) - aiLedgerUnitCount(state, seat));
+  }
+
+  function aiActionAdvancesLedgerStack(state, seat, action) {
+    if (aiLedgerBumpFromAction(state, seat, action) > 0) return true;
+    const fid = playerFactionId(state, seat);
+    const t = action.t;
+    const tile = action.tileId != null ? state.tiles[action.tileId] : null;
+    if (t === 'build' && tile && emptyHex(tile)) {
+      if (fid === 'elf' && tile.terrain === 'forest') return true;
+      if (fid === 'sphinx' && tile.terrain === 'wild') return true;
+      if (fid === 'dragon' && tile.terrain === 'mountain') return true;
+      if (fid === 'goblin' && tile.terrain === 'wild') return true;
+    }
+    if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing) return true;
+    if (t === 'sparkle' && fid === 'fairy' && tile && !tile.markers?.sparkle) return true;
+    if (t === 'tentacle' && fid === 'kraken') return true;
+    if (t === 'kindle' && fid === 'phoenix') return true;
+    const dest = action.toId != null ? state.tiles[action.toId] : tile;
+    if ((t === 'march' || t === 'muster' || t === 'mob_shift') && fid === 'goblin' && dest?.terrain === 'wild') return true;
+    if ((t === 'soar' || t === 'march' || t === 'muster' || t === 'pixie_lift') && fid === 'griffin' && dest?.summit) {
+      return true;
+    }
+    if ((t === 'march' || t === 'muster') && fid === 'troll' && dest?.markers?.pass) return true;
+    if ((t === 'march' || t === 'muster' || t === 'sparkle') && fid === 'fairy') return true;
+    return false;
+  }
+
+  function aiLedgerStackPlaybookBonus(state, seat, action) {
+    const urgency = aiLedgerStackUrgency(state, seat);
+    if (urgency <= 0 || !aiActionAdvancesLedgerStack(state, seat, action)) return 0;
+    return 3 + urgency * 1.35;
+  }
+
   /** Nudges actions toward each faction's win condition (creature playbook). */
   function aiFactionPlaybookBonus(state, seat, action) {
     const fid = state.players[seat]?.factionId;
@@ -2590,37 +2696,52 @@
     const press = aiGloryPressure(state, seat);
     let b = 0;
 
+    const stack = aiLedgerUnitCount(state, seat);
+
     if (fid === 'dragon') {
-      const hoards = state.tiles.filter((x) => x.piece?.subtype === 'hoard' && x.piece.seat === seat).length;
-      if (t === 'build' && tile?.terrain === 'mountain' && emptyHex(tile)) b += hoards < 2 ? 10 : 5;
+      const hoards = stack;
+      if (t === 'build' && tile?.terrain === 'mountain' && emptyHex(tile)) {
+        b += hoards < 2 ? 10 : hoards < 4 ? 7 : 4;
+      }
       if (t === 'gather_gold' && tile && hoardAdjacent(state, seat, tile)) b += 3;
     } else if (fid === 'goblin') {
       if (t === 'raid') b += 3;
-      if ((t === 'march' || t === 'mob_shift') && (to?.terrain === 'wild' || tile?.terrain === 'wild')) b += 4;
-      if (t === 'build' && tile?.terrain === 'wild') b += 4;
-      if (t === 'muster' && tile?.terrain === 'wild') b += 3;
+      const wildPush = stack < 3 ? 7 : stack < 7 ? 5 : 3;
+      if ((t === 'march' || t === 'mob_shift') && (to?.terrain === 'wild' || tile?.terrain === 'wild')) b += wildPush;
+      if (t === 'build' && tile?.terrain === 'wild') b += wildPush;
+      if (t === 'muster' && tile?.terrain === 'wild') b += wildPush - 1;
     } else if (fid === 'phoenix') {
-      if (t === 'kindle') b += 5;
+      const ashPush = stack < 4 ? 8 : stack < 8 ? 5 : 3;
+      if (t === 'kindle') b += ashPush;
       if (t === 'gather_gold' && tile?.markers?.ash) b += 2;
     } else if (fid === 'griffin') {
-      if ((t === 'soar' || t === 'march') && to?.summit) b += 6;
-      if (t === 'muster' && tile?.summit) b += 5;
+      const peakPush = stack < 2 ? 8 : stack < 4 ? 6 : 4;
+      if ((t === 'soar' || t === 'march') && to?.summit) b += peakPush;
+      if (t === 'muster' && tile?.summit) b += peakPush - 1;
     } else if (fid === 'fairy') {
-      if (t === 'sparkle') b += 4;
-      if (t === 'muster' && tile?.terrain === 'plains' && tile.owner === seat) b += 2.5;
+      const realmPush = stack < FAIRY_LEDGER_HEX_CHUNK * 2 ? 6 : stack < FAIRY_LEDGER_HEX_CHUNK * 4 ? 4 : 2.5;
+      if (t === 'sparkle') b += realmPush;
+      if (t === 'muster' && tile?.terrain === 'plains' && tile.owner === seat) b += realmPush - 1;
+      if (t === 'march') b += 2;
     } else if (fid === 'troll') {
-      if (t === 'march' && to?.markers?.pass) b += 5;
-      if (t === 'muster' && tile?.markers?.pass) b += 4;
+      const passPush = stack < 2 ? 7 : stack < 4 ? 5 : 3;
+      if (t === 'march' && to?.markers?.pass) b += passPush;
+      if (t === 'muster' && tile?.markers?.pass) b += passPush - 1;
     } else if (fid === 'kraken') {
-      if (t === 'tentacle') b += 4;
+      const inkPush = stack < 4 ? 7 : stack < 8 ? 5 : 3;
+      if (t === 'tentacle') b += inkPush;
       if (t === 'muster' && tile?.terrain === 'water') b += 2;
     } else if (fid === 'elf') {
-      if (t === 'build' && tile?.terrain === 'forest') b += 4;
+      const opPush = stack < 2 ? 10 : stack < 5 ? 8 : stack < 9 ? 6 : 4;
+      if (t === 'build' && tile?.terrain === 'forest') b += opPush;
     } else if (fid === 'unicorn') {
-      if (t === 'bless_grove') b += 5;
+      const blessPush = stack < 2 ? 9 : stack < 6 ? 7 : stack < 11 ? 5 : 3;
+      if (t === 'bless_grove' && !tile?.markers?.blessing) b += blessPush;
       if (t === 'crown_herald') b += 2;
       if (t === 'gleam_rush' && to?.terrain === 'forest') b += 2;
     } else if (fid === 'sphinx') {
+      const obPush = stack < 2 ? 9 : stack < 5 ? 7 : 4;
+      if (t === 'build' && tile?.terrain === 'wild') b += obPush;
       if (t === 'riddle_payout') b += 10;
       if (t === 'prophesy') b += 3;
       if (t === 'battle' && to?.piece?.kind === 'warrior') {
@@ -2629,6 +2750,7 @@
       }
     }
 
+    b += aiLedgerStackPlaybookBonus(state, seat, action);
     return b * (0.55 + press * 0.45);
   }
 
@@ -2683,7 +2805,13 @@
     let s = baseScore;
     if (now > 0) s += aiGloryTilt(state, seat, now);
     const ledgerBump = aiLedgerBumpFromAction(state, seat, action);
-    if (ledgerBump > 0) s += aiGloryTilt(state, seat, ledgerBump) * 0.9;
+    if (ledgerBump > 0) {
+      const urg = aiLedgerStackUrgency(state, seat);
+      s += aiGloryTilt(state, seat, ledgerBump) * (0.9 + Math.min(1.6, urg * 0.14));
+    } else if (aiActionAdvancesLedgerStack(state, seat, action)) {
+      const urg = aiLedgerStackUrgency(state, seat);
+      if (urg > 0) s += urg * 1.15;
+    }
     const press = aiGloryPressure(state, seat);
     if (s > 0) s *= 0.78 + press * 0.22;
     return s;
