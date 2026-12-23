@@ -251,7 +251,14 @@
     const affordRes = ctx.affordResources(state, seat, resCost, dry);
     if (affordRes !== true) return affordRes;
     const run = ctx.runCardEffect(state, seat, card, payload, dry);
-    if (run !== true) return run;
+    let battleFromCard = null;
+    if (run === true) {
+      /* effect ok */
+    } else if (run && run.ok === true) {
+      battleFromCard = run.battle || null;
+    } else {
+      return run;
+    }
     if (!dry) {
       if (apCost) ctx.spendAp(state, apCost);
       ctx.spendResources(state, seat, resCost);
@@ -267,7 +274,7 @@
       ctx.log(state, seat, bits.join(' · ') + '.');
       if (ctx.afterBoardChange) ctx.afterBoardChange(state);
     }
-    return dry ? true : { ok: true };
+    return dry ? true : { ok: true, battle: battleFromCard || undefined };
   }
 
   root.MythvaleCards = {

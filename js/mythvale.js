@@ -177,7 +177,7 @@
     'bless_grove', 'sparkle', 'tentacle', 'kindle', 'bulwark', 'raid', 'prophesy',
     'riddle_payout', 'crown_herald', 'glamour_swap', 'mob_shift', 'flame_sweep',
     'smash', 'arrow_shot', 'soar', 'pixie_lift', 'gleam_rush', 'undertow',
-    'battle_resolve', 'endTurn',
+    'battle_resolve', 'endTurn', 'playCard',
   ]);
   let setup = {
     mode: 'ai',
@@ -1077,6 +1077,58 @@
     });
   }
 
+  function cardPlayEffectToast(card, seat, state) {
+    if (!card || !state) return;
+    const p = state.players[seat];
+    const eff = card.effect;
+    const amt = card.amount || 1;
+    if (eff === 'gain_ap') {
+      toast(`+${amt} AP · ${state.apLeft} left now`);
+      return;
+    }
+    if (eff === 'next_turn_ap') {
+      toast(`+${amt} AP at your next Omen (${state.apLeft} AP now)`);
+      return;
+    }
+    if (eff === 'gain_stock') {
+      const w = R ? R.walletHtml(R.amounts(p), 14) : '+materials';
+      toast(`Stock gained · ${w}`);
+      return;
+    }
+    if (eff === 'supply_lore') {
+      const w = R ? R.walletHtml(R.amounts(p), 14) : '';
+      toast(`+${amt} supply${w ? ` · ${w}` : ''}`);
+      return;
+    }
+    if (eff === 'draw' || eff === 'draw_common' || eff === 'draw_both') {
+      toast('Card drawn to your hand');
+      return;
+    }
+    if (eff === 'hoard_gems') toast(`+${amt} gem${amt === 1 ? '' : 's'} on your Hoard`);
+    else if (eff === 'structure_shield') toast(`+${amt} structure shield`);
+    else if (eff === 'bless_forest') toast('Forest blessed');
+    else if (eff === 'sparkle') toast('Meadow sparkled');
+    else if (eff === 'muster_free') toast('Warrior mustered');
+    else if (eff === 'place_ash') toast('Ash placed');
+    else if (eff === 'kindle_ash') toast('Warrior kindled from Ash');
+    else if (eff === 'riddle') toast(`+${amt} Riddle token${amt === 1 ? '' : 's'} · ${p.factionState?.riddles || 0} total`);
+    else if (eff === 'battle_buff') toast('Next battle +1 to your roll');
+    else if (eff === 'forest_buff') toast('+1 battle on that forest hex until your next turn');
+    else if (eff === 'snare') toast('Warrior snared — no march next turn');
+    else if (eff === 'glory_if_wild') toast('+1 Glory');
+    else if (eff === 'glory_if_ash') toast('+1 Glory');
+    else if (eff === 'glory_if_pass') toast('+2 Glory');
+    else if (eff === 'burn_structure') toast('Structure destroyed');
+    else if (eff === 'remove_warrior' || eff === 'arrow_shot' || eff === 'smash') toast('Enemy warrior removed');
+    else if (eff === 'tentacle') toast('Tentacle spread');
+    else if (eff === 'undertow') toast('Undertow resolved');
+    else if (eff === 'glamour_swap') toast('Warriors swapped');
+    else if (eff === 'gleam_n' || eff === 'march_wild_free') toast('Warrior moved');
+    else if (eff === 'wing_gust') toast('Enemy pushed back');
+    else if (eff === 'claim_pulse') toast('Border hex claimed');
+    else toast(`${card.name} resolved`);
+  }
+
   function act(a) {
     if (G.mode === 'online') {
       if (G.state.phase === 'over' || G.status !== 'active') return false;
@@ -1087,11 +1139,27 @@
       cancelAi();
       const seat = G.me;
       if (ONLINE_LOCAL_APPLY.has(a.t)) {
+        const prevBattle = G.state.lastBattle;
         const r = E.apply(G.state, seat, a);
         if (!r.ok) {
+          if (r.battle && openBattleModalIfViewer(r.battle, r, () => {
+            toast(esc(r.error || 'Battle lost.'));
+            finishAct();
+          })) {
+            return false;
+          }
           toast(esc(r.error || 'Not allowed.'));
           return false;
         }
+        if (r.battle && openBattleModalIfViewer(r.battle, r, () => afterBattleUiDone(() => {
+          if (a.t === 'playCard') cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
+          finishAct();
+          Online.send(a);
+        }))) {
+          return true;
+        }
+        if (a.t === 'playCard') cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
+        else maybeShowBattleFromState(prevBattle);
         finishAct();
         Online.send(a);
         return true;
@@ -1121,13 +1189,14 @@
       toast(esc(r.error || 'Not allowed.'));
       return false;
     }
-    if (r.battle && openBattleModalIfViewer(r.battle, r, () => afterBattleUiDone(() => finishAct()))) {
+    if (r.battle && openBattleModalIfViewer(r.battle, r, () => afterBattleUiDone(() => {
+      if (a.t === 'playCard') cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
+      finishAct();
+    }))) {
       return true;
     }
     if (a.t === 'playCard') {
-      const card = C?.byId[a.cardId];
-      if (card?.effect === 'gain_ap') toast(`+${card.amount || 1} AP · ${G.state.apLeft} left`);
-      else if (card?.effect === 'next_turn_ap') toast(`+${card.amount || 1} AP at your next Omen`);
+      cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
       maybeShowBattleFromState(prevBattle);
     }
     finishAct();

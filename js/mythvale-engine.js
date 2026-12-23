@@ -1130,6 +1130,7 @@
         delete tile.markers.ash;
         tile.piece = { kind: 'warrior', seat };
         setOwner(tile, seat);
+        afterBoardChange(state);
       }
       return true;
     }
@@ -1238,34 +1239,51 @@
       if (!tile || !tile.piece || tile.piece.kind !== 'structure' || tile.piece.seat === seat) return dry ? false : { ok: false, error: 'Enemy structure adjacent.' };
       if (!neighbors(from).some((n) => n.q === tile.q && n.r === tile.r)) return dry ? false : { ok: false, error: 'Not adjacent.' };
       if ((tile.piece.shield || 0) > 0) return dry ? false : { ok: false, error: 'Structure has shield.' };
-      if (!dry) { tile.piece = null; log(state, seat, 'Scrap Bomb destroyed a structure.'); }
+      if (!dry) {
+        tile.piece = null;
+        log(state, seat, 'Scrap Bomb destroyed a structure.');
+        afterBoardChange(state);
+      }
       return true;
     }
     if (eff === 'remove_warrior') {
       if (!tile || !tile.piece || tile.piece.kind !== 'warrior' || tile.piece.seat === seat) return dry ? false : { ok: false, error: 'Need enemy warrior.' };
       if (card.target === 'mountain_enemy' && tile.terrain !== 'mountain') return dry ? false : { ok: false, error: 'Target must be on mountain.' };
       if (card.target === 'enemy_warrior_wild' && tile.terrain !== 'wild') return dry ? false : { ok: false, error: 'Target must be on wild.' };
-      if (!dry) removeWarrior(state, tile, seat);
+      if (!dry) {
+        removeWarrior(state, tile, seat);
+        afterBoardChange(state);
+      }
       return true;
     }
     if (eff === 'arrow_shot') {
       if (!from || !to || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your warrior.' };
       if (axialDist(from, to) !== 2) return dry ? false : { ok: false, error: 'Two hexes away.' };
       if (!to.piece || to.piece.kind !== 'warrior' || to.piece.seat === seat) return dry ? false : { ok: false, error: 'Enemy at range.' };
-      if (!dry) removeWarrior(state, to, seat);
+      if (!dry) {
+        removeWarrior(state, to, seat);
+        afterBoardChange(state);
+      }
       return true;
     }
     if (eff === 'smash') {
       if (!from || !to || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your warrior adjacent to enemy.' };
       if (!neighbors(from).some((n) => n.q === to.q && n.r === to.r)) return dry ? false : { ok: false, error: 'Not adjacent.' };
       if (!to.piece || to.piece.kind !== 'warrior' || to.piece.seat === seat) return dry ? false : { ok: false, error: 'Enemy warrior.' };
-      if (!dry) removeWarrior(state, to, seat);
+      if (!dry) {
+        removeWarrior(state, to, seat);
+        afterBoardChange(state);
+      }
       return true;
     }
     if (eff === 'tentacle') {
       if (!tile || tile.terrain !== 'water' || !emptyHex(tile)) return dry ? false : { ok: false, error: 'Need open water.' };
       if (!krakenHasTentaclePath(state, seat, tile)) return dry ? false : { ok: false, error: 'Extend from tentacle or pool.' };
-      if (!dry) { tile.markers.tentacle = true; tile.owner = seat; }
+      if (!dry) {
+        tile.markers.tentacle = true;
+        tile.owner = seat;
+        afterBoardChange(state);
+      }
       return true;
     }
     if (eff === 'undertow') {
@@ -1281,6 +1299,7 @@
         victim.piece = null;
         if (waterN.markers.tentacle) waterN.piece = pulled;
         else log(state, seat, 'Undertow drowned a warrior.');
+        afterBoardChange(state);
       }
       return true;
     }
@@ -1289,7 +1308,12 @@
       const b = state.tiles[action.bId];
       if (!a || !b || !a.piece || !b.piece || a.piece.kind !== 'warrior' || b.piece.kind !== 'warrior') return dry ? false : { ok: false, error: 'Two warriors.' };
       if (!neighbors(a).some((n) => n.q === b.q && n.r === b.r)) return dry ? false : { ok: false, error: 'Adjacent warriors.' };
-      if (!dry) { const pa = a.piece; a.piece = b.piece; b.piece = pa; }
+      if (!dry) {
+        const pa = a.piece;
+        a.piece = b.piece;
+        b.piece = pa;
+        afterBoardChange(state);
+      }
       return true;
     }
     if (eff === 'gleam_n') {
@@ -1310,12 +1334,14 @@
           const b = battle(state, seat, from, to);
           if (!b.ok) return b;
           trackMoverStep(state, seat, from.id, to.id);
-        } else {
-          from.piece = null;
-          to.piece = { kind: 'warrior', seat };
-          setOwner(to, seat);
-          trackMoverStep(state, seat, from.id, to.id);
+          afterBoardChange(state);
+          return b.battle ? { ok: true, battle: b.battle } : true;
         }
+        from.piece = null;
+        to.piece = { kind: 'warrior', seat };
+        setOwner(to, seat);
+        trackMoverStep(state, seat, from.id, to.id);
+        afterBoardChange(state);
       }
       return true;
     }
@@ -1329,12 +1355,14 @@
           const b = battle(state, seat, from, to);
           if (!b.ok) return b;
           trackMoverStep(state, seat, from.id, to.id);
-        } else {
-          from.piece = null;
-          to.piece = { kind: 'warrior', seat };
-          setOwner(to, seat);
-          trackMoverStep(state, seat, from.id, to.id);
+          afterBoardChange(state);
+          return b.battle ? { ok: true, battle: b.battle } : true;
         }
+        from.piece = null;
+        to.piece = { kind: 'warrior', seat };
+        setOwner(to, seat);
+        trackMoverStep(state, seat, from.id, to.id);
+        afterBoardChange(state);
       }
       return true;
     }
@@ -1348,6 +1376,7 @@
           behind.piece = tile.piece;
           tile.piece = null;
         } else removeWarrior(state, tile, seat);
+        afterBoardChange(state);
       }
       return true;
     }
