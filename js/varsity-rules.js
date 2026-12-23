@@ -8,6 +8,10 @@
       body: 'Run a rival high school through a full varsity calendar. Build the best five-card hand each week, score points in weekly matchups, and finish with the best season win–loss record.',
     },
     {
+      title: 'Ways to play',
+      body: 'Computer: you run one school against CPU rivals (2 or 4 schools total). Same device: 2 or 4 human players pass the device — no computers. Online: invite rivals from the lobby (quick seasons use a turn clock; long seasons do not). Resume offline seasons from Your games.',
+    },
+    {
       title: 'Schools',
       body: 'Two or four schools per season. Each week every school faces one weekly opponent (same opponent for all four rounds that week). Odd counts are not supported — use 2 or 4 schools.',
     },
@@ -21,7 +25,7 @@
     },
     {
       title: 'Season record',
-      body: 'Only the weekly matchup matters for wins and losses (not individual round wins). Win the week if your matchup total beats your opponent’s. After sixteen weeks, most season wins takes the cup.',
+      body: 'Only the weekly matchup matters for wins and losses (not individual round wins). Win the week if your matchup total beats your opponent’s. After sixteen weeks, most season wins takes the cup. When the season ends, a cup ceremony reveals the champion and a full standings scorecard (skip if you like).',
     },
     {
       title: 'Cards',

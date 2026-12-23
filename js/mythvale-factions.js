@@ -175,15 +175,19 @@
   const SHARED_RULES = [
     {
       title: 'Who plays',
-      body: 'Two to four players. Each player picks a different mythical people for the whole match. Pass the device when it is the next player’s turn, or pit yourself against up to three computer rivals. Every match gets its own link (?local=…) so you can bookmark it or resume from Your games.',
+      body: 'Two to four players; each picks a different mythical people for the whole match. Play on one device (pass when your turn ends), solo vs up to three computer rivals, or online (invite rivals from the lobby — quick turns use a 2‑minute clock, long turns have no timer; empty seats can be filled by computer peoples). Offline matches use a ?local=… link you can bookmark or reopen from Your games; online matches stay on the shared game link.',
     },
     {
       title: 'Words you’ll see',
-      body: 'Hex / tile: one space on the map. Owned territory (also “a hex you own”): a tile whose owner is you — shown with a solid border in that player’s color (your hexes use a thicker border). Neutral hex: thin dashed border, no owner color. Warrior: your movable piece (one per hex). Structure: your people’s building (Hoard, Warren, etc.) — one per hex. Adjacent: the six neighboring hexes touching a tile. Action points (AP): spent on marches, musters, builds, and powers each Deeds phase.',
+      body: 'Hex / tile: one space on the map. Owned territory: solid border in that player’s color (yours is thicker). Neutral hex: dashed border. Warrior or Herald: your mover (one piece per hex). Structure: your people’s building (Hoard, Warren, etc.). Vale card: your people’s deck; Wayfarer card: shared deck any player can draw. Adjacent: any of the six neighboring hexes. Action points (AP): spent in the Deeds phase on marches, musters, gathers, builds, powers, and cards.',
     },
     {
       title: 'The wild map',
       body: 'Five terrain types (each has its own icon): plains, forest, mountain, water, and wild (ruined bogs). Each tile holds at most one warrior or one structure. Water cannot be marched onto or mustered on, except the Kraken people may step along hexes marked with tentacles (including water with tentacles).',
+    },
+    {
+      title: 'Action points each turn',
+      body: 'Most peoples refresh 4 AP at the start of Deeds. Elves and Trolls refresh 3; Goblins refresh 5. Griffin warriors standing on a mountain summit at dawn gain +1 AP that turn. Card effects and some powers can add more AP during the turn.',
     },
     {
       title: 'March costs (why 1+ AP)',
@@ -191,15 +195,19 @@
     },
     {
       title: 'Muster costs (why 2+ AP)',
-      body: 'Muster recruits a warrior on an empty hex you already own, next to your warriors (not water). Base cost is 2 AP — marching the front line is cheaper than raising troops. +1 AP on mountain or wild (Goblins ignore wild). Fresh recruits cannot paint new borders until your next Deeds phase; march your veterans to claim neutral ground and fight.',
+      body: 'Muster recruits a warrior on an empty hex you already own, next to your warriors (not water). Base cost is 2 AP — marching the front line is cheaper than raising troops. +1 AP on mountain or wild (Goblins ignore wild). Fresh recruits (including Warren spawns) cannot paint new borders until your next Deeds phase; march your veterans to claim neutral ground and fight.',
     },
     {
       title: 'Your long turn',
-      body: 'Turn ladder under the map: Omen (powers refresh; draw one Vale card and one Wayfarer card — no free resources), Deeds (spend AP to march, muster, gather, build, and play cards), Ledger (Close turn to score Glory). Build costs 2 AP plus 1 Wood, 1 Stone, and 1 Gold.',
+      body: 'Turn ladder under the map: Omen (powers refresh; draw one Vale card and one Wayfarer card — no free resources), Deeds (spend AP to march, muster, gather, build, people powers, and play cards), Ledger (Close turn to score Glory). Build costs 2 AP plus 1 Wood, 1 Stone, and 1 Gold. A banner flashes whose turn it is when play passes; computer rivals take visible steps between actions.',
+    },
+    {
+      title: 'Playing on the map',
+      body: 'Pick March or Muster above the map — your choice stays selected until you pick another tool or play a card. Legal targets pulse on the map (yellow dashed rings for marches, purple for muster sites, and cues for special powers). Chop wood, Quarry stone, and Prospect gold each cost 1 AP and run instantly: the game gathers from your best legal hex (you must still have a warrior or Herald standing on the right terrain). Tap a Vale or Wayfarer card, pay its costs, then follow the highlights for its target.',
     },
     {
       title: 'Gathering Wood, Stone, and Gold',
-      body: 'During Deeds, use Chop wood / Quarry stone / Prospect gold (1 AP each) only on the hex where your warrior or Herald is standing. Wood: forest you own (Goblins may chop wild). Stone: mountain you own. Gold: not from bare plains — prospect on Sparkle meadows, coastal shores, mountain passes, summits, Phoenix ash, or while standing beside a Dragon Hoard (bonuses vary by people). Quarrying beside a Hoard can yield Gold for Dragons. You start with a small stash; most income comes from these map actions.',
+      body: 'During Deeds, gathering costs 1 AP and uses the hex where your warrior or Herald is standing (gather buttons pick that hex for you when legal). Wood: forest you own (Goblins may chop wild). Stone: mountain you own. Gold: not from bare plains — prospect on Sparkle meadows, coastal shores, mountain passes, summits, Phoenix ash, or while standing beside a Dragon Hoard (bonuses vary by people). Quarrying beside a Hoard can yield Gold for Dragons. You start with a small stash; most income comes from these map actions.',
     },
     {
       title: 'Wood, Stone, and Gold (spending)',
@@ -207,11 +215,11 @@
     },
     {
       title: 'Vale & Wayfarer cards',
-      body: 'Your faction Vale deck plus a shared Wayfarer deck. Max 5 cards in hand. Tap a card, pay AP and resources listed on it, then use map highlights to target. Played cards go to that deck’s discard pile and reshuffle when empty.',
+      body: 'Each people has six Vale cards in their deck (sixty Vale cards across all peoples). Everyone shares one Wayfarer deck of twenty cards. Max 5 cards in hand. At Omen you draw one of each. Played cards go to that deck’s discard pile; when a deck is empty, its discard shuffles into a new deck.',
     },
     {
       title: 'Warrior borders',
-      body: 'After you march (or when a deployed warrior acts), each empty hex directly beside one of your warriors or heralds becomes yours if it is not adjacent to any rival piece (warrior or structure). Warriors you muster this turn are still settling in — they do not paint until your next Deeds phase. Borders do not leap across empty owned hexes without a mover beside them. Wayfarer Waystone can claim one valid neighbor hex when played.',
+      body: 'After you march (or when a deployed warrior acts), each empty hex directly beside one of your warriors or heralds becomes yours if it is not adjacent to any rival piece (warrior or structure). Warriors you muster this turn are still settling in — they do not paint until your next Deeds phase. Borders only spread one step from movers — they never chain through empty hexes you already own. Empty hexes you painted earlier fade back to neutral if no warrior or herald touches them anymore. Several cards (such as Waystone or Border Mark) can claim one legal neighbor hex when played.',
     },
     {
       title: 'Fighting',
@@ -219,7 +227,7 @@
     },
     {
       title: 'Glory & victory',
-      body: 'Each people has its own Glory goal and scoring rules (see “Your powers”). Track Glory on the standings strip. First player to reach their goal wins the vale.',
+      body: 'Each people has its own Glory goal and scoring rules (see “Your powers”). Track Glory on the standings strip. First player to reach their goal wins the vale; the game then shows a scorecard reveal with final Glory and standings (you can skip the animation).',
     },
   ];
 

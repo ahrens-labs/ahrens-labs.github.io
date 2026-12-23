@@ -665,7 +665,7 @@
     summary: 'Vale cards dealt at dawn. Act on the map, then close turn to score Glory.',
     steps: [
       { key: 'omen', title: 'Dawn', lead: 'Powers refreshed; cards drawn.' },
-      { key: 'act', title: 'On the map', lead: 'March and Muster buttons; Chop / Quarry / Prospect for materials; play Vale cards.' },
+      { key: 'act', title: 'On the map', lead: 'March/Muster (sticky tools, map rings); Chop / Quarry / Prospect gather instantly; play Vale & Wayfarer cards.' },
       { key: 'ledger', title: 'Close turn', lead: 'Tally Glory for your people.' },
     ],
   };
