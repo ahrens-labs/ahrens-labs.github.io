@@ -2302,6 +2302,10 @@
     const loss = aiWarriorLossCost(state, seat, from);
     let score = pWin * winGain - (1 - pWin) * loss - AP_COST.battle * 0.38;
     if (pWin < 0.22 && deny < 8) score -= 6;
+    if (state.players[seat]?.factionId === 'sphinx' && to.piece?.kind === 'warrior' && pWin >= 0.35) {
+      const r = (state.players[seat].factionState?.riddles || 0) + 1;
+      score += 1.8 + (r >= 3 ? 7 : r === 2 ? 3.5 : 0.8);
+    }
     return score;
   }
 
@@ -2310,6 +2314,20 @@
     const deny = aiOpponentPieceDeny(state, seat, toTile);
     const tileVal = aiTileGloryValue(state, seat, toTile);
     return deny * 0.72 + tileVal * 0.35 + 2.5 - (apCost || 1) * 0.35;
+  }
+
+  function aiGriffinSummitLedgerBump(state, seat, dest) {
+    if (!dest?.summit) return 0;
+    const rivalOnOtherSummit = state.tiles.some((o) => o.summit && o.id !== dest.id && o.piece && o.piece.seat !== seat);
+    if (rivalOnOtherSummit) return 0;
+    if (dest.piece && dest.piece.seat !== seat) return 0;
+    return 3;
+  }
+
+  function aiPhoenixAshPairBump(state, addAsh, removeAsh) {
+    const ashes = state.tiles.filter((x) => x.markers?.ash).length;
+    const after = Math.max(0, ashes + (addAsh || 0) - (removeAsh || 0));
+    return Math.floor(after / 2) - Math.floor(ashes / 2);
   }
 
   /** Extra Ledger Glory expected this turn if the action succeeds (approximate). */
@@ -2338,27 +2356,88 @@
       return 1;
     };
 
+    const trollPassBump = (dest) => {
+      if (fid !== 'troll' || !dest?.markers?.pass || dest.owner === seat) return 0;
+      return 2;
+    };
+
     if (t === 'march' && to && emptyHex(to)) {
-      return fairyTerritoryBump(1) + goblinWildWarriorBump(to);
+      return fairyTerritoryBump(1) + goblinWildWarriorBump(to) + trollPassBump(to)
+        + aiGriffinSummitLedgerBump(state, seat, to);
     }
     if (t === 'muster' && tile && emptyHex(tile)) {
-      return goblinWildWarriorBump(tile) + (fid === 'fairy' ? fairyTerritoryBump(0) : 0);
+      return goblinWildWarriorBump(tile) + fairyTerritoryBump(1) + trollPassBump(tile)
+        + aiGriffinSummitLedgerBump(state, seat, tile);
     }
     if (t === 'kindle' && fid === 'phoenix' && tile) {
-      const ashes = state.tiles.filter((x) => x.markers?.ash).length;
-      const afterAsh = Math.max(0, ashes - 1);
-      const delta = Math.floor(afterAsh / 2) - Math.floor(ashes / 2);
-      return delta + goblinWildWarriorBump(tile);
+      return aiPhoenixAshPairBump(state, 0, 1) + goblinWildWarriorBump(tile);
     }
     if (t === 'crown_herald' && fid === 'unicorn' && tile
       && tile.terrain === 'forest' && tile.owner === seat && tile.markers?.blessing) {
       return 2;
     }
-    if (t === 'soar' && fid === 'griffin' && to?.summit) {
-      const contested = state.tiles.some((o) => o.summit && o.piece && o.piece.seat !== seat);
-      if (!contested) return 3;
+    if ((t === 'soar' || t === 'pixie_lift') && fid === 'griffin') {
+      return aiGriffinSummitLedgerBump(state, seat, to);
+    }
+    if (t === 'playCard' && fid === 'phoenix') {
+      const card = Cards()?.byId[action.cardId];
+      if (card?.effect === 'place_ash') return aiPhoenixAshPairBump(state, card.amount || 1, 0);
+      if (card?.effect === 'kindle_ash' && tile) return aiPhoenixAshPairBump(state, 0, 1) + goblinWildWarriorBump(tile);
     }
     return 0;
+  }
+
+  /** Nudges actions toward each faction's win condition (creature playbook). */
+  function aiFactionPlaybookBonus(state, seat, action) {
+    const fid = state.players[seat]?.factionId;
+    if (!fid) return 0;
+    const t = action.t;
+    const tile = action.tileId != null ? state.tiles[action.tileId] : null;
+    const to = action.toId != null ? state.tiles[action.toId] : null;
+    const press = aiGloryPressure(state, seat);
+    let b = 0;
+
+    if (fid === 'dragon') {
+      const hoards = state.tiles.filter((x) => x.piece?.subtype === 'hoard' && x.piece.seat === seat).length;
+      if (t === 'build' && tile?.terrain === 'mountain' && emptyHex(tile)) b += hoards < 2 ? 10 : 5;
+      if (t === 'gather_gold' && tile && hoardAdjacent(state, seat, tile)) b += 3;
+      if (t === 'endTurn') b += hoardGemsReady(state, seat) * 1.75;
+    } else if (fid === 'goblin') {
+      if (t === 'raid') b += 6;
+      if ((t === 'march' || t === 'mob_shift') && (to?.terrain === 'wild' || tile?.terrain === 'wild')) b += 4;
+      if (t === 'build' && tile?.terrain === 'wild') b += 4;
+      if (t === 'muster' && tile?.terrain === 'wild') b += 3;
+    } else if (fid === 'phoenix') {
+      if (t === 'kindle') b += 5;
+      if (t === 'gather_gold' && tile?.markers?.ash) b += 2;
+    } else if (fid === 'griffin') {
+      if ((t === 'soar' || t === 'march') && to?.summit) b += 6;
+      if (t === 'muster' && tile?.summit) b += 5;
+    } else if (fid === 'fairy') {
+      if (t === 'sparkle') b += 4;
+      if (t === 'muster' && tile?.terrain === 'plains' && tile.owner === seat) b += 2.5;
+    } else if (fid === 'troll') {
+      if (t === 'march' && to?.markers?.pass) b += 5;
+      if (t === 'muster' && tile?.markers?.pass) b += 4;
+    } else if (fid === 'kraken') {
+      if (t === 'tentacle') b += 4;
+      if (t === 'muster' && tile?.terrain === 'water') b += 2;
+    } else if (fid === 'elf') {
+      if (t === 'build' && tile?.terrain === 'forest') b += 4;
+    } else if (fid === 'unicorn') {
+      if (t === 'bless_grove') b += 5;
+      if (t === 'crown_herald') b += 4;
+      if (t === 'gleam_rush' && to?.terrain === 'forest') b += 2;
+    } else if (fid === 'sphinx') {
+      if (t === 'riddle_payout') b += 8;
+      if (t === 'prophesy') b += 3;
+      if (t === 'battle' && to?.piece?.kind === 'warrior') {
+        const r = (state.players[seat].factionState?.riddles || 0) + 1;
+        b += 2 + (r >= 3 ? 6 : r === 2 ? 3 : 0);
+      }
+    }
+
+    return b * (0.55 + press * 0.45);
   }
 
   function aiImmediateGlory(state, seat, action) {
@@ -2383,8 +2462,10 @@
     const now = aiImmediateGlory(state, seat, action);
     let s = baseScore;
     if (now > 0) s += aiGloryTilt(state, seat, now);
+    const ledgerBump = aiLedgerBumpFromAction(state, seat, action);
+    if (ledgerBump > 0) s += aiGloryTilt(state, seat, ledgerBump) * 0.9;
     const press = aiGloryPressure(state, seat);
-    if (s > 0) s *= 0.72 + press * 0.28;
+    if (s > 0) s *= 0.78 + press * 0.22;
     return s;
   }
 
@@ -2548,15 +2629,19 @@
   function aiEndTurnGlory(state, seat) {
     const p = state.players[seat];
     let score = ledgerGloryGain(state, seat);
-    if (p.factionId === 'dragon') score += hoardGemsReady(state, seat);
+    const gems = p.factionId === 'dragon' ? hoardGemsReady(state, seat) : 0;
+    score += gems;
     const need = aiGloryStillNeeded(state, seat);
     if (score >= need && need > 0) score += 95;
     else if (score >= need * 0.6) score += 14;
-    score += aiGloryTilt(state, seat, score) * 0.35;
+    else if (score >= 1) score += 8 + gems * 0.6;
+    score += aiGloryTilt(state, seat, score) * 0.42;
+    score += aiFactionPlaybookBonus(state, seat, { t: 'endTurn' });
     const waste = Math.max(0, state.apLeft);
-    const ledgerHeavy = score >= 5;
+    const canCash = score >= 1;
     const rushed = aiGloryStillNeeded(state, seat) <= 4;
-    if (waste > 0 && ledgerHeavy && !rushed) score -= waste * 0.18;
+    if (waste > 0 && canCash && !rushed) score -= waste * 0.12;
+    else if (waste > 0 && canCash) score -= waste * 0.35;
     else if (waste > 0) score -= waste * (rushed ? 0.55 : 0.82);
     return score;
   }
@@ -2584,7 +2669,10 @@
     else if (eff === 'bless_forest') s += fid === 'unicorn' ? 3.5 : 2;
     else if (eff === 'sparkle') s += fid === 'fairy' ? 4 : 2;
     else if (eff === 'muster_free' && tile) s += 2 + aiTileGloryValue(state, seat, tile);
-    else if (eff === 'place_ash') s += fid === 'phoenix' ? 3 : 1;
+    else if (eff === 'place_ash') {
+      const pairGain = fid === 'phoenix' ? aiPhoenixAshPairBump(state, card.amount || 1, 0) : 0;
+      s += fid === 'phoenix' ? 4 + pairGain * 7 : 1;
+    }
     else if (eff === 'kindle_ash' && tile) s += 3 + aiTileGloryValue(state, seat, tile);
     else if (eff === 'gain_ap') s += (card.amount || 1) * 1.6;
     else if (eff === 'draw' || eff === 'draw_common') s += 2.5;
@@ -2730,6 +2818,7 @@
       score += aiOpponentDenyScore(state, seat, { t: 'march', fromId: state.pendingBattle?.fromId, toId: state.pendingBattle?.toId });
     }
     if (score > -90 && t !== 'endTurn') score += aiFutilityPenalty(state, seat, action);
+    if (score > -90 && t !== 'endTurn') score += aiFactionPlaybookBonus(state, seat, action);
     if (score > -90 && t !== 'endTurn') score = aiApplyGloryLens(state, seat, action, score);
     return score;
   }
@@ -2904,7 +2993,16 @@
     if (best.t !== 'endTurn' && aiFutilityPenalty(state, seat, best) <= -22 && endScore >= bestScore - 1.5) {
       return endAct;
     }
-    if (best.t !== 'endTurn' && bestScore < 1.2 && endScore > bestScore + 2 && ledgerGloryGain(state, seat) >= 4) {
+    const p = state.players[seat];
+    const endValue = ledgerGloryGain(state, seat)
+      + (p.factionId === 'dragon' ? hoardGemsReady(state, seat) : 0);
+    if (best.t !== 'endTurn' && endValue > 0 && state.apLeft <= 1 && endScore >= bestScore - 0.75) {
+      return endAct;
+    }
+    if (best.t !== 'endTurn' && endValue >= 1 && bestScore < 3 && endScore > bestScore + 0.2) {
+      return endAct;
+    }
+    if (best.t !== 'endTurn' && endValue >= 3 && endScore >= bestScore - 0.5) {
       return endAct;
     }
     return best;
