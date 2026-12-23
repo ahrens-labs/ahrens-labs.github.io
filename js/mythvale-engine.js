@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 16;
+  const SAVE_V = 17;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
@@ -45,6 +45,7 @@
     gather_stone: 1,
     gather_gold: 1,
     crown_herald: 2,
+    battle: 1,
   };
   const STRUCTURE_BY_FACTION = {
     dragon: 'hoard',
@@ -506,31 +507,144 @@
     }
   }
 
-  function battle(state, attackerSeat, fromTile, toTile) {
-    const def = toTile.piece;
-    if (!def || !isMover(def) || def.seat === attackerSeat) return { ok: true };
-    let aRoll = rollD6(state);
-    let dRoll = rollD6(state);
-    if (toTile.terrain === 'mountain') dRoll += 1;
-    if (toTile.terrain === 'forest' && state.players[def.seat].factionId === 'elf') dRoll += 1;
-    if (toTile.terrain === 'forest' && state.players[attackerSeat].factionId === 'elf') aRoll += 1;
+  function adjacentWarriorSupport(state, tile, seat) {
+    if (!tile) return 0;
+    let n = 0;
+    neighbors(tile).forEach((nb) => {
+      const t = tileAt(state, nb.q, nb.r);
+      if (t?.piece?.kind === 'warrior' && t.piece.seat === seat) n += 1;
+    });
+    return n;
+  }
+
+  function battleSideBonus(state, attackerSeat, defSeat, fromTile, toTile, side) {
+    const seat = side === 'a' ? attackerSeat : defSeat;
+    const anchor = side === 'a' ? fromTile : toTile;
+    let bonus = adjacentWarriorSupport(state, anchor, seat);
+    if (side === 'd' && toTile.terrain === 'mountain') bonus += 1;
+    if (toTile.terrain === 'forest') {
+      if (side === 'd' && state.players[defSeat]?.factionId === 'elf') bonus += 1;
+      if (side === 'a' && state.players[attackerSeat]?.factionId === 'elf') bonus += 1;
+    }
+    if (side === 'a' && fromTile?.markers?.elfVeil) bonus += 1;
+    const defOnTile = toTile.piece && isMover(toTile.piece) ? toTile.piece : null;
+    if (side === 'd' && toTile.markers?.elfVeil && defOnTile && defOnTile.seat === defSeat) bonus += 1;
+    return bonus;
+  }
+
+  function canBattleTo(state, seat, fromId, toId) {
+    const from = state.tiles[fromId];
+    const to = state.tiles[toId];
+    if (!from?.piece || !isMover(from.piece) || from.piece.seat !== seat) return false;
+    if (from.markers?.snare) return false;
+    if (!neighbors(from).some((n) => n.q === to.q && n.r === to.r)) return false;
+    if (!to.piece || to.piece.seat === seat) return false;
+    if (to.piece.kind === 'structure') return true;
+    return isMover(to.piece);
+  }
+
+  function resolveBattleRoll(state, attackerSeat, fromTile, toTile) {
+    const defPiece = toTile.piece;
+    if (!defPiece || defPiece.seat === attackerSeat) return null;
+  if (defPiece.kind === 'structure') {
+      const defSeat = defPiece.seat;
+      const aDie = rollD6(state);
+      let aBonus = battleSideBonus(state, attackerSeat, defSeat, fromTile, toTile, 'a');
+      if (state.players[attackerSeat].factionState?.battleBuff) {
+        aBonus += 1;
+        state.players[attackerSeat].factionState.battleBuff = false;
+      }
+      const target = adjacentWarriorSupport(state, toTile, defSeat) + (defPiece.shield || 0);
+      const aTotal = aDie + aBonus;
+      const won = aTotal >= target;
+      return {
+        kind: 'structure',
+        aDie,
+        dDie: null,
+        aBonus,
+        dBonus: 0,
+        aTotal,
+        dTotal: target,
+        target,
+        won,
+        tie: false,
+        atk: attackerSeat,
+        def: defSeat,
+        tileId: toTile.id,
+        fromId: fromTile.id,
+      };
+    }
+    if (!isMover(defPiece)) return null;
+    const defSeat = defPiece.seat;
+    const aDie = rollD6(state);
+    const dDie = rollD6(state);
+    let aBonus = battleSideBonus(state, attackerSeat, defSeat, fromTile, toTile, 'a');
+    let dBonus = battleSideBonus(state, attackerSeat, defSeat, fromTile, toTile, 'd');
     if (state.players[attackerSeat].factionState?.battleBuff) {
-      aRoll += 1;
+      aBonus += 1;
       state.players[attackerSeat].factionState.battleBuff = false;
     }
-    if (fromTile && fromTile.markers?.elfVeil) aRoll += 1;
-    if (toTile.markers?.elfVeil && def.seat === toTile.piece.seat) dRoll += 1;
-    state.lastBattle = { aRoll, dRoll, atk: attackerSeat, def: def.seat, tileId: toTile.id };
-    if (aRoll > dRoll) {
-      removeWarrior(state, toTile, attackerSeat);
-      return { ok: true, won: true };
+    const aTotal = aDie + aBonus;
+    const dTotal = dDie + dBonus;
+    const won = aTotal > dTotal;
+    return {
+      kind: 'warrior',
+      aDie,
+      dDie,
+      aBonus,
+      dBonus,
+      aTotal,
+      dTotal,
+      target: null,
+      won,
+      tie: aTotal === dTotal,
+      atk: attackerSeat,
+      def: defSeat,
+      tileId: toTile.id,
+      fromId: fromTile.id,
+    };
+  }
+
+  function recordLastBattle(state, result) {
+    state.lastBattle = {
+      ...result,
+      aRoll: result.aTotal,
+      dRoll: result.dTotal,
+    };
+  }
+
+  /** Roll fight, remove losers or set pending advance for attacker wins. */
+  function fightBattle(state, attackerSeat, fromTile, toTile, dry, opts) {
+    const result = resolveBattleRoll(state, attackerSeat, fromTile, toTile);
+    if (!result) return dry ? false : { ok: false, error: 'No battle here.' };
+    if (dry) return true;
+    recordLastBattle(state, result);
+    if (result.won) {
+      if (result.kind === 'warrior') removeWarrior(state, toTile, attackerSeat);
+      else toTile.piece = null;
+      if (opts?.autoAdvance && fromTile.piece && fromTile.piece.seat === attackerSeat) {
+        const mover = fromTile.piece;
+        fromTile.piece = null;
+        toTile.piece = { kind: mover.kind, seat: attackerSeat };
+        setOwner(toTile, attackerSeat);
+        afterBoardChange(state);
+        log(state, attackerSeat, result.kind === 'structure' ? 'Assault and advance.' : 'Won the clash and advanced.');
+        return { ok: true, battle: result, needsAdvance: false };
+      }
+      state.pendingBattle = { fromId: fromTile.id, toId: toTile.id, atk: attackerSeat, kind: result.kind };
+      log(state, attackerSeat, result.kind === 'structure' ? 'Assault succeeded.' : 'Battle won.');
+      return { ok: true, battle: result, needsAdvance: true };
     }
-    if (aRoll < dRoll) {
-      removeWarrior(state, fromTile, def.seat);
-      return { ok: false, error: 'Battle lost — warrior removed.' };
-    }
-    removeWarrior(state, fromTile, def.seat);
-    return { ok: false, error: 'Draw — attacker retreats.' };
+    removeWarrior(state, fromTile, result.def);
+    afterBoardChange(state);
+    const err = result.kind === 'structure'
+      ? `Assault failed (${result.aTotal} vs ${result.target} needed).`
+      : result.tie ? 'Battle drawn — defender holds.' : 'Battle lost — warrior removed.';
+    return { ok: false, error: err, battle: result };
+  }
+
+  function battle(state, attackerSeat, fromTile, toTile) {
+    return fightBattle(state, attackerSeat, fromTile, toTile, false, { autoAdvance: true });
   }
 
   function canMarchTo(state, seat, fromId, toId) {
@@ -546,7 +660,7 @@
         if (!to.markers.tentacle) return false;
       } else return false;
     }
-    if (to.piece && isMover(to.piece) && to.piece.seat !== seat) return true;
+    if (to.piece && isMover(to.piece) && to.piece.seat !== seat) return false;
     return emptyHex(to);
   }
 
@@ -1088,6 +1202,7 @@
       players: [],
       selected: null,
       lastBattle: null,
+      pendingBattle: null,
     };
     buildBoard(state, BOARD_RADIUS);
     const spawns = spawnCoords(count);
@@ -1191,6 +1306,30 @@
     const fid = p.factionId;
     const t = action && action.t;
 
+    if (state.pendingBattle) {
+      if (t !== 'battle_resolve') return dry ? false : { ok: false, error: 'Finish your battle — advance or hold.' };
+      const pb = state.pendingBattle;
+      if (pb.atk !== seat) return dry ? false : { ok: false, error: 'Not your battle.' };
+      const from = state.tiles[pb.fromId];
+      const to = state.tiles[pb.toId];
+      if (!from?.piece || from.piece.seat !== seat) {
+        if (!dry) state.pendingBattle = null;
+        return dry ? false : { ok: false, error: 'Battle stale.' };
+      }
+      if (!dry) {
+        if (action.advance) {
+          const mover = from.piece;
+          from.piece = null;
+          to.piece = { kind: mover.kind, seat };
+          setOwner(to, seat);
+          log(state, seat, 'Advanced after victory.');
+        } else log(state, seat, 'Held position after victory.');
+        state.pendingBattle = null;
+        afterBoardChange(state);
+      }
+      return dry ? true : { ok: true };
+    }
+
     if (t === 'endTurn') {
       if (state.subPhase !== 'actions') return dry ? false : { ok: false, error: 'Finish actions first.' };
       if (!dry) endTurn(state);
@@ -1213,6 +1352,21 @@
       return dry ? true : { ok: true };
     }
 
+    if (t === 'battle') {
+      const from = state.tiles[action.fromId];
+      const to = state.tiles[action.toId];
+      if (!canBattleTo(state, seat, action.fromId, action.toId)) return dry ? false : { ok: false, error: 'Illegal battle.' };
+      const afford = affordAp(state, AP_COST.battle, dry, 'Need 1 AP to battle.');
+      if (afford !== true) return afford;
+      if (!dry) {
+        spendAp(state, AP_COST.battle);
+        const b = fightBattle(state, seat, from, to, false);
+        if (!b.ok) return b;
+        return b;
+      }
+      return dry ? true : { ok: true };
+    }
+
     if (t === 'march') {
       const from = state.tiles[action.fromId];
       const to = state.tiles[action.toId];
@@ -1222,10 +1376,6 @@
       if (afford !== true) return afford;
       if (!dry) {
         spendAp(state, cost);
-        if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
-          const b = battle(state, seat, from, to);
-          if (!b.ok) return b;
-        }
         const mover = from.piece;
         from.piece = null;
         to.piece = { kind: mover.kind, seat };
@@ -1656,6 +1806,7 @@
     if (state.apLeft > 0) {
       acts.push({ t: 'muster', tileId: -1 });
       acts.push({ t: 'march', fromId: -1, toId: -1 });
+      acts.push({ t: 'battle', fromId: -1, toId: -1 });
       if (STRUCTURE_BY_FACTION[fid]) acts.push({ t: 'build', tileId: -1 });
     }
     if (fid === 'unicorn' && state.apLeft >= 1) acts.push({ t: 'bless_grove', tileId: -1 });
@@ -1752,6 +1903,11 @@
   }
 
   function aiChoose(state, seat) {
+    if (state.pendingBattle?.atk === seat) {
+      const to = state.tiles[state.pendingBattle.toId];
+      const advance = !!(to && emptyHex(to) && to.terrain !== 'water');
+      return { t: 'battle_resolve', advance };
+    }
     const cardAct = aiTryPlayCard(state, seat);
     if (cardAct) return cardAct;
     if (state.apLeft > 0) {
@@ -1766,6 +1922,15 @@
         }
         if (w.gold < 2 && canGatherGold(state, seat, tile) && legal(state, seat, { t: 'gather_gold', tileId: tile.id })) {
           return { t: 'gather_gold', tileId: tile.id };
+        }
+      }
+      for (const from of state.tiles) {
+        if (!from.piece || !isMover(from.piece) || from.piece.seat !== seat) continue;
+        for (const n of neighbors(from)) {
+          const to = tileAt(state, n.q, n.r);
+          if (to && legal(state, seat, { t: 'battle', fromId: from.id, toId: to.id })) {
+            return { t: 'battle', fromId: from.id, toId: to.id };
+          }
         }
       }
       let fallbackMarch = null;
@@ -1845,6 +2010,7 @@
     formatGatherYieldBrief,
     isMover,
     heraldAlive,
+    canBattleTo,
     neighborTile(state, tile, edgeIndex) {
       const [dq, dr] = AXIAL[((edgeIndex % 6) + 6) % 6];
       return tileAt(state, tile.q + dq, tile.r + dr);

@@ -137,7 +137,7 @@
   }
 
   let G = null;
-  let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, aiNote: null, yourTurnFlash: false };
+  let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, aiNote: null, yourTurnFlash: false, battleModal: false };
 
   const ai = { timer: null, pending: false, token: 0, thinkAt: 0 };
   let lastTurnFlashKey = '';
@@ -272,6 +272,8 @@
     const map = {
       endTurn: 'Ending turn',
       march: 'Marching',
+      battle: 'Battling',
+      battle_resolve: 'After battle',
       muster: 'Mustering',
       gather_wood: 'Chopping wood',
       gather_stone: 'Quarrying stone',
@@ -301,8 +303,12 @@
       if (!pl?.ai) break;
       const choice = E.aiChoose(G.state, seat);
       if (!choice) break;
-      const r = E.apply(G.state, seat, choice);
+      let r = E.apply(G.state, seat, choice);
       if (!r.ok) break;
+      while (G.state.pendingBattle && G.state.players[seat]?.ai) {
+        r = E.apply(G.state, seat, { t: 'battle_resolve', advance: true });
+        if (!r.ok) break;
+      }
     }
     onHumanTurnAgain();
     if (G.state.phase === 'over') maybeShowVictory(false);
@@ -349,10 +355,14 @@
     }
     const pause = choice.t === 'endTurn' ? 900 : 700;
     aiShow(aiActionLabel(choice), () => {
-      const r = E.apply(G.state, seat, choice);
+      let r = E.apply(G.state, seat, choice);
       if (!r.ok) {
         onHumanTurnAgain();
         return;
+      }
+      while (G.state.pendingBattle && G.state.players[seat]?.ai) {
+        r = E.apply(G.state, seat, { t: 'battle_resolve', advance: true });
+        if (!r.ok) break;
       }
       save();
       render();
@@ -618,6 +628,168 @@
     at(5200 + MV_SCORE_ROWS.length * 450 + 400, finish);
   }
 
+  function finishAct() {
+    G.moved = true;
+    clearActionTargets();
+    save();
+    render();
+    if (G.state.phase === 'over') {
+      cancelAi();
+      maybeShowVictory(false);
+    } else if (G.state.pendingBattle && !G.state.players[activeTurnSeat()]?.ai) {
+      showAdvanceChoice(() => finishAct());
+    }
+  }
+
+  function closeBattleModal() {
+    const root = document.getElementById('mv-modal-root');
+    if (root) root.innerHTML = '';
+    ui.battleModal = false;
+  }
+
+  function d6Track(die, highlight) {
+    return Array.from({ length: 6 }, (_, i) => {
+      const n = i + 1;
+      const hit = highlight === n ? ' hit' : die === n ? ' rolled' : '';
+      return `<i class="mv-d6-cell${hit}">${n}</i>`;
+    }).join('');
+  }
+
+  function showBattleModal(battle, needsAdvance, onDone) {
+    if (!battle || !G?.state) {
+      onDone();
+      return;
+    }
+    ui.battleModal = true;
+    const root = document.getElementById('mv-modal-root');
+    if (!root) {
+      onDone();
+      return;
+    }
+    const st = G.state;
+    const atkN = esc(st.players[battle.atk]?.name || 'Attacker');
+    const defN = esc(st.players[battle.def]?.name || 'Defender');
+    const structure = battle.kind === 'structure';
+    const won = !!battle.won;
+    const title = structure ? 'Assault on a structure' : 'Clash of warriors';
+    const defDieLine = structure
+      ? `<p class="mv-roll-side">Defenders need <b>${battle.target}</b> — adjacent warriors + shields.</p>`
+      : `<p class="mv-roll-side">${defN} rolls <span class="mv-d6-show" id="mv-d6-def">?</span>${battle.dBonus ? ` <small>+${battle.dBonus} from allies &amp; terrain</small>` : ''} = <b id="mv-d6-dsum">?</b></p>`;
+    root.innerHTML = `<div class="mv-battle-back" role="dialog" aria-modal="true">
+      <div class="mv-modal panel mv-battle-modal">
+        <h2 class="display">${title}</h2>
+        <p class="mv-roll-lead"><b>${atkN}</b> strikes at hex held by <b>${defN}</b>.</p>
+        <div class="mv-roll-dice-row">
+          <div class="mv-roll-col">
+            <div class="mv-d6" id="mv-d6-atk-wrap"><span id="mv-d6-atk">?</span></div>
+            <div class="mv-d6-track" id="mv-d6-atk-track">${d6Track(null)}</div>
+            <p class="mv-roll-side">${atkN}${battle.aBonus ? ` · +${battle.aBonus} support` : ''} = <b id="mv-d6-asum">?</b></p>
+          </div>
+          ${structure ? '' : `<div class="mv-roll-vs">vs</div><div class="mv-roll-col">
+            <div class="mv-d6 rival" id="mv-d6-def-wrap"><span id="mv-d6-def-face">?</span></div>
+            <div class="mv-d6-track" id="mv-d6-def-track">${d6Track(null)}</div>
+            ${defDieLine}
+          </div>`}
+        </div>
+        ${structure ? `<p class="mv-roll-side">Your roll + support must reach <b>${battle.target}</b> (adjacent defenders + shields).</p>` : ''}
+        <p class="mv-roll-verdict" id="mv-roll-verdict"></p>
+        <div class="btn-row mv-roll-actions" id="mv-roll-actions">
+          <button type="button" class="btn" id="mv-roll-start">🎲 Roll dice</button>
+        </div>
+      </div>
+    </div>`;
+    const verdict = root.querySelector('#mv-roll-verdict');
+    const startBtn = root.querySelector('#mv-roll-start');
+    let revealed = false;
+    const reveal = () => {
+      if (revealed) return;
+      revealed = true;
+      startBtn.hidden = true;
+      const atkEl = root.querySelector('#mv-d6-atk');
+      const aSum = root.querySelector('#mv-d6-asum');
+      atkEl.textContent = battle.aDie;
+      aSum.textContent = battle.aTotal;
+      root.querySelector('#mv-d6-atk-track').innerHTML = d6Track(battle.aDie, battle.aDie);
+      if (!structure) {
+        root.querySelector('#mv-d6-def-face').textContent = battle.dDie;
+        root.querySelector('#mv-d6-dsum').textContent = battle.dTotal;
+        root.querySelector('#mv-d6-def-track').innerHTML = d6Track(battle.dDie, battle.dDie);
+      }
+      verdict.className = `mv-roll-verdict ${won ? 'ok' : 'fail'}`;
+      if (structure) {
+        verdict.textContent = won ? 'Structure breaks!' : 'Assault repelled';
+      } else if (battle.tie) verdict.textContent = 'Tie — defender holds';
+      else verdict.textContent = won ? 'Attacker wins!' : 'Defender wins';
+      const actions = root.querySelector('#mv-roll-actions');
+      if (needsAdvance && won) {
+        actions.innerHTML = `<button type="button" class="btn" data-battle-advance="1">Advance onto the hex</button>
+          <button type="button" class="btn ghost" data-battle-advance="0">Stay put</button>`;
+        actions.querySelectorAll('[data-battle-advance]').forEach((btn) => {
+          btn.onclick = () => {
+            const advance = btn.dataset.battleAdvance === '1';
+            closeBattleModal();
+            const seat = activeTurnSeat();
+            const r = E.apply(G.state, seat, { t: 'battle_resolve', advance });
+            if (!r.ok) toast(esc(r.error || 'Could not resolve.'));
+            onDone();
+          };
+        });
+      } else {
+        actions.innerHTML = `<button type="button" class="btn" id="mv-roll-done">Continue</button>`;
+        root.querySelector('#mv-roll-done').onclick = () => {
+          closeBattleModal();
+          onDone();
+        };
+      }
+    };
+    startBtn.onclick = () => {
+      startBtn.disabled = true;
+      root.querySelector('#mv-d6-atk-wrap')?.classList.add('spin');
+      if (!structure) root.querySelector('#mv-d6-def-wrap')?.classList.add('spin');
+      let ticks = 0;
+      const spin = setInterval(() => {
+        root.querySelector('#mv-d6-atk').textContent = 1 + Math.floor(Math.random() * 6);
+        if (!structure) root.querySelector('#mv-d6-def-face').textContent = 1 + Math.floor(Math.random() * 6);
+        ticks += 1;
+        if (ticks > 14) {
+          clearInterval(spin);
+          root.querySelector('#mv-d6-atk-wrap')?.classList.remove('spin');
+          root.querySelector('#mv-d6-def-wrap')?.classList.remove('spin');
+          reveal();
+        }
+      }, 70);
+    };
+  }
+
+  function showAdvanceChoice(onDone) {
+    const pb = G?.state?.pendingBattle;
+    if (!pb || G.state.players[pb.atk]?.ai || ui.battleModal) return;
+    const st = G.state;
+    const atkN = esc(st.players[pb.atk]?.name || 'You');
+    ui.battleModal = true;
+    const root = document.getElementById('mv-modal-root');
+    if (!root) return;
+    root.innerHTML = `<div class="mv-battle-back" role="dialog" aria-modal="true">
+      <div class="mv-modal panel mv-battle-modal">
+        <h2 class="display">After victory</h2>
+        <p>${atkN}, your warriors beat that hex. Advance or hold?</p>
+        <div class="btn-row">
+          <button type="button" class="btn" data-battle-advance="1">Advance</button>
+          <button type="button" class="btn ghost" data-battle-advance="0">Stay</button>
+        </div>
+      </div>
+    </div>`;
+    root.querySelectorAll('[data-battle-advance]').forEach((btn) => {
+      btn.onclick = () => {
+        const advance = btn.dataset.battleAdvance === '1';
+        closeBattleModal();
+        const r = E.apply(G.state, pb.atk, { t: 'battle_resolve', advance });
+        if (!r.ok) toast(esc(r.error || 'Could not resolve.'));
+        onDone();
+      };
+    });
+  }
+
   function act(a) {
     if (G.mode === 'online') {
       if (G.state.phase === 'over' || G.status !== 'active') return false;
@@ -639,17 +811,21 @@
     cancelAi();
     const r = E.apply(G.state, seat, a);
     if (!r.ok) {
+      if (r.battle) {
+        showBattleModal(r.battle, false, () => {
+          toast(esc(r.error || 'Battle lost.'));
+          finishAct();
+        });
+        return false;
+      }
       toast(esc(r.error || 'Not allowed.'));
       return false;
     }
-    G.moved = true;
-    clearActionTargets();
-    save();
-    render();
-    if (G.state.phase === 'over') {
-      cancelAi();
-      maybeShowVictory(false);
+    if (r.battle) {
+      showBattleModal(r.battle, r.needsAdvance, () => finishAct());
+      return true;
     }
+    finishAct();
     return true;
   }
 
@@ -952,7 +1128,13 @@
     if (!ui.recapOpen || !G?.state) return '';
     const s = G.state;
     const battle = s.lastBattle
-      ? `<p class="hint">Last battle: ${s.lastBattle.aRoll} vs ${s.lastBattle.dRoll}</p>`
+      ? (() => {
+        const b = s.lastBattle;
+        if (b.kind === 'structure') {
+          return `<p class="hint">Last assault: ${b.aTotal} vs ${b.target} needed — ${b.won ? 'broke the structure' : 'repelled'}.</p>`;
+        }
+        return `<p class="hint">Last battle: ${b.aTotal} (${b.aDie}+${b.aBonus}) vs ${b.dTotal} (${b.dDie}+${b.dBonus}) — ${b.won ? 'attacker won' : b.tie ? 'tie, defender held' : 'defender won'}.</p>`;
+      })()
       : '';
     return `<div class="mv-modal-overlay" data-close-recap>
       <div class="mv-modal panel mv-recap-modal" role="dialog" aria-modal="true" aria-labelledby="mv-recap-title">
@@ -1166,6 +1348,17 @@
       cardPlayHighlights(state, seat, hl);
       return hl;
     }
+    const battleFrom = sel != null && ui.tool === 'battle';
+    if (battleFrom) {
+      hl.add(sel);
+      const from = state.tiles[sel];
+      if (from) {
+        E.neighbors(from).forEach((n) => {
+          const t = E.tileAt(state, n.q, n.r);
+          if (t && E.canBattleTo(state, seat, sel, t.id)) hl.add(t.id);
+        });
+      }
+    }
     const marchFrom = sel != null && ui.tool === 'march';
     if (marchFrom) {
       hl.add(sel);
@@ -1253,6 +1446,7 @@
   function targetOverlayKind(tool) {
     if (GATHER_TOOLS.has(tool)) return 'gather';
     if (tool === 'muster') return 'muster';
+    if (tool === 'battle') return 'battle';
     if (tool === 'build') return 'build';
     if (tool === 'playCard') return 'card';
     return 'action';
@@ -1306,6 +1500,15 @@
         ? `<p class="mv-map-cue"><span class="mv-cue-dot muster"></span>Tap a <b>purple ring</b> — empty owned hex beside your warriors (${n}).</p>`
         : '<p class="mv-map-cue warn"><span class="mv-cue-dot muster"></span>No muster sites — march to secure owned ground first.</p>';
     }
+    if (t === 'battle') {
+      if (ui.fromId != null) {
+        const dest = Math.max(0, n - 1);
+        return dest
+          ? `<p class="mv-map-cue"><span class="mv-cue-dot battle"></span>Tap a <b>red ring</b> to battle (1 AP, ${dest} target${dest === 1 ? '' : 's'}).</p>`
+          : '<p class="mv-map-cue warn"><span class="mv-cue-dot battle"></span>No foe beside this warrior.</p>';
+      }
+      return '<p class="mv-map-cue"><span class="mv-cue-dot battle"></span>Select your warrior, then an adjacent enemy hex.</p>';
+    }
     if (t === 'build') {
       return n
         ? `<p class="mv-map-cue"><span class="mv-cue-dot build"></span>Tap a <b>amber ring</b> to build (${n} site${n === 1 ? '' : 's'}).</p>`
@@ -1348,6 +1551,7 @@
     const oy = -minY + pad;
 
     const marchDestOverlays = [];
+    const battleDestOverlays = [];
     const warriorSelOverlays = [];
     const targetOverlays = [];
     const targetKind = targetOverlayKind(ui.tool);
@@ -1368,12 +1572,19 @@
       const stroke = 'rgba(28, 18, 38, 0.52)';
       const strokeW = 1.5;
       const marchMode = ui.tool === 'march';
+      const battleMode = ui.tool === 'battle';
       const isMarchSource = ui.fromId === tile.id && tile.piece && E.isMover(tile.piece);
       const isMarchDest = marchMode && ui.fromId != null && hl.has(tile.id) && ui.fromId !== tile.id;
-      const hlClass = hl.has(tile.id) && !isMarchDest && !isMarchSource ? 'hl' : '';
+      const isBattleDest = battleMode && ui.fromId != null && hl.has(tile.id) && ui.fromId !== tile.id;
+      const hlClass = hl.has(tile.id) && !isMarchDest && !isBattleDest && !isMarchSource ? 'hl' : '';
       if (isMarchDest) {
         marchDestOverlays.push(
           `<polygon class="mv-march-outline" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
+        );
+      }
+      if (isBattleDest) {
+        battleDestOverlays.push(
+          `<polygon class="mv-battle-outline" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
         );
       }
       if (isMarchSource) {
@@ -1383,7 +1594,7 @@
           `<polygon class="mv-warrior-sel" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
         );
       }
-      if (hl.has(tile.id) && !isMarchDest && !isMarchSource) {
+      if (hl.has(tile.id) && !isMarchDest && !isBattleDest && !isMarchSource) {
         const ptsIn = hexCorners(cx, cy, HEX_R - 1.2);
         const ptsRing = hexCorners(cx, cy, HEX_R - 0.35);
         targetOverlays.push(
@@ -1402,7 +1613,7 @@
       const mk = markerText(tile);
       const gid = TERRAIN_GLYPH[tile.terrain] || 'mv-plains';
       const gsz = HEX_R * 1.15;
-      const ownBorder = isOwned && fac && !isMarchDest && !isMarchSource
+      const ownBorder = isOwned && fac && !isMarchDest && !isBattleDest && !isMarchSource
         ? territoryEdgesHtml(state, tile, cx, cy, viewer)
         : '';
       return `<g class="hex-g" data-tile="${tile.id}">
@@ -1419,6 +1630,9 @@
     const marchLayer = marchDestOverlays.length
       ? `<g class="mv-march-layer" aria-hidden="true">${marchDestOverlays.join('')}</g>`
       : '';
+    const battleLayer = battleDestOverlays.length
+      ? `<g class="mv-battle-layer" aria-hidden="true">${battleDestOverlays.join('')}</g>`
+      : '';
     const warriorLayer = warriorSelOverlays.length
       ? `<g class="mv-warrior-sel-layer" aria-hidden="true">${warriorSelOverlays.join('')}</g>`
       : '';
@@ -1429,6 +1643,7 @@
       ${hexes}
       ${targetLayer}
       ${marchLayer}
+      ${battleLayer}
       ${warriorLayer}
     </svg>`;
   }
@@ -1650,6 +1865,29 @@
       return;
     }
 
+    if (ui.tool === 'battle') {
+      if (ui.fromId != null && tileId !== ui.fromId) {
+        if (E.legal(G.state, seat, { t: 'battle', fromId: ui.fromId, toId: tileId })) {
+          act({ t: 'battle', fromId: ui.fromId, toId: tileId });
+        } else {
+          toast('Cannot battle that hex from here.');
+        }
+        return;
+      }
+      if (tile.piece && E.isMover(tile.piece) && tile.piece.seat === seat) {
+        ui.fromId = tileId;
+        render();
+        return;
+      }
+      if (ui.fromId != null && tileId === ui.fromId) {
+        ui.fromId = null;
+        render();
+        return;
+      }
+      toast('Select your warrior, then an adjacent enemy.');
+      return;
+    }
+
     if (ui.tool === 'march') {
       if (ui.fromId != null && tileId !== ui.fromId) {
         if (E.legal(G.state, seat, { t: 'march', fromId: ui.fromId, toId: tileId })) {
@@ -1808,11 +2046,12 @@
 
     const gatherBar = (s.phase === 'over' || waitAi) ? '' : gatherToolbarHtml(turn, s);
     const mapToolbar = (s.phase === 'over' || waitAi) ? '' : `<div class="mv-map-toolbar panel">
-      <p class="mv-map-toolbar-hint"><b>March</b> / <b>Muster</b> use map highlights · <b>Chop / Quarry / Prospect</b> gather instantly from your warrior’s hex</p>
+      <p class="mv-map-toolbar-hint"><b>March</b> / <b>Battle</b> / <b>Muster</b> on the map · <b>Chop / Quarry / Prospect</b> gather from your warrior’s hex</p>
       ${gatherBar}
       <div class="mv-map-toolbar-row">
         <div class="mv-actions">
           <button type="button" class="btn sm${ui.tool === 'march' ? ' on' : ''}" data-tool="march" title="Select warrior, then yellow hexes to march">March</button>
+          <button type="button" class="btn sm${ui.tool === 'battle' ? ' on' : ''}" data-tool="battle" title="1 AP: fight adjacent enemy warrior or assault structure">Battle</button>
           <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster" title="Recruit on owned hex (2+ AP); recruits paint borders next turn">Muster</button>
           ${E.STRUCTURE_BY_FACTION[tp?.factionId] ? (() => {
         const br = R ? R.costHtml(R.buildCost(), R.amounts(tp)) : '';
@@ -2040,6 +2279,11 @@
     else save();
     scheduleAi();
     maybeFlashTurnBanner();
+    const pb = G.state.pendingBattle;
+    const humanSeat = activeTurnSeat();
+    if (pb && pb.atk === humanSeat && !G.state.players[humanSeat]?.ai && !ui.battleModal) {
+      showAdvanceChoice(() => { save(); render(); });
+    }
   }
 
   function activeSeatCount() {

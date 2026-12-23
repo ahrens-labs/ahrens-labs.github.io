@@ -191,7 +191,7 @@
     },
     {
       title: 'March costs (why 1+ AP)',
-      body: 'March always spends AP to move one warrior one hex (into an empty hex or to fight). Base cost is 1 AP. You pay +1 extra AP when the destination hex is mountain or wild — rough ground. That means plains or forest cost 1 AP; mountain or wild cost 2 AP. Exceptions: Goblins ignore the +1 when marching into wild. Elves ignore the +1 when marching from a hex adjacent to their Outpost into forest. Moving into water is not allowed (Kraken: only onto tentacle water as above). Entering a hex with an enemy warrior starts a battle; you still pay the march AP first.',
+      body: 'March spends AP to move one warrior one hex into an empty legal hex. Base cost is 1 AP, +1 more for mountain or wild destination. Goblins ignore wild surcharge; Elves marching from beside their Outpost into forest ignore the forest +1. Water is impassable except Kraken tentacles. Fighting is separate: use Battle (1 AP) from a hex adjacent to an enemy warrior or structure.',
     },
     {
       title: 'Muster costs (why 2+ AP)',
@@ -223,7 +223,7 @@
     },
     {
       title: 'Fighting',
-      body: 'Moving onto an enemy warrior starts a battle: both sides roll a die, higher wins (defender wins ties). Mountains give the defender +1; forest helps Elves defend and attack under their rules. The loser’s warrior is removed; Phoenix warriors leave Ash where they fell.',
+      body: 'Battle (1 AP): your warrior must stand next to the target hex. Warrior clashes: each side rolls a d6; +1 per friendly warrior on adjacent hexes; mountains still +1 to the defender; forest still helps Elves; higher total wins (defender wins ties). Assaulting a structure: you roll d6 + adjacent supporter warriors and must meet or beat the sum of all enemy warriors adjacent to that structure plus its shield bonuses from cards and Bulwark. If you win, choose to advance onto the hex or stay. Phoenix warriors leave Ash when removed.',
     },
     {
       title: 'Glory & victory',
