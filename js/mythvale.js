@@ -844,14 +844,6 @@
     return pts.join(' ');
   }
 
-  /** Paint owner for UI: piece hex → occupant; empty hex → engine owner only. */
-  function territoryClaimSeat(tile) {
-    if (!tile) return null;
-    if (tile.piece && tile.piece.seat != null) return tile.piece.seat;
-    if (tile.piece) return null;
-    return tile.owner != null ? tile.owner : null;
-  }
-
   /** Slight per-seat inset so two rivals both show a full hex ring where they touch. */
   const TERRITORY_RING_INSET = [0.28, 0.4, 0.52, 0.64];
 
@@ -1529,7 +1521,7 @@
       const { x, y } = coords[i];
       const cx = x + ox;
       const cy = y + oy;
-      const claim = territoryClaimSeat(tile);
+      const claim = E.territorySeat(state, tile);
       const isOwned = claim != null;
       const isMine = isOwned && claim === viewer;
       const fac = isOwned ? F.byId[state.players[claim]?.factionId] : null;
@@ -2064,7 +2056,7 @@
       : '';
     const sideBody = s.phase === 'over' || waitAi ? body : '';
 
-    const yourTiles = s.tiles.filter((t) => t.owner === viewer).length;
+    const yourTiles = s.tiles.filter((t) => E.territorySeat(s, t) === viewer).length;
     const actionHl = (s.phase !== 'over' && !waitAi) ? tileHighlights(s, turn) : new Set();
     const mapCue = (s.phase !== 'over' && !waitAi) ? mapActionCue(turn, s, actionHl) : '';
 

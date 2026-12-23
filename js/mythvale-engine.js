@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 17;
+  const SAVE_V = 18;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
@@ -418,7 +418,10 @@
     const candidates = state.tiles.map(() => new Set());
     state.tiles.forEach((t) => {
       if (t.piece && t.piece.seat != null) setOwner(t, t.piece.seat);
-      else if (emptyHex(t)) t.owner = null;
+      else if (emptyHex(t)) {
+        if (t.terrain === 'water' && t.markers?.tentacle) { /* keep tentacle paint through recompute */ }
+        else t.owner = null;
+      }
     });
 
     state.players.forEach((_, seat) => {
@@ -474,6 +477,17 @@
 
   function afterBoardChange(state) {
     recomputeTerritoryClaims(state);
+  }
+
+  /** Authoritative painted seat for borders/UI (matches Warrior borders rules). */
+  function territorySeat(state, tile) {
+    if (!tile) return null;
+    if (tile.piece?.seat != null) return tile.piece.seat;
+    if (!emptyHex(tile)) return null;
+    if (tile.terrain === 'water') {
+      return tile.markers?.tentacle && tile.owner != null ? tile.owner : null;
+    }
+    return tile.owner != null ? tile.owner : null;
   }
 
   function releaseFreshWarriors(state) {
@@ -546,7 +560,7 @@
   function resolveBattleRoll(state, attackerSeat, fromTile, toTile) {
     const defPiece = toTile.piece;
     if (!defPiece || defPiece.seat === attackerSeat) return null;
-  if (defPiece.kind === 'structure') {
+    if (defPiece.kind === 'structure') {
       const defSeat = defPiece.seat;
       const aDie = rollD6(state);
       let aBonus = battleSideBonus(state, attackerSeat, defSeat, fromTile, toTile, 'a');
@@ -1268,6 +1282,7 @@
     }
     refreshTurn(state, 0);
     state.turn = state.turnSeat;
+    afterBoardChange(state);
     return state;
   }
 
@@ -1446,6 +1461,7 @@
         tile.markers.tentacle = true;
         tile.owner = seat;
         log(state, seat, 'Tentacle spread.');
+        afterBoardChange(state);
       }
       return dry ? true : { ok: true };
     }
@@ -2011,6 +2027,7 @@
     isMover,
     heraldAlive,
     canBattleTo,
+    territorySeat,
     neighborTile(state, tile, edgeIndex) {
       const [dq, dr] = AXIAL[((edgeIndex % 6) + 6) % 6];
       return tileAt(state, tile.q + dq, tile.r + dr);
