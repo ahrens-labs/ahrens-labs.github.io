@@ -1341,7 +1341,7 @@
       if (ui.fromId != null) return 'Dashed <b>yellow</b> rings = legal marches. Tap one (1+ AP by terrain) or drag your warrior.';
       return '<b>March</b>: tap your warrior — dashed yellow rings show where it can go — then tap a destination.';
     }
-    if (ui.tool === 'muster') return 'Muster <b>(1+ AP)</b>: tap a <b>highlighted</b> empty owned hex next to your warriors. +1 AP on mountain or wild (Goblins: no extra on wild). See Rules → Muster costs.';
+    if (ui.tool === 'muster') return 'Muster <b>(2+ AP)</b>: recruit on a highlighted <b>owned</b> hex beside your warriors. New warriors paint borders starting <b>next turn</b> — use <b>March</b> to push the frontier. +1 AP on mountain or wild.';
     if (ui.tool === 'build') return 'Build <b>(2 AP + 1 Wood, Stone, Gold each)</b>: empty owned hex next to your forces, right terrain. See Rules.';
     if (ui.tool === 'gather_wood') {
       return 'Chop <b>(1 AP)</b> → <b>Wood</b>: tap a highlighted hex — your warrior on <b>forest you own</b> (Goblins: wild).';
@@ -1645,7 +1645,7 @@
       <div class="mv-map-toolbar-row">
         <div class="mv-actions">
           <button type="button" class="btn sm${ui.tool === 'march' ? ' on' : ''}" data-tool="march" title="Select warrior, then yellow hexes to march">March</button>
-          <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster" title="Highlight legal muster hexes">Muster</button>
+          <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster" title="Recruit on owned hex (2+ AP); recruits paint borders next turn">Muster</button>
           ${E.STRUCTURE_BY_FACTION[tp?.factionId] ? (() => {
         const br = R ? R.costHtml(R.buildCost(), R.amounts(tp)) : '';
         return `<button type="button" class="btn sm mv-build-btn${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build <span class="mv-build-cost">2 AP ${br}</span></button>`;

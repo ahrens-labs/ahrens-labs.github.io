@@ -190,8 +190,8 @@
       body: 'March always spends AP to move one warrior one hex (into an empty hex or to fight). Base cost is 1 AP. You pay +1 extra AP when the destination hex is mountain or wild — rough ground. That means plains or forest cost 1 AP; mountain or wild cost 2 AP. Exceptions: Goblins ignore the +1 when marching into wild. Elves ignore the +1 when marching from a hex adjacent to their Outpost into forest. Moving into water is not allowed (Kraken: only onto tentacle water as above). Entering a hex with an enemy warrior starts a battle; you still pay the march AP first.',
     },
     {
-      title: 'Muster costs (why 1+ AP)',
-      body: 'Muster places a new warrior on an empty hex you own that is adjacent to at least one of your warriors (not water). Base cost is 1 AP. You pay +1 extra AP when the muster hex is mountain or wild. Plains and forest cost 1 AP; mountain or wild cost 2 AP. Goblins ignore the +1 on wild when mustering. You cannot muster on hexes you do not own.',
+      title: 'Muster costs (why 2+ AP)',
+      body: 'Muster recruits a warrior on an empty hex you already own, next to your warriors (not water). Base cost is 2 AP — marching the front line is cheaper than raising troops. +1 AP on mountain or wild (Goblins ignore wild). Fresh recruits cannot paint new borders until your next Deeds phase; march your veterans to claim neutral ground and fight.',
     },
     {
       title: 'Your long turn',
@@ -211,7 +211,7 @@
     },
     {
       title: 'Warrior borders',
-      body: 'After you march or muster, each empty hex directly beside one of your warriors or heralds becomes yours if it is not adjacent to any rival piece (warrior or structure). Borders do not leap across empty hexes you already own — only hexes touching your movers paint. Wayfarer Waystone can claim one valid neighbor hex when played.',
+      body: 'After you march (or when a deployed warrior acts), each empty hex directly beside one of your warriors or heralds becomes yours if it is not adjacent to any rival piece (warrior or structure). Warriors you muster this turn are still settling in — they do not paint until your next Deeds phase. Borders do not leap across empty owned hexes without a mover beside them. Wayfarer Waystone can claim one valid neighbor hex when played.',
     },
     {
       title: 'Fighting',

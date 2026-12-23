@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 12;
+  const SAVE_V = 13;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
@@ -23,7 +23,7 @@
     wild: { label: 'Wild', marchExtra: 1, musterExtra: 1, note: 'Ruins and bogs — +1 AP; Goblins score warriors here.' },
   };
   const AP_COST = {
-    muster: 1,
+    muster: 2,
     build: 2,
     bless_grove: 1,
     sparkle: 1,
@@ -409,6 +409,7 @@
     state.players.forEach((pl, seat) => {
       state.tiles.forEach((wt) => {
         if (!wt.piece || wt.piece.seat !== seat || !isMover(wt.piece)) return;
+        if (wt.piece.fresh) return;
         neighbors(wt).forEach((n) => {
           const adj = tileAt(state, n.q, n.r);
           if (!adj || adj.terrain === 'water' || !emptyHex(adj)) return;
@@ -423,6 +424,17 @@
   function afterBoardChange(state) {
     trimDistantClaims(state);
     spreadWarriorClaims(state);
+  }
+
+  function releaseFreshWarriors(state) {
+    state.tiles.forEach((t) => {
+      const p = t.piece;
+      if (p && isMover(p) && p.fresh) delete p.fresh;
+    });
+  }
+
+  function placeWarrior(tile, seat, { fresh = false } = {}) {
+    tile.piece = fresh ? { kind: 'warrior', seat, fresh: true } : { kind: 'warrior', seat };
   }
 
   function setOwner(tile, seat) {
@@ -530,7 +542,7 @@
           });
           if (adj) {
             const nt = tileAt(state, adj.q, adj.r);
-            nt.piece = { kind: 'warrior', seat };
+            placeWarrior(nt, seat, { fresh: true });
             setOwner(nt, seat);
           }
         }
@@ -660,6 +672,7 @@
 
   function endTurn(state) {
     const seat = state.turnSeat;
+    releaseFreshWarriors(state);
     if (state.players[seat].factionId === 'dragon') bankDragon(state, seat);
     scoreFaction(state, seat);
     checkWin(state);
@@ -773,8 +786,9 @@
       if (!tile || !emptyHex(tile) || tile.owner !== seat || tile.terrain === 'water') return dry ? false : { ok: false, error: 'Need empty owned hex.' };
       if (!forcesAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to warriors.' };
       if (!dry) {
-        tile.piece = { kind: 'warrior', seat };
+        placeWarrior(tile, seat, { fresh: true });
         log(state, seat, 'Healing Hoof mustered a warrior.');
+        afterBoardChange(state);
       }
       return true;
     }
@@ -1143,7 +1157,7 @@
       if (afford !== true) return afford;
       if (!dry) {
         spendAp(state, cost);
-        tile.piece = { kind: 'warrior', seat };
+        placeWarrior(tile, seat, { fresh: true });
         log(state, seat, 'Mustered a warrior.');
         afterBoardChange(state);
       }
@@ -1705,17 +1719,21 @@
           return { t: 'gather_gold', tileId: tile.id };
         }
       }
-      for (const tile of state.tiles) {
-        if (legal(state, seat, { t: 'muster', tileId: tile.id })) return { t: 'muster', tileId: tile.id };
-      }
+      let fallbackMarch = null;
       for (const from of state.tiles) {
         if (!from.piece || from.piece.kind !== 'warrior' || from.piece.seat !== seat) continue;
         for (const n of neighbors(from)) {
           const to = tileAt(state, n.q, n.r);
-          if (to && legal(state, seat, { t: 'march', fromId: from.id, toId: to.id })) {
-            return { t: 'march', fromId: from.id, toId: to.id };
-          }
+          if (!to || !legal(state, seat, { t: 'march', fromId: from.id, toId: to.id })) continue;
+          const expand = to.owner == null || to.owner !== seat || (to.piece && to.piece.seat !== seat);
+          const act = { t: 'march', fromId: from.id, toId: to.id };
+          if (expand) return act;
+          if (!fallbackMarch) fallbackMarch = act;
         }
+      }
+      if (fallbackMarch) return fallbackMarch;
+      for (const tile of state.tiles) {
+        if (legal(state, seat, { t: 'muster', tileId: tile.id })) return { t: 'muster', tileId: tile.id };
       }
     }
     return { t: 'endTurn' };
