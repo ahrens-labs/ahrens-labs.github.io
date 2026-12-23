@@ -687,14 +687,10 @@
         });
       }
     }
-    if (ui.tool === 'gather_wood') {
-      state.tiles.forEach((t) => { if (E.canGatherWood(state, seat, t)) hl.add(t.id); });
-    }
-    if (ui.tool === 'gather_stone') {
-      state.tiles.forEach((t) => { if (E.canGatherStone(state, seat, t)) hl.add(t.id); });
-    }
-    if (ui.tool === 'gather_gold') {
-      state.tiles.forEach((t) => { if (E.canGatherGold(state, seat, t)) hl.add(t.id); });
+    if (['gather_wood', 'gather_stone', 'gather_gold'].includes(ui.tool)) {
+      state.tiles.forEach((t) => {
+        if (E.legal(state, seat, { t: ui.tool, tileId: t.id })) hl.add(t.id);
+      });
     }
     if (ui.tool === 'crown_herald') {
       state.tiles.forEach((t) => {
@@ -903,9 +899,15 @@
         : 'Tap a highlighted hex to march.';
     }
     if (ui.tool === 'build') return 'Build <b>(2 AP + 1 Wood, Stone, Gold each)</b>: empty owned hex next to your forces, right terrain. See Rules.';
-    if (ui.tool === 'gather_wood') return 'Chop <b>(1 AP)</b>: tap your warrior on <b>forest you own</b> (Goblins: wild). Elves +1 Wood; Unicorns +2 on blessed forest.';
-    if (ui.tool === 'gather_stone') return 'Quarry <b>(1 AP)</b>: your warrior on <b>mountain you own</b>. Trolls +1 on passes; Dragons +1 Gold beside a Hoard.';
-    if (ui.tool === 'gather_gold') return 'Prospect <b>(1 AP)</b>: your warrior on sparkle, coast, pass, summit, Phoenix ash, or beside Dragon Hoard — not bare plains.';
+    if (ui.tool === 'gather_wood') {
+      return 'Chop <b>(1 AP)</b> → <b>Wood</b>: tap a highlighted hex — your warrior on <b>forest you own</b> (Goblins: wild).';
+    }
+    if (ui.tool === 'gather_stone') {
+      return 'Quarry <b>(1 AP)</b> → <b>Stone</b>: tap a highlighted hex — warrior on <b>mountain you own</b> (Dragons may also get Gold beside a Hoard).';
+    }
+    if (ui.tool === 'gather_gold') {
+      return 'Prospect <b>(1 AP)</b> → <b>Gold</b>: tap a highlighted hex — warrior on sparkle, coast, pass, summit, Phoenix ash, or beside Dragon Hoard.';
+    }
     if (ui.tool === 'crown_herald') return 'Crown Herald <b>(2 AP + 1 Wood + 1 Gold)</b>: convert your warrior on <b>blessed forest you own</b>. +4 Glory each Ledger if they stay there.';
     if (ui.tool === 'gleam_rush') {
       return ui.fromId == null
@@ -945,18 +947,13 @@
   }
 
   function tryGatherOnTile(state, seat, tileId) {
-    const tile = state.tiles[tileId];
-    if (!tile) return false;
-    if (E.canGatherWood(state, seat, tile) && E.legal(state, seat, { t: 'gather_wood', tileId })) {
-      act({ t: 'gather_wood', tileId });
+    const legal = E.gatherTypesLegalOnTile(state, seat, tileId);
+    if (legal.length === 1) {
+      act({ t: legal[0], tileId });
       return true;
     }
-    if (E.canGatherStone(state, seat, tile) && E.legal(state, seat, { t: 'gather_stone', tileId })) {
-      act({ t: 'gather_stone', tileId });
-      return true;
-    }
-    if (E.canGatherGold(state, seat, tile) && E.legal(state, seat, { t: 'gather_gold', tileId })) {
-      act({ t: 'gather_gold', tileId });
+    if (legal.length > 1) {
+      toast('Several gathers work here — choose <b>Chop</b>, <b>Quarry</b>, or <b>Prospect</b> above.');
       return true;
     }
     return false;
@@ -1111,6 +1108,11 @@
     }
 
     if (['gather_wood', 'gather_stone', 'gather_gold'].includes(ui.tool)) {
+      if (!E.legal(G.state, seat, { t: ui.tool, tileId })) {
+        toast('Cannot gather here — stand on the right hex with your warrior and 1 AP.');
+        render();
+        return;
+      }
       act({ t: ui.tool, tileId });
       return;
     }
@@ -1187,6 +1189,27 @@
     }
   }
 
+  function gatherToolbarHtml(seat, s) {
+    if (!R || s.phase === 'over') return '';
+    const defs = [
+      { t: 'gather_wood', res: 'wood', verb: 'Chop', hint: 'Wood — warrior on forest you own (Goblins: wild)' },
+      { t: 'gather_stone', res: 'stone', verb: 'Quarry', hint: 'Stone — warrior on mountain you own' },
+      { t: 'gather_gold', res: 'gold', verb: 'Prospect', hint: 'Gold — sparkle, coast, pass, summit, ash (Phoenix), beside Hoard' },
+    ];
+    const btns = defs.filter((d) => E.anyLegalGather(s, seat, d.t)).map((d) => {
+      const sample = s.tiles.find((tile) => E.legal(s, seat, { t: d.t, tileId: tile.id }));
+      const yieldTxt = sample ? E.formatGatherYieldBrief(E.previewGatherYield(s, seat, sample, d.t)) : '';
+      return `<button type="button" class="btn sm mv-gather-btn${ui.tool === d.t ? ' on' : ''}" data-tool="${d.t}" title="${esc(d.hint)}${yieldTxt ? ` (${yieldTxt})` : ''}">
+        ${R.glyphUseHtml(d.res, 17)}<span class="mv-gather-label">${d.verb}</span><span class="mv-gather-yield">${esc(yieldTxt)}</span><span class="mv-gather-ap">1 AP</span>
+      </button>`;
+    });
+    if (!btns.length) return '';
+    return `<div class="mv-gather-bar">
+      <p class="mv-gather-legend"><span>Materials:</span> ${R.glyphUseHtml('wood', 15)} forest · ${R.glyphUseHtml('stone', 15)} mountain · ${R.glyphUseHtml('gold', 15)} special sites — your warrior must stand on the hex</p>
+      <div class="mv-gather-actions">${btns.join('')}</div>
+    </div>`;
+  }
+
   function renderPlay() {
     const s = G.state;
     const seat = playSeat();
@@ -1194,20 +1217,22 @@
     const fac = F.byId[p?.factionId];
     const waitAi = p && p.ai && s.phase !== 'over';
     const specials = s.phase === 'over' ? [] : specialButtons(seat, s);
+    if (['gather_wood', 'gather_stone', 'gather_gold'].includes(ui.tool) && !E.anyLegalGather(s, seat, ui.tool)) {
+      ui.tool = null;
+    }
 
     const mobDirs = (ui.tool === 'mob_shift' && ui.fromId != null && s.phase !== 'over' && !waitAi)
       ? `<div class="mv-mob-dirs"><span class="hint">Mob direction:</span>${[0, 1, 2, 3, 4, 5].map((d) =>
         `<button type="button" class="btn sm" data-mob-dir="${d}">→${d + 1}</button>`).join('')}</div>`
       : '';
 
+    const gatherBar = (s.phase === 'over' || waitAi) ? '' : gatherToolbarHtml(seat, s);
     const mapToolbar = (s.phase === 'over' || waitAi) ? '' : `<div class="mv-map-toolbar panel">
-      <p class="mv-map-toolbar-hint">Drag warriors to march · optional shortcuts:</p>
+      <p class="mv-map-toolbar-hint">Drag warriors to march · tap your warrior on resource hexes to gather when only one applies</p>
+      ${gatherBar}
       <div class="mv-map-toolbar-row">
         <div class="mv-actions">
           <button type="button" class="btn sm ghost${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster" title="Highlight muster hexes">Muster mode</button>
-          <button type="button" class="btn sm ghost${ui.tool === 'gather_wood' ? ' on' : ''}" data-tool="gather_wood">Chop</button>
-          <button type="button" class="btn sm ghost${ui.tool === 'gather_stone' ? ' on' : ''}" data-tool="gather_stone">Quarry</button>
-          <button type="button" class="btn sm ghost${ui.tool === 'gather_gold' ? ' on' : ''}" data-tool="gather_gold">Prospect</button>
           ${E.STRUCTURE_BY_FACTION[p?.factionId] ? (() => {
         const br = R ? R.costHtml(R.buildCost(), R.amounts(p)) : '';
         return `<button type="button" class="btn sm mv-build-btn${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build <span class="mv-build-cost">2 AP ${br}</span></button>`;

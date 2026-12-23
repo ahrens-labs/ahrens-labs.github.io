@@ -231,6 +231,33 @@
     return { wood: 0, stone: 0, gold };
   }
 
+  const GATHER_TYPES = ['gather_wood', 'gather_stone', 'gather_gold'];
+
+  function gatherTypesLegalOnTile(state, seat, tileId) {
+    return GATHER_TYPES.filter((gt) => legal(state, seat, { t: gt, tileId }));
+  }
+
+  function anyLegalGather(state, seat, gatherType) {
+    if (state.apLeft < 1) return false;
+    return state.tiles.some((t) => legal(state, seat, { t: gatherType, tileId: t.id }));
+  }
+
+  function previewGatherYield(state, seat, tile, gatherType) {
+    if (!tile) return { wood: 0, stone: 0, gold: 0 };
+    if (gatherType === 'gather_wood') return yieldGatherWood(state, seat, tile);
+    if (gatherType === 'gather_stone') return yieldGatherStone(state, seat, tile);
+    if (gatherType === 'gather_gold') return yieldGatherGold(state, seat, tile);
+    return { wood: 0, stone: 0, gold: 0 };
+  }
+
+  function formatGatherYieldBrief(got) {
+    const parts = [];
+    if (got.wood) parts.push(`+${got.wood} Wood`);
+    if (got.stone) parts.push(`+${got.stone} Stone`);
+    if (got.gold) parts.push(`+${got.gold} Gold`);
+    return parts.join(', ') || '';
+  }
+
   function ownedAdjacent(state, seat, tile) {
     return neighbors(tile).some((n) => {
       const t = tileAt(state, n.q, n.r);
@@ -1695,6 +1722,11 @@
     canGatherWood,
     canGatherStone,
     canGatherGold,
+    GATHER_TYPES,
+    gatherTypesLegalOnTile,
+    anyLegalGather,
+    previewGatherYield,
+    formatGatherYieldBrief,
     isMover,
     heraldAlive,
   };

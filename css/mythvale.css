@@ -96,6 +96,14 @@ body {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between;
 }
 .mv-map-toolbar .mv-actions { margin: 0; flex: 1 1 auto; }
+.mv-gather-bar { margin: 0 0 0.5rem; padding: 0.45rem 0.5rem; border-radius: 10px; background: rgba(74, 47, 110, 0.08); }
+.mv-gather-legend { margin: 0 0 0.4rem; font-size: 0.74rem; line-height: 1.35; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mv-gather-legend span { font-weight: 700; }
+.mv-gather-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.mv-gather-btn { display: inline-flex; align-items: center; gap: 5px; }
+.mv-gather-label { font-weight: 700; }
+.mv-gather-yield { font-size: 0.78rem; opacity: 0.92; color: #2d5016; }
+.mv-gather-ap { font-size: 0.72rem; opacity: 0.75; }
 .mv-end-turn {
   flex-shrink: 0;
   font-family: "Lilita One", var(--ahrens-ui-font), sans-serif;
