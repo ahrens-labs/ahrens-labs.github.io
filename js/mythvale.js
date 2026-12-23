@@ -861,30 +861,48 @@
     return tile.owner != null ? tile.owner : null;
   }
 
+  function edgeLineTowardCenter(cx, cy, p1, p2, inwardPx) {
+    const mx = (p1.x + p2.x) / 2;
+    const my = (p1.y + p2.y) / 2;
+    let nx = cx - mx;
+    let ny = cy - my;
+    const len = Math.hypot(nx, ny) || 1;
+    nx /= len;
+    ny /= len;
+    return {
+      x1: p1.x + nx * inwardPx,
+      y1: p1.y + ny * inwardPx,
+      x2: p2.x + nx * inwardPx,
+      y2: p2.y + ny * inwardPx,
+    };
+  }
+
   function territoryEdgesHtml(state, tile, cx, cy, viewer) {
     const seat = territoryClaimSeat(tile);
     if (seat == null) return '';
     const fac = F.byId[state.players[seat]?.factionId];
     if (!fac) return '';
-    const rad = HEX_R - 0.25;
-    const sw = seat === viewer ? 4.5 : 3.5;
-    const cls = `mv-territory-edge${seat === viewer ? ' mine' : ' rival'}`;
+    const rad = HEX_R - 0.35;
+    const isMine = seat === viewer;
+    const lane = isMine ? 2.4 : 2;
+    const swFull = isMine ? 4 : 3.2;
+    const swLane = isMine ? 2.05 : 1.65;
+    const cls = `mv-territory-edge${isMine ? ' mine' : ' rival'}`;
     const stroke = fac.color;
     const lines = [];
     for (let edge = 0; edge < 6; edge++) {
       const nt = E.neighborTile(state, tile, edge);
       const nSeat = territoryClaimSeat(nt);
       if (nSeat === seat) continue;
-      const { p1, p2, mid } = hexEdgePoints(cx, cy, rad, edge);
+      const { p1, p2 } = hexEdgePoints(cx, cy, rad, edge);
       if (nSeat != null && nSeat !== seat) {
-        const fromP1 = nt == null || tile.id < nt.id;
-        const from = fromP1 ? p1 : p2;
+        const off = edgeLineTowardCenter(cx, cy, p1, p2, lane);
         lines.push(
-          `<line class="${cls}" x1="${from.x.toFixed(1)}" y1="${from.y.toFixed(1)}" x2="${mid.x.toFixed(1)}" y2="${mid.y.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" pointer-events="none"/>`,
+          `<line class="${cls} split" x1="${off.x1.toFixed(2)}" y1="${off.y1.toFixed(2)}" x2="${off.x2.toFixed(2)}" y2="${off.y2.toFixed(2)}" stroke="${stroke}" stroke-width="${swLane}" stroke-linecap="round" pointer-events="none"/>`,
         );
-      } else {
+      } else if (nSeat == null) {
         lines.push(
-          `<line class="${cls}" x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`,
+          `<line class="${cls} frontier" x1="${p1.x.toFixed(2)}" y1="${p1.y.toFixed(2)}" x2="${p2.x.toFixed(2)}" y2="${p2.y.toFixed(2)}" stroke="${stroke}" stroke-width="${swFull}" stroke-linecap="round" pointer-events="none"/>`,
         );
       }
     }
@@ -1607,7 +1625,7 @@
         `ter-${tile.terrain}`,
         hlClass,
         ui.fromId === tile.id ? 'sel' : '',
-        isOwned ? (isMine ? 'owned own-mine' : 'owned own-rival') : 'neutral',
+        isOwned ? 'owned' : 'neutral',
       ].filter(Boolean).join(' ');
       const pieceImg = pieceMarkup(tile, state, cx, cy, isMarchSource);
       const mk = markerText(tile);

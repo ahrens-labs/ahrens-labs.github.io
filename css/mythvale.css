@@ -309,10 +309,11 @@ body {
 .mv-cue-dot.action { background: #ff9f68; }
 .mv-hex.sel { stroke: #fff !important; stroke-width: 4 !important; }
 .mv-territory-edges { pointer-events: none; }
-.mv-territory-edge.mine { filter: drop-shadow(0 0 1px rgba(255, 248, 232, 0.85)); }
+.mv-territory-edge.split { paint-order: stroke; }
+.mv-territory-edge.mine.split { filter: drop-shadow(0 0 1px rgba(255, 248, 232, 0.65)); }
+.mv-territory-edge.mine.frontier { filter: drop-shadow(0 0 1px rgba(255, 248, 232, 0.75)); }
 .mv-hex.neutral { stroke-dasharray: 6 4; stroke-linecap: round; opacity: 0.92; }
 .mv-hex.owned { paint-order: stroke fill; }
-.mv-hex.own-mine { filter: drop-shadow(0 0 4px rgba(255, 248, 232, 0.35)); }
 .mv-territory-border { pointer-events: none; stroke-linejoin: round; }
 .mv-territory-border.mine { filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.35)); }
 .mv-territory-halo { pointer-events: none; stroke-linejoin: round; }
