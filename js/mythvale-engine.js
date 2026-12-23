@@ -676,7 +676,7 @@
     const fid = p.factionId;
     p.factionState = p.factionState || {};
     state.apLeft = DEFAULT_AP;
-    state.apMax = ap;
+    state.apMax = DEFAULT_AP;
     state.freeSmash = fid === 'troll';
     state.raidUsed = false;
     p.factionState.freeArrow = fid === 'elf';
