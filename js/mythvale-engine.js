@@ -731,36 +731,55 @@
     }
   }
 
-  function isBattleSupportWarrior(piece, seat) {
-    return piece?.kind === 'warrior' && piece.seat === seat;
+  /** Friendly warrior or Herald in the clash ring (not the two fighters on from/to). */
+  function isBattleSupportMover(piece, seat) {
+    return !!(piece && isMover(piece) && piece.seat === seat);
   }
 
-  /**
-   * Friendly warriors on hexes adjacent to the fight (toTile only).
-   * The attacking warrior on fromTile does not count as support; neither does the defender on toTile.
-   */
-  function battleWarriorSupportOnFight(state, fightTile, seat, excludeTileIds) {
+  /** Unique hexes adjacent to either clash tile; excludes the attacker and defender hexes. */
+  function battleSupportRingTiles(state, fromTile, toTile) {
+    const seen = new Set();
+    const out = [];
+    const add = (t) => {
+      if (!t || seen.has(t.id)) return;
+      if (fromTile && t.id === fromTile.id) return;
+      if (toTile && t.id === toTile.id) return;
+      seen.add(t.id);
+      out.push(t);
+    };
+    if (fromTile) neighborTiles(state, fromTile).forEach(add);
+    if (toTile) neighborTiles(state, toTile).forEach(add);
+    return out;
+  }
+
+  function battleMoverSupportInRing(state, fromTile, toTile, seat) {
+    let n = 0;
+    battleSupportRingTiles(state, fromTile, toTile).forEach((t) => {
+      if (isBattleSupportMover(t.piece, seat)) n += 1;
+    });
+    return n;
+  }
+
+  /** Defender warriors/Heralds on hexes adjacent to a structure under assault. */
+  function battleWarriorSupportOnFight(state, fightTile, seat) {
     if (!fightTile) return 0;
-    const skip = new Set(excludeTileIds || []);
     let n = 0;
     neighborTiles(state, fightTile).forEach((t) => {
-      if (skip.has(t.id)) return;
-      if (isBattleSupportWarrior(t.piece, seat)) n += 1;
+      if (isBattleSupportMover(t.piece, seat)) n += 1;
     });
     return n;
   }
 
   function battleWarriorSupport(state, fromTile, toTile, seat, side) {
     if (!toTile) return 0;
-    const exclude = side === 'a' && fromTile ? [fromTile.id] : [];
-    return battleWarriorSupportOnFight(state, toTile, seat, exclude);
+    return battleMoverSupportInRing(state, fromTile, toTile, seat);
   }
 
   function battleBonusParts(state, attackerSeat, defSeat, fromTile, toTile, side) {
     const lines = [];
     const seat = side === 'a' ? attackerSeat : defSeat;
     const sup = battleWarriorSupport(state, fromTile, toTile, seat, side);
-    if (sup > 0) lines.push({ label: 'Adjacent warriors', value: sup });
+    if (sup > 0) lines.push({ label: 'Adjacent warriors & Heralds', value: sup });
     if (side === 'd' && toTile.terrain === 'mountain') {
       lines.push({ label: 'Mountain (defender)', value: 1 });
     }
@@ -785,8 +804,8 @@
 
   function structureDefenseParts(state, toTile, defSeat) {
     const lines = [{ label: 'Structure base', value: STRUCTURE_BASE_DEFENSE }];
-    const sup = battleWarriorSupportOnFight(state, toTile, defSeat, []);
-    if (sup > 0) lines.push({ label: 'Adjacent defender warriors', value: sup });
+    const sup = battleWarriorSupportOnFight(state, toTile, defSeat);
+    if (sup > 0) lines.push({ label: 'Adjacent defender warriors & Heralds', value: sup });
     const sh = (toTile.piece && toTile.piece.shield) || 0;
     if (sh > 0) lines.push({ label: 'Structure shields', value: sh });
     const total = STRUCTURE_BASE_DEFENSE + sup + sh;
