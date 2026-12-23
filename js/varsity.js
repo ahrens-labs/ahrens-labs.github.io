@@ -1200,10 +1200,157 @@
     return E.waitingOn(G.state).includes(humanSeat());
   }
 
+  function playKind() {
+    if (G?.mode === 'online') return 'online';
+    return isPassAndPlay() ? 'local' : 'ai';
+  }
+
+  function confetti() {
+    const box = document.createElement('div');
+    box.className = 'confetti';
+    const bits = ['🏆', '🏈', '🏀', '⚽', '📣', '✨', '🥇'];
+    for (let i = 0; i < 40; i++) {
+      const sp = document.createElement('span');
+      sp.textContent = bits[i % bits.length];
+      sp.style.left = `${Math.random() * 100}%`;
+      sp.style.animationDelay = `${Math.random() * 0.8}s`;
+      box.appendChild(sp);
+    }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 3200);
+  }
+
+  function maybeShowVictory(instant) {
+    if (!G?.state || G.state.phase !== 'over') return;
+    if (document.querySelector('.vc-finals-reveal')) return;
+    showGameOver(instant);
+  }
+
+  const VC_SCORE_ROWS = [
+    ['🏆 Wins', 'wins'],
+    ['📉 Losses', 'losses'],
+  ];
+
+  function showGameOver(instant) {
+    const ranked = G.state.result?.ranked || E.rankBySeasonRecord(G.state.players);
+    const n = ranked.length;
+    const tie = n > 1 && ranked[1].wins === ranked[0].wins && ranked[1].losses === ranked[0].losses;
+    const champSeat = tie ? -1 : ranked[0].seat;
+    const kind = playKind();
+    let head;
+    if (tie) head = '🤝 Tie for the Varsity Cup!';
+    else if (kind === 'ai' && ranked[0].seat === humanSeat()) head = '🏆 You win the Varsity Cup!';
+    else head = `🏆 ${esc(ranked[0].name)} wins the cup!`;
+    const rec = (r) => `${r.wins}–${r.losses}`;
+    const margin = n > 1 ? ranked[0].wins - ranked[1].wins : 0;
+    const sub = tie
+      ? 'Same season record — what a rivalry.'
+      : margin === 0 ? 'Same wins — fewer losses takes the cup.'
+        : margin === 1 ? 'By one win in the standings!' : `${rec(ranked[0])} beats the field.`;
+    const lead = (k, idx) => {
+      const vals = ranked.map((r) => r[k]);
+      const best = k === 'losses' ? Math.min(...vals) : Math.max(...vals);
+      const pick = k === 'losses' ? (v) => v === best : (v) => v === best;
+      return pick(vals[idx]) && vals.filter(pick).length === 1;
+    };
+    const side = (r) => {
+      const seat = r.seat;
+      const pc = G.state.players[seat]?.color || E.SCHOOL_COLORS[seat];
+      return `<div class="hr-side" style="--pc:${pc}"><span class="hr-crown">👑</span><span class="hr-sign hr-sign-img">${schoolImg(seat, 'school-crest hr-crest')}</span><b class="hr-name">${esc(r.name)}</b><span class="hr-total">?</span><small class="hr-place">Season record</small></div>`;
+    };
+    document.querySelectorAll('.vc-finals-reveal').forEach((x) => x.remove());
+    const el = document.createElement('div');
+    el.className = 'vc-finals-reveal';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'Final standings');
+    el.innerHTML = `<div class="hr-rays"></div><div class="hr-stage">
+        <div class="hr-title">🏟️ Varsity Cup</div>
+        <div class="hr-shops n${n}">${ranked.map((r) => side(r)).join('')}</div>
+        <div class="hr-verdict" aria-live="polite"></div>
+        <div class="hr-sub"></div>
+        <div class="hr-rows" style="--n:${n}"></div>
+        <div class="hr-actions"><button class="btn" data-rv="close">📋 See standings</button>
+        <button class="btn" data-rv="again">🏈 New season</button>
+        <a class="btn ghost" href="/"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""> Game lobby</a></div>
+      </div><button class="hr-skip" type="button" data-rv="skip">Skip ▸</button>`;
+    document.body.appendChild(el);
+    const timers = [];
+    const at = (ms, fn) => timers.push(setTimeout(fn, ms));
+    const sides = [...el.querySelectorAll('.hr-side')];
+    let announced = false;
+    let decided = false;
+    const announce = () => {
+      if (announced) return;
+      announced = true;
+      el.classList.remove('suspense');
+      el.classList.add('announced');
+      sides.forEach((x, i) => {
+        const seat = ranked[i].seat;
+        x.classList.add(tie ? 'tie' : seat === champSeat ? 'win' : 'lose');
+      });
+      el.querySelector('.hr-verdict').innerHTML = `<div class="hr-head">${head}</div>`;
+      el.querySelectorAll('.hr-total').forEach((t, i) => (t.textContent = rec(ranked[i])));
+      el.querySelectorAll('.hr-place').forEach((t, i) => {
+        const ord = ['1st', '2nd', '3rd', '4th'][i] || `${i + 1}th`;
+        t.textContent = `${ord} in the cup`;
+      });
+      el.querySelector('.hr-sub').textContent = sub;
+      el.querySelector('.hr-rows').innerHTML = VC_SCORE_ROWS.map(([label, k]) =>
+        `<div class="hr-row"><small>${label}</small>${ranked.map((r, i) =>
+          `<span class="${lead(k, i) ? 'lead' : ''}" style="--pc:${G.state.players[r.seat]?.color || E.SCHOOL_COLORS[r.seat]}">${r[k]}</span>`).join('')}</div>`).join('');
+      const happy = tie || kind !== 'ai' || ranked[0].seat === humanSeat();
+      if (!instant && happy) confetti();
+    };
+    const finish = () => {
+      if (decided) return;
+      decided = true;
+      timers.forEach(clearTimeout);
+      announce();
+      el.querySelectorAll('.hr-row').forEach((r) => r.classList.add('in'));
+      el.classList.add('decided');
+      if (G) G.revealed = true;
+      save();
+    };
+    const close = () => {
+      timers.forEach(clearTimeout);
+      document.removeEventListener('keydown', onKey);
+      el.remove();
+      render();
+    };
+    const onKey = (e) => {
+      if (e.key !== 'Escape' && e.key !== 'Enter' && e.key !== ' ') return;
+      if (e.target.closest && e.target.closest('[data-rv], a')) return;
+      e.preventDefault();
+      if (decided) close();
+      else finish();
+    };
+    document.addEventListener('keydown', onKey);
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-rv]');
+      if (b && b.dataset.rv === 'close') return close();
+      if (b && b.dataset.rv === 'again') {
+        close();
+        return showSetup();
+      }
+      if (!decided) finish();
+    });
+    if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();
+    at(1300, () => {
+      el.classList.add('suspense');
+      el.querySelector('.hr-verdict').innerHTML = '<div class="hr-drum">And the cup goes to<i>.</i><i>.</i><i>.</i></div>';
+    });
+    at(3500, announce);
+    VC_SCORE_ROWS.forEach((_, i) => at(5200 + i * 500, () => el.querySelectorAll('.hr-row')[i]?.classList.add('in')));
+    at(5200 + VC_SCORE_ROWS.length * 500 + 400, finish);
+  }
+
   function tick() {
+    const prevOver = G.state?.phase === 'over';
     if (G.mode !== 'online') E.runComputers(G.state);
     save();
     render();
+    if (G.state.phase === 'over') maybeShowVictory(prevOver);
   }
 
   function buildUiAfterAction(week, step) {
@@ -1742,6 +1889,9 @@
   }
 
   function renderOver() {
+    if (G.state.phase === 'over' && !G.revealed && !document.querySelector('.vc-finals-reveal')) {
+      return '<div class="vc-finals-wait"><p class="hint muted">Season complete…</p></div>';
+    }
     const ranked = G.state.result.ranked;
     const humanIx = ranked.findIndex((r) => !G.state.players[r.seat]?.ai);
     const you = humanIx >= 0 ? ranked[humanIx] : null;
@@ -1759,6 +1909,7 @@
         const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '';
         return `<li><span class="vc-finals-rank">${medal || `${i + 1}.`}</span> ${esc(r.name)} — <b>${rec(r)}</b></li>`;
       }).join('')}</ol>
+      <button type="button" class="btn ghost sm" data-act="finals-replay">🏆 See who won</button>
       <button type="button" class="btn big" data-act="again">New season</button>
     </div>`;
   }
@@ -1997,6 +2148,8 @@
     if (home) home.onclick = async () => { if (await askLeaveSetup()) showSetup(); };
     const again = app.querySelector('[data-act="again"]');
     if (again) again.onclick = () => showSetup();
+    const finalsReplay = app.querySelector('[data-act="finals-replay"]');
+    if (finalsReplay) finalsReplay.onclick = () => showGameOver(true);
   }
 
   /** Each local game has its own ?local=id URL so refresh reopens this season. */
@@ -2180,10 +2333,12 @@
       if (!G || G.mode !== 'online') return;
       Object.assign(G, { version: v.version, status: v.status, result: v.result, deadline: v.deadline || null });
       if (v.now) G.skew = v.now - Date.now();
+      const prevOver = G.state?.phase === 'over';
       if (v.state) G.state = v.state;
       playUi = { main: null, gear: null };
       resetBuildUiWeek(G.state.week);
       render();
+      if (G.state.phase === 'over') maybeShowVictory(prevOver);
       if (G.gmode === 'quick' && G.status === 'active') Online.tickClock();
     },
   }) : null;

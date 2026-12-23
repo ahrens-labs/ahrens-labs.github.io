@@ -308,6 +308,7 @@
       if (!r.ok) break;
     }
     onHumanTurnAgain();
+    if (G.state.phase === 'over') maybeShowVictory(false);
   }
 
   function isAiTask() {
@@ -358,7 +359,11 @@
       }
       save();
       render();
-      if (G.state.phase === 'over') return;
+      if (G.state.phase === 'over') {
+        cancelAi();
+        maybeShowVictory(false);
+        return;
+      }
       if (!G.state.players[G.state.turnSeat]?.ai) {
         onHumanTurnAgain();
         return;
@@ -387,7 +392,12 @@
 
   function turnBannerHtml() {
     const s = G.state;
-    if (s.phase === 'over') return '';
+    if (s.phase === 'over') {
+      if (!G.revealed) return '';
+      const win = s.players[s.winner];
+      const fac = F.byId[win?.factionId];
+      return `<div class="banner mv-banner mine"><div class="b-who">${fac?.icon || '🏆'} ${esc(win?.name || 'Winner')} claims the vale</div><div class="b-phase"><button type="button" class="btn sm" data-act="scorecard">🏆 See who won</button></div></div>`;
+    }
     const turn = activeTurnSeat();
     const tp = s.players[turn];
     const turnFac = F.byId[tp?.factionId];
@@ -435,6 +445,177 @@
     });
   }
 
+  function playKind() {
+    if (G?.mode === 'online') return 'online';
+    const humans = G?.state?.players?.filter((p) => p && !p.ai).length || 0;
+    return humans > 1 ? 'local' : 'ai';
+  }
+
+  function playerStatRow(s, seat) {
+    const p = s.players[seat];
+    const amounts = R ? R.amounts(p) : { wood: 0, stone: 0, gold: 0 };
+    return {
+      glory: p.glory || 0,
+      tiles: s.tiles.filter((t) => t.owner === seat).length,
+      warriors: s.tiles.filter((t) => t.piece && t.piece.seat === seat && (t.piece.kind === 'warrior' || t.piece.kind === 'herald')).length,
+      wood: amounts.wood || 0,
+      stone: amounts.stone || 0,
+      gold: amounts.gold || 0,
+    };
+  }
+
+  function gloryRanking(s) {
+    const sc = s.players.map((_, i) => playerStatRow(s, i));
+    return s.players.map((_, i) => i).sort((a, b) => sc[b].glory - sc[a].glory || sc[b].tiles - sc[a].tiles || a - b);
+  }
+
+  const MV_SCORE_ROWS = [
+    ['✨ Glory', 'glory'],
+    ['🗺️ Territory', 'tiles'],
+    ['⚔️ Warriors', 'warriors'],
+    ['🪵 Wood', 'wood'],
+    ['🪨 Stone', 'stone'],
+    ['🪙 Gold', 'gold'],
+  ];
+
+  function confetti() {
+    const box = document.createElement('div');
+    box.className = 'confetti';
+    const bits = ['✨', '🏆', '⚔️', '🐉', '🦄', '🧚', '🏰'];
+    for (let i = 0; i < 40; i++) {
+      const sp = document.createElement('span');
+      sp.textContent = bits[i % bits.length];
+      sp.style.left = `${Math.random() * 100}%`;
+      sp.style.animationDelay = `${Math.random() * 0.8}s`;
+      box.appendChild(sp);
+    }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 3200);
+  }
+
+  function maybeShowVictory(instant) {
+    if (!G?.state || G.state.phase !== 'over') return;
+    if (document.querySelector('.mv-reveal')) return;
+    showGameOver(instant);
+  }
+
+  function showGameOver(instant) {
+    const s = G.state;
+    const n = s.players.length;
+    const order = gloryRanking(s);
+    const sc = s.players.map((_, i) => playerStatRow(s, i));
+    const w = E.winner(s);
+    const topGlory = sc[order[0]].glory;
+    const tied = order.filter((i) => sc[i].glory === topGlory);
+    const tie = tied.length > 1;
+    const kind = playKind();
+    let head;
+    if (tie) head = '🤝 A tie for the vale!';
+    else if (kind === 'ai' && order[0] === viewerSeat()) head = '🏆 You claim Mythvale!';
+    else if (kind === 'ai') head = `🏆 ${esc(s.players[order[0]].name)} wins!`;
+    else head = `🏆 ${esc(s.players[order[0]].name)} claims the vale!`;
+    const second = n > 1 ? sc[order[1]].glory : topGlory;
+    const margin = topGlory - second;
+    const sub = tie
+      ? 'Same Glory — count territory and stock for bragging rights.'
+      : margin === 0 ? 'Level on Glory — won on territory!'
+        : margin <= 3 ? `By just ${margin} Glory!` : `By ${margin} Glory.`;
+    const place = (i) => 1 + sc.filter((x) => x.glory > sc[i].glory || (x.glory === sc[i].glory && x.tiles > sc[i].tiles)).length;
+    const lead = (k, i) => {
+      const vals = sc.map((x) => x[k]);
+      const best = Math.max(...vals);
+      return vals[i] === best && vals.filter((x) => x === best).length === 1;
+    };
+    const side = (i) => {
+      const fac = F.byId[s.players[i].factionId];
+      const pc = fac?.color || '#6b3fa8';
+      return `<div class="hr-side" style="--pc:${pc}"><span class="hr-crown">👑</span><span class="hr-sign">${fac?.icon || '⚔️'}</span><b class="hr-name">${esc(s.players[i].name)}</b><span class="hr-total">?</span><small class="hr-place">${esc(fac?.name || '')}</small></div>`;
+    };
+    document.querySelectorAll('.mv-reveal').forEach((x) => x.remove());
+    const el = document.createElement('div');
+    el.className = 'mv-reveal';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'Final results');
+    el.innerHTML = `<div class="hr-rays"></div><div class="hr-stage">
+        <div class="hr-title">✨ Mythvale</div>
+        <div class="hr-shops n${n}">${s.players.map((_, i) => side(i)).join('')}</div>
+        <div class="hr-verdict" aria-live="polite"></div>
+        <div class="hr-sub"></div>
+        <div class="hr-rows" style="--n:${n}"></div>
+        <div class="hr-actions"><button class="btn" data-rv="close">🗺️ See the map</button>
+        <button class="btn" data-rv="again">✨ New match</button>
+        <a class="btn ghost" href="/"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""> Game lobby</a></div>
+      </div><button class="hr-skip" type="button" data-rv="skip">Skip ▸</button>`;
+    document.body.appendChild(el);
+    const timers = [];
+    const at = (ms, fn) => timers.push(setTimeout(fn, ms));
+    const sides = [...el.querySelectorAll('.hr-side')];
+    let announced = false;
+    let decided = false;
+    const winSeat = tie ? -1 : order[0];
+    const announce = () => {
+      if (announced) return;
+      announced = true;
+      el.classList.remove('suspense');
+      el.classList.add('announced');
+      sides.forEach((x, i) => x.classList.add(tie ? (place(i) === 1 ? 'tie' : 'lose') : i === winSeat ? 'win' : 'lose'));
+      el.querySelector('.hr-verdict').innerHTML = `<div class="hr-head">${head}</div>`;
+      el.querySelectorAll('.hr-total').forEach((t, i) => (t.textContent = String(sc[i].glory)));
+      el.querySelectorAll('.hr-place').forEach((t, i) => {
+        const ord = ['1st', '2nd', '3rd', '4th'][place(i) - 1] || `${place(i)}th`;
+        t.textContent = `${ord} · ${sc[i].tiles} hexes`;
+      });
+      el.querySelector('.hr-sub').textContent = sub;
+      el.querySelector('.hr-rows').innerHTML = MV_SCORE_ROWS.map(([label, k]) =>
+        `<div class="hr-row"><small>${label}</small>${sc.map((x, i) =>
+          `<span class="${lead(k, i) ? 'lead' : ''}" style="--pc:${F.byId[s.players[i].factionId]?.color || '#6b3fa8'}">${x[k]}</span>`).join('')}</div>`).join('');
+      const happy = tie || kind !== 'ai' || winSeat === viewerSeat();
+      if (!instant && happy) confetti();
+    };
+    const finish = () => {
+      if (decided) return;
+      decided = true;
+      timers.forEach(clearTimeout);
+      announce();
+      el.querySelectorAll('.hr-row').forEach((r) => r.classList.add('in'));
+      el.classList.add('decided');
+      if (G) G.revealed = true;
+      save();
+    };
+    const close = () => {
+      timers.forEach(clearTimeout);
+      document.removeEventListener('keydown', onKey);
+      el.remove();
+      render();
+    };
+    const onKey = (e) => {
+      if (e.key !== 'Escape' && e.key !== 'Enter' && e.key !== ' ') return;
+      if (e.target.closest && e.target.closest('[data-rv], a')) return;
+      e.preventDefault();
+      if (decided) close();
+      else finish();
+    };
+    document.addEventListener('keydown', onKey);
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-rv]');
+      if (b && b.dataset.rv === 'close') return close();
+      if (b && b.dataset.rv === 'again') {
+        close();
+        return showSetup();
+      }
+      if (!decided) finish();
+    });
+    if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();
+    at(1300, () => {
+      el.classList.add('suspense');
+      el.querySelector('.hr-verdict').innerHTML = '<div class="hr-drum">The vale counts Glory<i>.</i><i>.</i><i>.</i></div>';
+    });
+    at(3500, announce);
+    MV_SCORE_ROWS.forEach((_, i) => at(5200 + i * 450, () => el.querySelectorAll('.hr-row')[i]?.classList.add('in')));
+    at(5200 + MV_SCORE_ROWS.length * 450 + 400, finish);
+  }
+
   function act(a) {
     if (G.mode === 'online') {
       if (G.state.phase === 'over' || G.status !== 'active') return false;
@@ -464,6 +645,10 @@
     clearActionTargets();
     save();
     render();
+    if (G.state.phase === 'over') {
+      cancelAi();
+      maybeShowVictory(false);
+    }
     return true;
   }
 
@@ -1658,6 +1843,8 @@
     });
     const aiBtn = app.querySelector('[data-act="ai"]');
     if (aiBtn) aiBtn.onclick = () => { runAiTurnsInstant(); save(); render(); };
+    const scoreBtn = app.querySelector('[data-act="scorecard"]');
+    if (scoreBtn) scoreBtn.onclick = () => showGameOver(true);
     const home = app.querySelector('[data-act="home"]');
     if (home) {
       home.onclick = async () => {
@@ -1915,6 +2102,7 @@
       };
       ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0 };
       render();
+      if (G.state?.phase === 'over') maybeShowVictory(true);
       if (G.status === 'active' && G.gmode === 'quick') Online.tickClock();
     },
     applyView: (v) => {
@@ -1926,9 +2114,11 @@
         deadline: v.deadline || null,
       });
       if (v.now) G.skew = v.now - Date.now();
+      const prevOver = G.state?.phase === 'over';
       if (v.state) G.state = v.state;
       clearActionTargets();
       render();
+      if (G.state.phase === 'over') maybeShowVictory(prevOver);
       if (G.gmode === 'quick' && G.status === 'active') Online.tickClock();
     },
   }) : null;

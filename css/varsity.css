@@ -2466,3 +2466,72 @@ body {
 .vc-status-panel .vc-status-msg { color: var(--ink); }
 .vc-board-sub { color: #3d4f63; }
 .muted-sm { font-size: 0.78rem; opacity: 0.85; }
+
+/* ---------- season finals reveal ---------- */
+@keyframes vc-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 95; overflow: hidden; }
+.confetti span { position: absolute; top: -10%; font-size: 1.5rem; animation: vc-confetti-fall 3s linear both; }
+@keyframes vc-confetti-fall { to { transform: translateY(120vh) rotate(540deg); } }
+
+.vc-finals-reveal {
+  position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 1.2rem; overflow-y: auto; cursor: pointer;
+  background: radial-gradient(circle at 50% 15%, #1a3a66, #0c2240 80%); color: #f4f7fb; animation: vc-fade-in 0.4s ease both;
+}
+.vc-finals-reveal.decided { cursor: default; }
+.vc-finals-reveal .hr-rays {
+  position: absolute; inset: -50%; pointer-events: none; opacity: 0; transition: opacity 0.8s ease;
+  background: repeating-conic-gradient(from 0deg, rgba(232, 185, 35, 0.12) 0 10deg, transparent 10deg 20deg);
+}
+.vc-finals-reveal.announced .hr-rays { opacity: 1; animation: vc-hr-spin 30s linear infinite; }
+@keyframes vc-hr-spin { to { transform: rotate(360deg); } }
+.vc-finals-reveal .hr-stage { position: relative; width: min(840px, 100%); display: grid; gap: 1rem; justify-items: center; text-align: center; }
+.vc-finals-reveal .hr-title {
+  font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: clamp(1.75rem, 5vw, 2.55rem);
+  color: #ffe566; text-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+.vc-finals-reveal .hr-shops { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 0.75rem; width: 100%; }
+.vc-finals-reveal .hr-shops.n2 { --n: 2; } .vc-finals-reveal .hr-shops.n3 { --n: 3; } .vc-finals-reveal .hr-shops.n4 { --n: 4; }
+.vc-finals-reveal .hr-side {
+  position: relative; display: grid; justify-items: center; gap: 0.35rem; padding: 1rem 0.5rem 0.85rem; border-radius: 18px;
+  background: rgba(255, 255, 255, 0.08); box-shadow: 0 0 0 3px var(--pc); transition: transform 0.5s ease, filter 0.5s ease; min-width: 0;
+}
+.vc-finals-reveal .hr-sign-img { background: transparent; box-shadow: none; width: auto; height: auto; }
+.vc-finals-reveal .hr-crest { width: clamp(52px, 11vw, 76px); height: clamp(52px, 11vw, 76px); border-radius: 16px; box-shadow: 0 4px 0 rgba(0,0,0,0.28); }
+.vc-finals-reveal .hr-name { font-weight: 700; font-size: 0.95rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-finals-reveal .hr-total { font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: clamp(1.65rem, 5.5vw, 2.4rem); line-height: 1; }
+.vc-finals-reveal .hr-crown { position: absolute; top: -1.6rem; font-size: 2rem; opacity: 0; }
+.vc-finals-reveal.suspense .hr-side { animation: vc-hr-shake 0.35s ease-in-out infinite; }
+@keyframes vc-hr-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-2deg); } 75% { transform: rotate(2deg); } }
+.vc-finals-reveal.announced .hr-side { animation: none; }
+.vc-finals-reveal .hr-side.win { transform: scale(1.05); box-shadow: 0 0 0 4px var(--gh-accent), 0 0 40px rgba(232, 185, 35, 0.5); }
+.vc-finals-reveal .hr-side.win .hr-total { color: #ffe566; }
+.vc-finals-reveal .hr-side.win .hr-crown { animation: vc-hr-crown 0.7s var(--vc-pop) 0.2s both; }
+@keyframes vc-hr-crown { from { opacity: 0; transform: translateY(-40px) rotate(-18deg); } to { opacity: 1; transform: none; } }
+.vc-finals-reveal .hr-side.lose { transform: scale(0.92); filter: grayscale(0.5) brightness(0.8); }
+.vc-finals-reveal .hr-verdict { min-height: 4rem; display: grid; place-items: center; }
+.vc-finals-reveal .hr-drum { font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: clamp(1.2rem, 4vw, 1.65rem); color: #ffe566; }
+.vc-finals-reveal .hr-drum i { font-style: normal; animation: vc-hr-dot 0.9s ease-in-out infinite; }
+.vc-finals-reveal .hr-drum i:nth-child(2) { animation-delay: 0.15s; }
+.vc-finals-reveal .hr-drum i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes vc-hr-dot { 50% { transform: translateY(-5px); } }
+.vc-finals-reveal .hr-head { font-family: "Lilita One", sans-serif, var(--ahrens-ui-font); font-size: clamp(1.7rem, 5.5vw, 2.75rem); color: #ffe566; line-height: 1.1; }
+.vc-finals-reveal .hr-sub { opacity: 0; transition: opacity 0.5s ease; }
+.vc-finals-reveal.announced .hr-sub { opacity: 0.92; }
+.vc-finals-reveal .hr-rows { display: grid; gap: 0.3rem; width: 100%; }
+.vc-finals-reveal .hr-row {
+  display: grid; grid-template-columns: minmax(7rem, 1.25fr) repeat(var(--n), minmax(0, 1fr)); align-items: center; gap: 0.35rem;
+  padding: 0.32rem 0.55rem; border-radius: 12px; background: rgba(255, 255, 255, 0.08); opacity: 0; transform: translateY(8px);
+  transition: opacity 0.35s ease, transform 0.45s ease;
+}
+.vc-finals-reveal .hr-row.in { opacity: 1; transform: none; }
+.vc-finals-reveal .hr-row small { text-align: left; font-size: 0.86rem; opacity: 0.88; }
+.vc-finals-reveal .hr-row span { font-weight: 700; font-variant-numeric: tabular-nums; border-bottom: 3px solid color-mix(in srgb, var(--pc) 70%, transparent); }
+.vc-finals-reveal .hr-row span.lead { color: #ffe566; }
+.vc-finals-reveal .hr-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.55rem; opacity: 0; pointer-events: none; transition: opacity 0.4s ease 0.45s; }
+.vc-finals-reveal.decided .hr-actions { opacity: 1; pointer-events: auto; }
+.vc-finals-reveal .hr-skip {
+  position: fixed; right: 16px; bottom: 16px; background: rgba(255, 255, 255, 0.1); color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px; padding: 0.4rem 0.9rem; font-weight: 600; cursor: pointer;
+}
+.vc-finals-reveal.decided .hr-skip { display: none; }
+.vc-finals-wait { text-align: center; padding: 2rem 1rem; }
