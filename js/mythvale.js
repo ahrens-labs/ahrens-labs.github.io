@@ -12,8 +12,8 @@
     v: 2,
     cover: '/img/mythvale/cover.webp?v=4',
     mapBg: '/img/mythvale/map-bg.webp?v=2',
-    icon48: '/img/mythvale-favicon-48.png?v=5',
-    icon96: '/img/mythvale-favicon-96.png?v=5',
+    icon48: '/img/mythvale-favicon-48.png?v=6',
+    icon96: '/img/mythvale-favicon-96.png?v=6',
   };
   const HEX_R = 24;
   const TERRAIN_GLYPH = {
@@ -801,7 +801,8 @@
     const ox = -minX + pad;
     const oy = -minY + pad;
 
-    const marchOverlays = [];
+    const marchDestOverlays = [];
+    const warriorSelOverlays = [];
     const hexes = state.tiles.map((tile, i) => {
       const { x, y } = coords[i];
       const cx = x + ox;
@@ -822,14 +823,16 @@
       const isMarchSource = ui.fromId === tile.id && tile.piece && E.isMover(tile.piece);
       const isMarchDest = marchMode && ui.fromId != null && hl.has(tile.id) && ui.fromId !== tile.id;
       const hlClass = hl.has(tile.id) && !isMarchDest && !isMarchSource ? 'hl' : '';
-      if (isMarchSource) {
-        marchOverlays.push(
-          `<polygon class="mv-warrior-sel" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
+      if (isMarchDest) {
+        marchDestOverlays.push(
+          `<polygon class="mv-march-outline" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
         );
       }
-      if (isMarchDest) {
-        marchOverlays.push(
-          `<polygon class="mv-march-outline" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
+      if (isMarchSource) {
+        const pts = hexCorners(cx, cy, HEX_R - 1);
+        warriorSelOverlays.push(
+          `<polygon class="mv-warrior-sel-fill" points="${pts}" pointer-events="none"/>`,
+          `<polygon class="mv-warrior-sel" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
         );
       }
       const cls = [
