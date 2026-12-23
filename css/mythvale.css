@@ -141,6 +141,7 @@ body {
 .mv-hex.ter-wild { fill: #7a6a52 !important; }
 .mv-hex:hover { filter: brightness(1.08); }
 .mv-hex.hl { stroke: var(--mv-accent) !important; stroke-width: 3.5 !important; filter: brightness(1.12); }
+.mv-hex.hl-march { stroke: #ffe566 !important; stroke-width: 4 !important; filter: brightness(1.14); }
 .mv-hex.sel { stroke: #fff !important; stroke-width: 4 !important; }
 .mv-hex.neutral { stroke-dasharray: 6 4; stroke-linecap: round; opacity: 0.92; }
 .mv-hex.owned { paint-order: stroke fill; }

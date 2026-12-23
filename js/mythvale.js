@@ -127,7 +127,7 @@
   }
 
   let G = null;
-  let ui = { tool: null, fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0 };
+  let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0 };
   let setup = {
     mode: 'ai',
     rivalCount: 1,
@@ -219,7 +219,7 @@
       return false;
     }
     G.moved = true;
-    ui = { tool: null, fromId: null, swapA: null, cardId: null, rulesOpen: ui.rulesOpen, setupPreviewSeat: ui.setupPreviewSeat };
+    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: ui.rulesOpen, setupPreviewSeat: ui.setupPreviewSeat };
     runAiTurns();
     save();
     render();
@@ -245,7 +245,7 @@
     summary: 'Vale cards dealt at dawn. Act on the map, then close turn to score Glory.',
     steps: [
       { key: 'omen', title: 'Dawn', lead: 'Powers refreshed; cards drawn.' },
-      { key: 'act', title: 'On the map', lead: 'Drag warriors to march; tap to gather, muster, or play cards.' },
+      { key: 'act', title: 'On the map', lead: 'March and Muster buttons; Chop / Quarry / Prospect for materials; play Vale cards.' },
       { key: 'ledger', title: 'Close turn', lead: 'Tally Glory for your people.' },
     ],
   };
@@ -662,7 +662,7 @@
       cardPlayHighlights(state, seat, hl);
       return hl;
     }
-    const marchFrom = sel != null && (!ui.tool || ui.tool === 'march');
+    const marchFrom = sel != null && ui.tool === 'march';
     if (marchFrom) {
       hl.add(sel);
       const from = state.tiles[sel];
@@ -774,10 +774,13 @@
           : `${state.players[owner]?.name || 'Rival'} (${fac?.name || ''})`;
       const stroke = 'rgba(28, 18, 38, 0.52)';
       const strokeW = 1.5;
+      const marchMode = ui.tool === 'march';
+      const isMarchDest = marchMode && hl.has(tile.id) && ui.fromId !== tile.id;
+      const hlClass = hl.has(tile.id) ? (isMarchDest ? 'hl hl-march' : 'hl') : '';
       const cls = [
         'mv-hex',
         `ter-${tile.terrain}`,
-        hl.has(tile.id) ? 'hl' : '',
+        hlClass,
         ui.fromId === tile.id ? 'sel' : '',
         isOwned ? (isMine ? 'owned own-mine' : 'owned own-rival') : 'neutral',
       ].filter(Boolean).join(' ');
@@ -888,16 +891,11 @@
     }
     const p = s.players[seat];
     if (p?.ai) return 'Computer is thinking…';
-    if (!ui.tool && !ui.cardId) {
-      if (ui.fromId != null) return 'Tap a highlighted hex — or <b>drag</b> your warrior there — to march (1+ AP by terrain).';
-      return '<b>Drag</b> warriors to march · tap warriors on forests/mountains/special sites to <b>gather</b> · tap empty owned hexes beside your forces to <b>muster</b>. Use tools above the map for build & powers.';
+    if (ui.tool === 'march' && !ui.cardId) {
+      if (ui.fromId != null) return 'Yellow outlines = legal marches. Tap a highlighted hex (1+ AP by terrain). You can also drag the warrior.';
+      return '<b>March</b>: tap your warrior — yellow outlines show where it can go — then tap a destination.';
     }
-    if (ui.tool === 'muster') return 'Muster <b>(1+ AP)</b>: empty <b>owned</b> hex next to your warriors. +1 AP on mountain or wild (Goblins: no extra on wild). See Rules → Muster costs.';
-    if (ui.tool === 'march') {
-      return ui.fromId == null
-        ? 'March mode: tap one of your warriors, then a destination.'
-        : 'Tap a highlighted hex to march.';
-    }
+    if (ui.tool === 'muster') return 'Muster <b>(1+ AP)</b>: tap a <b>highlighted</b> empty owned hex next to your warriors. +1 AP on mountain or wild (Goblins: no extra on wild). See Rules → Muster costs.';
     if (ui.tool === 'build') return 'Build <b>(2 AP + 1 Wood, Stone, Gold each)</b>: empty owned hex next to your forces, right terrain. See Rules.';
     if (ui.tool === 'gather_wood') {
       return 'Chop <b>(1 AP)</b> → <b>Wood</b>: tap a highlighted hex — your warrior on <b>forest you own</b> (Goblins: wild).';
@@ -944,53 +942,6 @@
     }
     if (ui.tool) return `Using <b>${esc(ui.tool.replace(/_/g, ' '))}</b> — tap a highlighted hex.`;
     return 'Play Vale cards below or act on the map. <b>Close turn</b> when finished (toolbar above map).';
-  }
-
-  function tryGatherOnTile(state, seat, tileId) {
-    const legal = E.gatherTypesLegalOnTile(state, seat, tileId);
-    if (legal.length === 1) {
-      act({ t: legal[0], tileId });
-      return true;
-    }
-    if (legal.length > 1) {
-      toast('Several gathers work here — choose <b>Chop</b>, <b>Quarry</b>, or <b>Prospect</b> above.');
-      return true;
-    }
-    return false;
-  }
-
-  function directMapAction(tileId) {
-    const seat = playSeat();
-    const s = G.state;
-    const tile = s.tiles[tileId];
-
-    if (ui.fromId != null && tileId !== ui.fromId) {
-      if (E.legal(s, seat, { t: 'march', fromId: ui.fromId, toId: tileId })) {
-        act({ t: 'march', fromId: ui.fromId, toId: tileId });
-        return;
-      }
-    }
-
-    if (tile.piece && E.isMover(tile.piece) && tile.piece.seat === seat) {
-      if (tryGatherOnTile(s, seat, tileId)) return;
-      ui.fromId = tileId;
-      render();
-      return;
-    }
-
-    if (ui.fromId != null && tileId === ui.fromId) {
-      ui.fromId = null;
-      render();
-      return;
-    }
-
-    if (E.legal(s, seat, { t: 'muster', tileId })) {
-      act({ t: 'muster', tileId });
-      return;
-    }
-    if (ui.tool === 'build' && E.legal(s, seat, { t: 'build', tileId })) {
-      act({ t: 'build', tileId });
-    }
   }
 
   function stockLabel(seat, s) {
@@ -1082,8 +1033,26 @@
       return;
     }
 
-    if (!ui.tool) {
-      directMapAction(tileId);
+    if (ui.tool === 'march') {
+      if (ui.fromId != null && tileId !== ui.fromId) {
+        if (E.legal(G.state, seat, { t: 'march', fromId: ui.fromId, toId: tileId })) {
+          act({ t: 'march', fromId: ui.fromId, toId: tileId });
+        } else {
+          toast('That hex is not a legal march from here.');
+        }
+        return;
+      }
+      if (tile.piece && E.isMover(tile.piece) && tile.piece.seat === seat) {
+        ui.fromId = tileId;
+        render();
+        return;
+      }
+      if (ui.fromId != null && tileId === ui.fromId) {
+        ui.fromId = null;
+        render();
+        return;
+      }
+      toast('Tap one of your warriors to see march destinations (yellow outlines).');
       return;
     }
 
@@ -1121,18 +1090,12 @@
       return;
     }
 
-    if (ui.tool === 'march') {
-      if (ui.fromId == null) {
-        if (tile.piece && E.isMover(tile.piece) && tile.piece.seat === seat) ui.fromId = tileId;
-        else toast('Select one of your warriors first.');
+    if (ui.tool === 'muster') {
+      if (!E.legal(G.state, seat, { t: 'muster', tileId })) {
+        toast('Tap a highlighted empty owned hex beside your warriors.');
         render();
         return;
       }
-      act({ t: 'march', fromId: ui.fromId, toId: tileId });
-      return;
-    }
-
-    if (ui.tool === 'muster') {
       act({ t: 'muster', tileId });
       return;
     }
@@ -1218,7 +1181,7 @@
     const waitAi = p && p.ai && s.phase !== 'over';
     const specials = s.phase === 'over' ? [] : specialButtons(seat, s);
     if (['gather_wood', 'gather_stone', 'gather_gold'].includes(ui.tool) && !E.anyLegalGather(s, seat, ui.tool)) {
-      ui.tool = null;
+      ui.tool = 'march';
     }
 
     const mobDirs = (ui.tool === 'mob_shift' && ui.fromId != null && s.phase !== 'over' && !waitAi)
@@ -1228,11 +1191,12 @@
 
     const gatherBar = (s.phase === 'over' || waitAi) ? '' : gatherToolbarHtml(seat, s);
     const mapToolbar = (s.phase === 'over' || waitAi) ? '' : `<div class="mv-map-toolbar panel">
-      <p class="mv-map-toolbar-hint">Drag warriors to march · tap your warrior on resource hexes to gather when only one applies</p>
+      <p class="mv-map-toolbar-hint"><b>March</b> or <b>Muster</b> · press <b>Chop / Quarry / Prospect</b> then tap the highlighted resource hex</p>
       ${gatherBar}
       <div class="mv-map-toolbar-row">
         <div class="mv-actions">
-          <button type="button" class="btn sm ghost${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster" title="Highlight muster hexes">Muster mode</button>
+          <button type="button" class="btn sm${ui.tool === 'march' ? ' on' : ''}" data-tool="march" title="Select warrior, then yellow hexes to march">March</button>
+          <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster" title="Highlight legal muster hexes">Muster</button>
           ${E.STRUCTURE_BY_FACTION[p?.factionId] ? (() => {
         const br = R ? R.costHtml(R.buildCost(), R.amounts(p)) : '';
         return `<button type="button" class="btn sm mv-build-btn${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build <span class="mv-build-cost">2 AP ${br}</span></button>`;
@@ -1287,7 +1251,7 @@
       <div class="mv-map-stack">
         <div class="mv-board-wrap" style="--mv-map-bg:url('${ART.mapBg}')">
           ${mapToolbar}
-          <p class="mv-map-caption">Colored borders = ownership. Drag your warriors to march; tap to gather or muster.</p>
+          <p class="mv-map-caption">Colored borders = ownership. Use <b>March</b> / <b>Muster</b> above; materials need Chop / Quarry / Prospect.</p>
           ${renderBoardSvg(s, seat)}
         </div>
         ${turnBoard}
@@ -1325,10 +1289,7 @@
       return el ? Number(el.dataset.tile) : null;
     };
     board.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || ui.tool === 'playCard') return;
-      if (ui.tool && !['march', 'muster', 'build', 'gather_wood', 'gather_stone', 'gather_gold'].includes(ui.tool)) {
-        return;
-      }
+      if (e.button !== 0 || ui.tool === 'playCard' || ui.tool !== 'march') return;
       const tileId = tileFromEvent(e);
       if (tileId == null) return;
       const tile = G.state.tiles[tileId];
@@ -1379,7 +1340,8 @@
     }
     app.querySelectorAll('[data-tool]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        ui.tool = btn.dataset.tool || null;
+        const t = btn.dataset.tool;
+        ui.tool = t === '' || t == null ? 'march' : t;
         ui.fromId = null;
         ui.swapA = null;
         ui.cardId = null;
@@ -1510,7 +1472,7 @@
       toast('Each player needs a different people.');
       return;
     }
-    ui = { tool: null, fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: ui.setupPreviewSeat || 0 };
+    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: ui.setupPreviewSeat || 0 };
     G = { mode: 'local', gid: newId(), state: E.newGame({ players }), moved: false };
     runAiTurns();
     save();
@@ -1526,7 +1488,7 @@
       state: data.state,
       moved: data.moved !== false,
     };
-    ui = { tool: null, fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0 };
+    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0 };
     save();
     syncGameUrl();
     runAiTurns();
@@ -1550,7 +1512,7 @@
     G = null;
     syncGameUrl();
     const prevPreview = ui.setupPreviewSeat || 0;
-    ui = { tool: null, fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: prevPreview };
+    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: prevPreview };
     const saved = loadSave();
     const canResume = !!saved;
     const mode = ['ai', 'local', 'online'].includes(setup.mode) ? setup.mode : 'ai';
