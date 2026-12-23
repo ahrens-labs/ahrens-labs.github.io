@@ -141,7 +141,7 @@
   }
 
   let G = null;
-  let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, aiNote: null, yourTurnFlash: false, battleModal: false, lastBattleModalKey: '', scrollToMap: false };
+  let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, rosterPeekSeat: null, aiNote: null, yourTurnFlash: false, battleModal: false, lastBattleModalKey: '', scrollToMap: false };
 
   const ai = { timer: null, pending: false, token: 0, thinkAt: 0 };
   let lastTurnFlashKey = '';
@@ -1873,20 +1873,38 @@
     });
   }
 
-  function rosterHtml() {
+  function rosterHtml(viewer) {
     return G.state.players.map((p, i) => {
       const fac = F.byId[p.factionId];
       const tgt = E.gloryTarget(i, G.state);
       const pct = Math.min(100, Math.round((p.glory / tgt) * 100));
       const on = i === G.state.turnSeat && G.state.phase !== 'over' ? ' on' : '';
+      const peek = ui.rosterPeekSeat === i ? ' peek' : '';
+      const you = i === viewer ? ' you' : '';
       const tok = fac && P ? `<img class="mv-seat-token" src="${P.warriorUrl(fac.id)}" alt="" width="22" height="22">` : (fac?.icon || '?');
-      return `<div class="mv-seat${on}" style="--fc:${fac?.color || '#888'}">
+      const label = i === viewer ? `${esc(p.name)} (you)` : esc(p.name);
+      const hint = i === viewer ? 'Your rules are above' : `Show ${esc(fac?.name || 'people')} rules below`;
+      return `<button type="button" class="mv-seat${on}${peek}${you}" style="--fc:${fac?.color || '#888'}" data-roster-seat="${i}" aria-pressed="${ui.rosterPeekSeat === i ? 'true' : 'false'}" title="${hint}">
         <span class="mv-seat-icon">${tok}</span>
-        <span>${esc(p.name)}</span>
+        <span class="mv-seat-name">${label}</span>
         <span class="glory-bar" title="${p.glory}/${tgt} Glory"><i style="width:${pct}%"></i></span>
         <b>${p.glory}</b>
-      </div>`;
+      </button>`;
     }).join('');
+  }
+
+  function rosterRivalRulesHtml(viewer) {
+    const seat = ui.rosterPeekSeat;
+    if (seat == null || seat === viewer || !G.state.players[seat]) return '';
+    const p = G.state.players[seat];
+    const fac = F.byId[p.factionId];
+    return `<div class="mv-faction-card mv-rival-rules" style="--fc:${fac?.color || '#888'}">
+      <div class="mv-faction-card-head">
+        <h3>${fac?.icon || ''} ${esc(p.name)} — ${esc(fac?.name || 'People')}</h3>
+        <button type="button" class="btn sm ghost" data-roster-close aria-label="Hide rival rules">Close</button>
+      </div>
+      ${factionCard(seat)}
+    </div>`;
   }
 
   function phaseBlurb(seat) {
@@ -2281,7 +2299,12 @@
           <div class="mv-faction-card-head"><h3>Your people</h3><button type="button" class="btn sm ghost" data-open-rules>Your powers</button></div>
           ${factionCard(viewer)}
         </div>
-        <div class="mv-faction-card"><h3>Standings</h3><div class="mv-roster">${rosterHtml()}</div></div>
+        <div class="mv-faction-card mv-standings-card">
+          <h3>Standings</h3>
+          <p class="hint mv-roster-hint">Tap a rival to see their scoring rules below.</p>
+          <div class="mv-roster">${rosterHtml(viewer)}</div>
+        </div>
+        ${rosterRivalRulesHtml(viewer)}
       </div>
     </div></div>${rulesModalHtml(viewer)}${recapModalHtml()}`;
   }
@@ -2439,6 +2462,24 @@
     if (openRules) openRules.onclick = () => { ui.rulesOpen = true; render(); };
     const openRecap = app.querySelector('[data-open-recap]');
     if (openRecap) openRecap.onclick = () => { ui.recapOpen = true; render(); };
+    app.querySelectorAll('[data-roster-seat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const seat = Number(btn.dataset.rosterSeat);
+        const viewer = viewerSeat();
+        if (seat === viewer) ui.rosterPeekSeat = null;
+        else ui.rosterPeekSeat = ui.rosterPeekSeat === seat ? null : seat;
+        render();
+        if (ui.rosterPeekSeat != null) {
+          requestAnimationFrame(() => app.querySelector('.mv-rival-rules')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+        }
+      });
+    });
+    app.querySelectorAll('[data-roster-close]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ui.rosterPeekSeat = null;
+        render();
+      });
+    });
     app.querySelectorAll('.mv-modal-overlay').forEach((overlay) => {
       overlay.addEventListener('click', (e) => {
         if (e.target !== overlay) return;
@@ -2534,7 +2575,7 @@
       toast('Each player needs a different people.');
       return;
     }
-    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: ui.setupPreviewSeat || 0, aiNote: null, yourTurnFlash: false };
+    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: ui.setupPreviewSeat || 0, rosterPeekSeat: null, aiNote: null, yourTurnFlash: false };
     cancelAi();
     G = { mode: 'local', gid: newId(), state: E.newGame({ players }), moved: false };
     save();
@@ -2550,7 +2591,7 @@
       state: data.state,
       moved: data.moved !== false,
     };
-    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, aiNote: null, yourTurnFlash: false };
+    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, rosterPeekSeat: null, aiNote: null, yourTurnFlash: false };
     cancelAi();
     save();
     syncGameUrl();
@@ -2576,7 +2617,7 @@
     G = null;
     syncGameUrl();
     const prevPreview = ui.setupPreviewSeat || 0;
-    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: prevPreview, aiNote: null, yourTurnFlash: false };
+    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: prevPreview, rosterPeekSeat: null, aiNote: null, yourTurnFlash: false };
     const saved = loadSave();
     const canResume = !!saved;
     const mode = ['ai', 'local', 'online'].includes(setup.mode) ? setup.mode : 'ai';
@@ -2692,7 +2733,7 @@
         state: v.state,
         moved: true,
       };
-      ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0 };
+      ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, rosterPeekSeat: null };
       render();
       if (G.state?.phase === 'over') maybeShowVictory(true);
       if (G.status === 'active' && G.gmode === 'quick') Online.tickClock();

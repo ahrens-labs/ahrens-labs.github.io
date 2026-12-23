@@ -565,11 +565,23 @@ body {
 .hint { font-size: 0.82rem; opacity: 0.8; margin: 0.35rem 0; }
 
 .mv-roster { display: grid; gap: 6px; }
-.mv-seat {
-  display: flex; align-items: center; gap: 8px; padding: 0.45rem 0.6rem; border-radius: 10px;
-  background: rgba(255,255,255,0.5); font-size: 0.88rem;
+.mv-roster-hint { margin: 0 0 0.35rem !important; }
+.mv-standings-card { margin-bottom: 0; }
+.mv-rival-rules {
+  margin-top: 0.5rem;
+  border-top: 3px solid var(--fc, var(--mv-accent));
+  background: color-mix(in srgb, var(--fc, #c9a227) 10%, rgba(255, 248, 232, 0.92));
 }
+button.mv-seat {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 0.45rem 0.6rem; border-radius: 10px;
+  background: rgba(255,255,255,0.5); font-size: 0.88rem; border: none; font: inherit; color: inherit;
+  cursor: pointer; text-align: left;
+}
+button.mv-seat:hover { background: rgba(255,248,232,0.85); }
 .mv-seat.on { box-shadow: inset 0 0 0 2px var(--mv-accent); background: rgba(255,248,232,0.95); }
+.mv-seat.peek { box-shadow: inset 0 0 0 2px var(--fc, var(--mv-accent)); background: color-mix(in srgb, var(--fc, #c9a227) 14%, #fff8e8); }
+.mv-seat.you { opacity: 0.92; cursor: default; }
+.mv-seat-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mv-seat .glory-bar {
   flex: 1; height: 8px; border-radius: 6px; background: rgba(0,0,0,0.1); overflow: hidden;
 }
