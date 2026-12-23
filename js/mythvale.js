@@ -141,7 +141,7 @@
   }
 
   let G = null;
-  let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, aiNote: null, yourTurnFlash: false, battleModal: false };
+  let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, aiNote: null, yourTurnFlash: false, battleModal: false, lastBattleModalKey: '' };
 
   const ai = { timer: null, pending: false, token: 0, thinkAt: 0 };
   let lastTurnFlashKey = '';
@@ -300,6 +300,8 @@
     cancelAi();
     if (!G?.state) return;
     let guard = 0;
+    let viewerBattle = null;
+    let viewerNeedsAdvance = false;
     while (G.state.phase !== 'over' && guard < 2000) {
       guard += 1;
       const seat = G.state.turnSeat;
@@ -309,10 +311,25 @@
       if (!choice) break;
       let r = E.apply(G.state, seat, choice);
       if (!r.ok) break;
+      if (r.battle && battleInvolvesViewer(r.battle)) {
+        viewerBattle = r.battle;
+        viewerNeedsAdvance = !!(r.needsAdvance && r.battle.atk === viewerSeat());
+        break;
+      }
       while (G.state.pendingBattle && G.state.players[seat]?.ai) {
         r = E.apply(G.state, seat, { t: 'battle_resolve', advance: true });
         if (!r.ok) break;
       }
+    }
+    if (viewerBattle) {
+      ui.lastBattleModalKey = battleModalKey(viewerBattle);
+      showBattleModal(viewerBattle, viewerNeedsAdvance, () => afterBattleUiDone(() => {
+        save();
+        if (G.state.phase === 'over') maybeShowVictory(false);
+        else if (isAiTask()) runAiTurnsInstant();
+        else onHumanTurnAgain();
+      }));
+      return;
     }
     onHumanTurnAgain();
     if (G.state.phase === 'over') maybeShowVictory(false);
@@ -362,6 +379,25 @@
       let r = E.apply(G.state, seat, choice);
       if (!r.ok) {
         onHumanTurnAgain();
+        return;
+      }
+      if (r.battle && battleInvolvesViewer(r.battle)) {
+        ui.lastBattleModalKey = battleModalKey(r.battle);
+        const needsAdv = !!(r.needsAdvance && r.battle.atk === viewerSeat());
+        showBattleModal(r.battle, needsAdv, () => afterBattleUiDone(() => {
+          save();
+          render();
+          if (G.state.phase === 'over') {
+            cancelAi();
+            maybeShowVictory(false);
+            return;
+          }
+          if (!G.state.players[G.state.turnSeat]?.ai) {
+            onHumanTurnAgain();
+            return;
+          }
+          scheduleAi();
+        }));
         return;
       }
       while (G.state.pendingBattle && G.state.players[seat]?.ai) {
@@ -651,6 +687,43 @@
     ui.battleModal = false;
   }
 
+  function battleInvolvesViewer(battle) {
+    if (!battle || !G?.state?.players) return false;
+    const v = viewerSeat();
+    return battle.atk === v || battle.def === v;
+  }
+
+  function battleModalKey(battle) {
+    if (!battle) return '';
+    return `${battle.fromId}:${battle.tileId}:${battle.aDie}:${battle.dDie ?? ''}:${battle.atk}:${battle.def}:${battle.won ? 1 : 0}`;
+  }
+
+  function resolvePendingBattleForAi() {
+    const pb = G.state?.pendingBattle;
+    if (!pb || !G.state.players[pb.atk]?.ai) return;
+    E.apply(G.state, pb.atk, { t: 'battle_resolve', advance: true });
+  }
+
+  function afterBattleUiDone(onDone) {
+    resolvePendingBattleForAi();
+    if (onDone) onDone();
+  }
+
+  function maybeShowBattleFromState(prevBattle) {
+    const b = G?.state?.lastBattle;
+    if (!b || !battleInvolvesViewer(b) || ui.battleModal) return;
+    const key = battleModalKey(b);
+    if (key === ui.lastBattleModalKey) return;
+    if (prevBattle && battleModalKey(prevBattle) === key) return;
+    ui.lastBattleModalKey = key;
+    const pb = G.state.pendingBattle;
+    const needsAdv = !!(pb && pb.atk === viewerSeat());
+    showBattleModal(b, needsAdv, () => afterBattleUiDone(() => {
+      save();
+      render();
+    }));
+  }
+
   function d6Track(die, highlight) {
     return Array.from({ length: 6 }, (_, i) => {
       const n = i + 1;
@@ -671,11 +744,21 @@
       return;
     }
     const st = G.state;
+    const v = viewerSeat();
+    const role = battle.atk === v ? 'atk' : battle.def === v ? 'def' : 'watch';
     const atkN = esc(st.players[battle.atk]?.name || 'Attacker');
     const defN = esc(st.players[battle.def]?.name || 'Defender');
     const structure = battle.kind === 'structure';
     const won = !!battle.won;
     const title = structure ? 'Assault on a structure' : 'Clash of warriors';
+    const lead = role === 'def'
+      ? `<p class="mv-roll-lead"><b>${atkN}</b> attacks your forces — <b>${defN}</b> defends.</p>`
+      : `<p class="mv-roll-lead"><b>${atkN}</b> strikes at hex held by <b>${defN}</b>.</p>`;
+    const startLabel = role === 'def' && !structure
+      ? 'See attacker\'s roll'
+      : role === 'def' && structure
+        ? 'See assault roll'
+        : '🎲 Roll dice';
     const defDieLine = structure
       ? `<p class="mv-roll-side">Defenders need <b>${battle.target}</b> — adjacent warriors + shields.</p>`
       : `<p class="mv-roll-side">${defN} rolls <span class="mv-d6-show" id="mv-d6-def">?</span>${battle.dBonus ? ` <small>+${battle.dBonus} from allies &amp; terrain</small>` : ''} = <b id="mv-d6-dsum">?</b></p>`;
@@ -683,7 +766,7 @@
       <div class="panel mv-battle-modal">
         <div class="mv-battle-modal-body">
           <h2 class="display">${title}</h2>
-          <p class="mv-roll-lead"><b>${atkN}</b> strikes at hex held by <b>${defN}</b>.</p>
+          ${lead}
           <div class="mv-roll-dice-row">
             <div class="mv-roll-col">
               <div class="mv-d6" id="mv-d6-atk-wrap"><span id="mv-d6-atk">?</span></div>
@@ -701,43 +784,61 @@
         </div>
         <footer class="mv-battle-modal-foot">
           <div class="btn-row mv-roll-actions" id="mv-roll-actions">
-            <button type="button" class="btn" id="mv-roll-start">🎲 Roll dice</button>
+            <button type="button" class="btn" id="mv-roll-start">${startLabel}</button>
           </div>
         </footer>
       </div>
     </div>`;
     const verdict = root.querySelector('#mv-roll-verdict');
+    const actions = root.querySelector('#mv-roll-actions');
     const startBtn = root.querySelector('#mv-roll-start');
-    let revealed = false;
-    const reveal = () => {
-      if (revealed) return;
-      revealed = true;
-      startBtn.hidden = true;
-      const atkEl = root.querySelector('#mv-d6-atk');
-      const aSum = root.querySelector('#mv-d6-asum');
-      atkEl.textContent = battle.aDie;
-      aSum.textContent = battle.aTotal;
+    const twoStepDef = role === 'def' && !structure;
+    let phase = 0;
+
+    const spinDie = (wrapSel, faceSel, onLand) => {
+      const wrap = root.querySelector(wrapSel);
+      const face = root.querySelector(faceSel);
+      wrap?.classList.add('spin');
+      let ticks = 0;
+      const spin = setInterval(() => {
+        if (face) face.textContent = 1 + Math.floor(Math.random() * 6);
+        ticks += 1;
+        if (ticks > 14) {
+          clearInterval(spin);
+          wrap?.classList.remove('spin');
+          onLand();
+        }
+      }, 70);
+    };
+
+    const revealAttacker = () => {
+      root.querySelector('#mv-d6-atk').textContent = battle.aDie;
+      root.querySelector('#mv-d6-asum').textContent = battle.aTotal;
       root.querySelector('#mv-d6-atk-track').innerHTML = d6Track(battle.aDie, battle.aDie);
-      if (!structure) {
-        root.querySelector('#mv-d6-def-face').textContent = battle.dDie;
-        root.querySelector('#mv-d6-dsum').textContent = battle.dTotal;
-        root.querySelector('#mv-d6-def-track').innerHTML = d6Track(battle.dDie, battle.dDie);
-      }
+    };
+
+    const revealDefender = () => {
+      root.querySelector('#mv-d6-def-face').textContent = battle.dDie;
+      root.querySelector('#mv-d6-dsum').textContent = battle.dTotal;
+      root.querySelector('#mv-d6-def-track').innerHTML = d6Track(battle.dDie, battle.dDie);
+    };
+
+    const showVerdictAndDone = () => {
       verdict.className = `mv-roll-verdict ${won ? 'ok' : 'fail'}`;
       if (structure) {
         verdict.textContent = won ? 'Structure breaks!' : 'Assault repelled';
       } else if (battle.tie) verdict.textContent = 'Tie — defender holds';
+      else if (role === 'def') verdict.textContent = won ? 'They break through!' : 'You hold the hex!';
       else verdict.textContent = won ? 'Attacker wins!' : 'Defender wins';
-      const actions = root.querySelector('#mv-roll-actions');
-      if (needsAdvance && won) {
+      if (needsAdvance && won && battle.atk === v) {
         actions.innerHTML = `<button type="button" class="btn" data-battle-advance="1">Advance onto the hex</button>
           <button type="button" class="btn ghost" data-battle-advance="0">Stay put</button>`;
         actions.querySelectorAll('[data-battle-advance]').forEach((btn) => {
           btn.onclick = () => {
             const advance = btn.dataset.battleAdvance === '1';
             closeBattleModal();
-            const seat = activeTurnSeat();
-            const r = E.apply(G.state, seat, { t: 'battle_resolve', advance });
+            const atkSeat = G.state.pendingBattle?.atk ?? viewerSeat();
+            const r = E.apply(G.state, atkSeat, { t: 'battle_resolve', advance });
             if (!r.ok) toast(esc(r.error || 'Could not resolve.'));
             onDone();
           };
@@ -750,8 +851,42 @@
         };
       }
     };
+
+    const revealAll = () => {
+      revealAttacker();
+      if (!structure) revealDefender();
+      startBtn.hidden = true;
+      showVerdictAndDone();
+    };
+
     startBtn.onclick = () => {
       startBtn.disabled = true;
+      if (twoStepDef && phase === 0) {
+        phase = 1;
+        spinDie('#mv-d6-atk-wrap', '#mv-d6-atk', () => {
+          revealAttacker();
+          startBtn.disabled = false;
+          startBtn.hidden = false;
+          startBtn.textContent = '🎲 Roll your defense';
+          phase = 2;
+        });
+        return;
+      }
+      if (twoStepDef && phase === 2) {
+        startBtn.disabled = true;
+        spinDie('#mv-d6-def-wrap', '#mv-d6-def-face', () => {
+          revealDefender();
+          revealAll();
+        });
+        return;
+      }
+      if (structure && role === 'def') {
+        spinDie('#mv-d6-atk-wrap', '#mv-d6-atk', () => {
+          revealAttacker();
+          revealAll();
+        });
+        return;
+      }
       root.querySelector('#mv-d6-atk-wrap')?.classList.add('spin');
       if (!structure) root.querySelector('#mv-d6-def-wrap')?.classList.add('spin');
       let ticks = 0;
@@ -763,7 +898,7 @@
           clearInterval(spin);
           root.querySelector('#mv-d6-atk-wrap')?.classList.remove('spin');
           root.querySelector('#mv-d6-def-wrap')?.classList.remove('spin');
-          reveal();
+          revealAll();
         }
       }, 70);
     };
@@ -824,6 +959,7 @@
     const r = E.apply(G.state, seat, a);
     if (!r.ok) {
       if (r.battle) {
+        ui.lastBattleModalKey = battleModalKey(r.battle);
         showBattleModal(r.battle, false, () => {
           toast(esc(r.error || 'Battle lost.'));
           finishAct();
@@ -834,7 +970,8 @@
       return false;
     }
     if (r.battle) {
-      showBattleModal(r.battle, r.needsAdvance, () => finishAct());
+      ui.lastBattleModalKey = battleModalKey(r.battle);
+      showBattleModal(r.battle, r.needsAdvance, () => afterBattleUiDone(() => finishAct()));
       return true;
     }
     finishAct();
@@ -2501,9 +2638,11 @@
       });
       if (v.now) G.skew = v.now - Date.now();
       const prevOver = G.state?.phase === 'over';
+      const prevBattle = G.state?.lastBattle;
       if (v.state) G.state = v.state;
       clearActionTargets();
       render();
+      maybeShowBattleFromState(prevBattle);
       if (G.state.phase === 'over') maybeShowVictory(prevOver);
       if (G.gmode === 'quick' && G.status === 'active') Online.tickClock();
     },
