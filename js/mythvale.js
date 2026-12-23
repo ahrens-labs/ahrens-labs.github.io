@@ -1270,7 +1270,7 @@
     summary: 'Vale cards at dawn. Fight for scoring ground, then bank your Ledger.',
     steps: [
       { key: 'omen', title: 'Dawn', lead: 'Powers refreshed; cards drawn.' },
-      { key: 'act', title: 'On the map', lead: 'Spend 5 AP — instant Glory from raids, burns, and battle trophies.' },
+      { key: 'act', title: 'On the map', lead: 'Spend 5 AP — Glory only for rare rival-breaking deeds (hoards, Heralds, upsets).' },
       { key: 'ledger', title: 'End turn', lead: 'Ledger pays for what you still hold; then play passes.' },
     ],
   };
@@ -1288,8 +1288,8 @@
       summary: 'Bless and hold forest; crown a Herald for a burst.',
       steps: [
         { key: 'omen', title: 'Sanctum wake', lead: 'Draw Vale & Wayfarer cards.' },
-        { key: 'act', title: 'Bless & gleam', lead: 'Bless owned forest, gleam, crown Herald (+2).' },
-        { key: 'ledger', title: 'End turn', lead: '+1 per blessed forest you still own (+2 Herald bonus).' },
+        { key: 'act', title: 'Bless & gleam', lead: 'Bless safe forest, gleam, crown Herald (no Glory — rivals hunt it).' },
+        { key: 'ledger', title: 'End turn', lead: '+1 per blessed forest with no foe next door.' },
       ],
     },
     elf: {
@@ -1300,11 +1300,11 @@
       ],
     },
     goblin: {
-      summary: 'Camp on wild hexes for Ledger income; Raid for a quick +1.',
+      summary: 'Camp wild hexes under pressure for Ledger; raid for map control, not Glory.',
       steps: [
         { key: 'omen', title: 'Warren churn', lead: 'Warrens spawn warriors on the wild border.' },
-        { key: 'act', title: 'Mob & raid (5 AP)', lead: 'Raid once (+1), mob shift to contest wild.' },
-        { key: 'ledger', title: 'End turn', lead: '+1 per warrior still on a wild hex.' },
+        { key: 'act', title: 'Mob & raid (5 AP)', lead: 'Mob shift and raid — Glory only if wild camps touch rivals.' },
+        { key: 'ledger', title: 'End turn', lead: '+1 per warrior on wild beside enemy forces.' },
       ],
     },
     phoenix: {
@@ -1350,8 +1350,8 @@
       summary: 'Riddles and obelisk fights now; gold vault on Ledger.',
       steps: [
         { key: 'omen', title: 'Whisper', lead: 'May gain supply from dreams.' },
-        { key: 'act', title: 'Riddle & march', lead: 'Fight by obelisks; trade 3 riddles for +2.' },
-        { key: 'ledger', title: 'End turn', lead: 'Gold treasury (up to +2).' },
+        { key: 'act', title: 'Riddle & march', lead: 'Hunt Heralds and hoards; cash 5 riddles for +3 Glory.' },
+        { key: 'ledger', title: 'End turn', lead: 'No routine Ledger — Glory from rare deeds.' },
       ],
     },
   };
@@ -2159,7 +2159,7 @@
     }
     if (fid === 'sphinx') {
       btns.push({ act: { t: 'prophesy' }, label: `Prophesy ${apTag(1)}` });
-      if ((p.factionState.riddles || 0) >= 3) btns.push({ act: { t: 'riddle_payout' }, label: `Trade 3 riddles → 3 Glory ${apTag(0, true)}` });
+      if ((p.factionState.riddles || 0) >= 5) btns.push({ act: { t: 'riddle_payout' }, label: `Trade 5 riddles → 3 Glory ${apTag(0, true)}` });
     }
     return btns;
   }
@@ -2239,7 +2239,7 @@
       const bc = buildCostCue(s.players[seat]?.factionId);
       return `Build: <b>amber rings</b> = hexes your people may build on (terrain rules). Your structure costs <b>${bc}</b>. See Rules.`;
     }
-    if (ui.tool === 'crown_herald') return 'Crown Herald <b>(2 AP + 1 Wood + 1 Gold)</b>: convert your warrior on <b>blessed forest you own</b> — <b>+2 Glory</b> instantly (+2 more each turn on Ledger while safe).';
+    if (ui.tool === 'crown_herald') return 'Crown Herald <b>(2 AP + 1 Wood + 1 Gold)</b>: convert your warrior on <b>blessed forest you own</b> — strong piece, no Glory (enemies score +2 if they slay it).';
     if (ui.tool === 'gleam_rush') {
       return ui.fromId == null
         ? 'Gleam rush <b>(2 AP)</b>: tap your warrior in forest, then destination up to 2 forest steps away.'
