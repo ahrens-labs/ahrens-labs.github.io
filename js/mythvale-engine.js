@@ -593,12 +593,42 @@
     }
   }
 
-  function adjacentWarriorSupport(state, tile, seat) {
-    if (!tile) return 0;
+  function isBattleSupportWarrior(piece, seat) {
+    return piece?.kind === 'warrior' && piece.seat === seat;
+  }
+
+  /** Friendly warrior supporters for a clash or assault (rules: adjacent hexes around the fight). */
+  function battleWarriorSupport(state, fromTile, toTile, seat, side) {
+    if (!toTile) return 0;
+    const seen = new Set();
     let n = 0;
-    neighbors(tile).forEach((nb) => {
+    const addAround = (center, skipTileIds) => {
+      if (!center) return;
+      const skip = skipTileIds ? new Set(skipTileIds) : null;
+      neighbors(center).forEach((nb) => {
+        const t = tileAt(state, nb.q, nb.r);
+        if (!t || seen.has(t.id) || (skip && skip.has(t.id))) return;
+        if (isBattleSupportWarrior(t.piece, seat)) {
+          seen.add(t.id);
+          n += 1;
+        }
+      });
+    };
+    if (side === 'a') {
+      addAround(toTile, fromTile ? [fromTile.id] : []);
+      addAround(fromTile, []);
+    } else {
+      addAround(toTile, []);
+    }
+    return n;
+  }
+
+  function adjacentEnemyWarriors(state, center, ownerSeat) {
+    if (!center) return 0;
+    let n = 0;
+    neighbors(center).forEach((nb) => {
       const t = tileAt(state, nb.q, nb.r);
-      if (t?.piece?.kind === 'warrior' && t.piece.seat === seat) n += 1;
+      if (t?.piece?.kind === 'warrior' && t.piece.seat !== ownerSeat) n += 1;
     });
     return n;
   }
@@ -606,8 +636,7 @@
   function battleBonusParts(state, attackerSeat, defSeat, fromTile, toTile, side) {
     const lines = [];
     const seat = side === 'a' ? attackerSeat : defSeat;
-    const anchor = side === 'a' ? fromTile : toTile;
-    const sup = adjacentWarriorSupport(state, anchor, seat);
+    const sup = battleWarriorSupport(state, fromTile, toTile, seat, side);
     if (sup > 0) lines.push({ label: 'Adjacent warriors', value: sup });
     if (side === 'd' && toTile.terrain === 'mountain') {
       lines.push({ label: 'Mountain (defender)', value: 1 });
@@ -633,8 +662,8 @@
 
   function structureDefenseParts(state, toTile, defSeat) {
     const lines = [];
-    const sup = adjacentWarriorSupport(state, toTile, defSeat);
-    if (sup > 0) lines.push({ label: 'Adjacent defenders', value: sup });
+    const sup = adjacentEnemyWarriors(state, toTile, defSeat);
+    if (sup > 0) lines.push({ label: 'Adjacent enemy warriors', value: sup });
     const sh = (toTile.piece && toTile.piece.shield) || 0;
     if (sh > 0) lines.push({ label: 'Structure shields', value: sh });
     const total = sup + sh;
