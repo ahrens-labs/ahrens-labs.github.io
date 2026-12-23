@@ -984,7 +984,7 @@
     const fac = F.byId[p?.factionId];
     const guide = TURN_GUIDE[p?.factionId] || DEFAULT_TURN_GUIDE;
     const omen = E.refreshLines(s, seat).join(' · ');
-    const max = s.apMax || s.apLeft || 4;
+    const max = s.apMax || s.apLeft || 5;
     const apChips = Array.from({ length: max }, (_, i) =>
       `<span class="mv-ap-chip${i < s.apLeft ? ' left' : ' spent'}"></span>`).join('');
     const steps = turnLaneSteps(seat, s);
