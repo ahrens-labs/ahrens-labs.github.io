@@ -75,9 +75,11 @@
     troll: 'bridge',
     sphinx: 'obelisk',
   };
+  const UNICORN_GLEAM_MAX_STEPS = 2;
+
   const GLORY_TARGET = {
     dragon: 20,
-    unicorn: 18,
+    unicorn: 20,
     elf: 17,
     goblin: 16,
     phoenix: 18,
@@ -237,7 +239,7 @@
     let wood = 1;
     if (fid === 'elf') wood += 1;
     if (fid === 'goblin' && tile.terrain === 'wild') wood += 1;
-    if (fid === 'unicorn' && tile.markers?.blessing) wood += 2;
+    if (fid === 'unicorn' && tile.markers?.blessing) wood += 1;
     return { wood, stone: 0, gold: 0 };
   }
 
@@ -904,12 +906,12 @@
     const wallet = Res() ? Res().amounts(p) : { wood: 0, stone: 0, gold: 0 };
     let gain = 0;
     if (fid === 'unicorn') {
-      gain = state.tiles.filter((t) => t.owner === seat && t.terrain === 'forest' && t.markers.blessing).length * 2;
+      gain = state.tiles.filter((t) => t.owner === seat && t.terrain === 'forest' && t.markers.blessing).length;
       const heraldTile = state.tiles.find((t) => t.piece?.kind === 'herald' && t.piece.seat === seat);
       if (heraldTile && heraldTile.owner === seat && heraldTile.terrain === 'forest' && heraldTile.markers?.blessing) {
-        gain += 4;
+        gain += 2;
       }
-      gain += Math.floor(wallet.wood / 8);
+      gain += Math.floor(wallet.wood / 10);
     } else if (fid === 'elf') {
       gain = state.tiles.filter((t) => t.piece?.kind === 'structure' && t.piece.subtype === 'outpost' && t.piece.seat === seat).length;
       gain += Math.floor(wallet.wood / 6);
@@ -958,7 +960,7 @@
     if (p.factionId === 'unicorn') {
       const heraldTile = state.tiles.find((t) => t.piece?.kind === 'herald' && t.piece.seat === seat);
       if (heraldTile && heraldTile.owner === seat && heraldTile.terrain === 'forest' && heraldTile.markers?.blessing) {
-        log(state, seat, 'Herald safe in blessed wood — +4 Glory.');
+        log(state, seat, 'Herald safe in blessed wood — +2 Glory.');
       } else if (heraldAlive(state, seat)) {
         log(state, seat, 'Herald survives but earns no bonus (needs blessed forest you own).');
       }
@@ -1754,7 +1756,9 @@
       const fromId = action.fromId != null ? action.fromId : (action.tileIds && action.tileIds[0]);
       const toId = action.toId != null ? action.toId : (action.tileIds && action.tileIds[action.tileIds.length - 1]);
       if (fromId == null || toId == null || fromId === toId) return dry ? false : { ok: false, error: 'Pick start and end in forest.' };
-      if (!gleamPathExists(state, seat, fromId, toId)) return dry ? false : { ok: false, error: 'Need up to 3 forest steps.' };
+      if (!gleamPathExists(state, seat, fromId, toId, UNICORN_GLEAM_MAX_STEPS)) {
+        return dry ? false : { ok: false, error: `Need up to ${UNICORN_GLEAM_MAX_STEPS} forest steps.` };
+      }
       const start = state.tiles[fromId];
       const end = state.tiles[toId];
       const afford = affordAp(state, AP_COST.gleam_rush, dry, 'Need 2 AP.');
@@ -2240,7 +2244,7 @@
     const tile = action.tileId != null ? state.tiles[action.tileId] : null;
     const to = action.toId != null ? state.tiles[action.toId] : null;
 
-    if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing) return 2;
+    if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing) return 1;
     if (t === 'sparkle' && fid === 'fairy' && tile && !tile.markers?.sparkle) return 1;
     if (t === 'tentacle' && fid === 'kraken' && tile && tile.terrain === 'water' && !tile.markers?.tentacle) return 1;
     if (t === 'build' && fid === 'elf' && tile && emptyHex(tile)) return 1;
@@ -2273,7 +2277,7 @@
     }
     if (t === 'crown_herald' && fid === 'unicorn' && tile
       && tile.terrain === 'forest' && tile.owner === seat && tile.markers?.blessing) {
-      return 4;
+      return 2;
     }
     if (t === 'soar' && fid === 'griffin' && to?.summit) {
       const contested = state.tiles.some((o) => o.summit && o.piece && o.piece.seat !== seat);
@@ -2311,7 +2315,7 @@
 
   function aiWalletBonusGlory(fid, wallet) {
     const w = wallet || { wood: 0, stone: 0, gold: 0 };
-    if (fid === 'unicorn') return Math.floor(w.wood / 8);
+    if (fid === 'unicorn') return Math.floor(w.wood / 10);
     if (fid === 'elf') return Math.floor(w.wood / 6);
     if (fid === 'goblin') return w.wood >= 4 ? 1 : 0;
     if (fid === 'phoenix') return Math.floor(w.gold / 3);
@@ -2377,7 +2381,7 @@
     if (fid === 'goblin' && tile.terrain === 'wild' && tile.piece && isMover(tile.piece) && tile.piece.seat === ownerSeat) v += 5;
     if (fid === 'goblin' && tile.terrain === 'wild') v += 3.5;
     if (fid === 'unicorn' && tile.terrain === 'forest' && tile.owner === ownerSeat) {
-      v += tile.markers.blessing ? 4 : 2;
+      v += tile.markers.blessing ? 2.5 : 1.2;
     }
     if (fid === 'elf' && tile.piece?.kind === 'structure' && tile.piece.subtype === 'outpost' && tile.piece.seat === ownerSeat) v += 4;
     if (fid === 'elf' && tile.terrain === 'forest' && tile.owner === ownerSeat) v += 1;
@@ -2514,7 +2518,7 @@
     } else if (eff === 'hoard_gems') {
       s += (card.amount || 1) * (fid === 'dragon' ? 2.8 : 0.35);
     } else if (eff === 'structure_shield') s += 2;
-    else if (eff === 'bless_forest') s += fid === 'unicorn' ? 6 : 2;
+    else if (eff === 'bless_forest') s += fid === 'unicorn' ? 3.5 : 2;
     else if (eff === 'sparkle') s += fid === 'fairy' ? 4 : 2;
     else if (eff === 'muster_free' && tile) s += 2 + aiTileGloryValue(state, seat, tile);
     else if (eff === 'place_ash') s += fid === 'phoenix' ? 3 : 1;
@@ -2600,7 +2604,7 @@
       score = v - AP_COST.build * 0.4;
     } else if (t === 'bless_grove') {
       const tile = state.tiles[action.tileId];
-      score = (tile?.markers?.blessing ? 0.5 : 8.5 + aiLedgerBumpFromAction(state, seat, action) * 2) - 0.3;
+      score = (tile?.markers?.blessing ? 0.5 : 5.5 + aiLedgerBumpFromAction(state, seat, action) * 2) - 0.3;
     } else if (t === 'sparkle') {
       const tile = state.tiles[action.tileId];
       score = (tile?.markers?.sparkle ? 0.5 : 6 + aiLedgerBumpFromAction(state, seat, action) * 2) - 0.2;
@@ -2649,8 +2653,8 @@
     else if (t === 'crown_herald') {
       const tile = state.tiles[action.tileId];
       const bump = aiLedgerBumpFromAction(state, seat, action);
-      score = heraldAlive(state, seat) ? 2 : 9 + bump * 2.5;
-      if (tile && bump >= 4) score += 6;
+      score = heraldAlive(state, seat) ? 2 : 6 + bump * 2.5;
+      if (tile && bump >= 2) score += 3;
     } else score = legal(state, seat, action) ? 1 : -99;
 
     if (score > -90 && t !== 'endTurn') {
@@ -2722,7 +2726,7 @@
         if (!from.piece || from.piece.seat !== seat) continue;
         for (const dest of state.tiles) {
           if (from.id === dest.id) continue;
-          if (gleamPathExists(state, seat, from.id, dest.id)) {
+          if (gleamPathExists(state, seat, from.id, dest.id, UNICORN_GLEAM_MAX_STEPS)) {
             aiPushLegal(acts, state, seat, { t: 'gleam_rush', fromId: from.id, toId: dest.id });
           }
         }

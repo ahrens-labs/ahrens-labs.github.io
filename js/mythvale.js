@@ -1842,11 +1842,7 @@
         toast('No legal site — march a warrior onto the right terrain first.');
         return;
       }
-      if (legal.length > 1) {
-        toast('Several warriors can gather — tap March, select your warrior on the resource hex, then Chop/Quarry/Prospect.');
-        return;
-      }
-      pick = legal[0];
+      pick = pickGatherTile(s, seat, legal, gatherType);
     }
     ui.tool = 'march';
     ui.fromId = null;
@@ -2103,7 +2099,7 @@
     if (!fac) return '';
     let extra = p.factionId === 'sphinx' ? `<p class="hint">Riddle tokens: ${p.factionState.riddles || 0}</p>` : '';
     if (p.factionId === 'unicorn' && E.heraldAlive?.(G.state, seat)) {
-      extra += '<p class="hint">Herald is on the map — keep them on <b>blessed forest you own</b> for +4 Ledger Glory.</p>';
+      extra += '<p class="hint">Herald is on the map — keep them on <b>blessed forest you own</b> for +2 Ledger Glory.</p>';
     }
     if (R) {
       const a = R.amounts(p);
@@ -2169,10 +2165,10 @@
     }
     if (ui.tool === 'muster') return 'Muster <b>(2+ AP)</b>: recruit on a highlighted <b>owned</b> hex beside your warriors. Safe empty neighbors get your border immediately. +1 AP on mountain or wild.';
     if (ui.tool === 'build') return 'Build: <b>amber rings</b> = hexes your people may build on (terrain rules). Placing costs <b>2 AP + materials</b>. See Rules.';
-    if (ui.tool === 'crown_herald') return 'Crown Herald <b>(2 AP + 1 Wood + 1 Gold)</b>: convert your warrior on <b>blessed forest you own</b>. +4 Glory each Ledger if they stay there.';
+    if (ui.tool === 'crown_herald') return 'Crown Herald <b>(2 AP + 1 Wood + 1 Gold)</b>: convert your warrior on <b>blessed forest you own</b>. +2 Glory each Ledger if they stay there.';
     if (ui.tool === 'gleam_rush') {
       return ui.fromId == null
-        ? 'Gleam rush <b>(2 AP)</b>: tap your warrior in forest, then destination up to 3 forest steps away.'
+        ? 'Gleam rush <b>(2 AP)</b>: tap your warrior in forest, then destination up to 2 forest steps away.'
         : 'Tap the destination hex through the wildwood.';
     }
     if (ui.tool === 'glamour_swap') {
@@ -2449,7 +2445,8 @@
       { t: 'gather_gold', res: 'gold', verb: 'Prospect', hint: 'Gold — sparkle, coast, pass, summit, ash (Phoenix), beside Hoard' },
     ];
     const btns = defs.filter((d) => E.anyLegalGather(s, seat, d.t)).map((d) => {
-      const sample = s.tiles.find((tile) => E.legal(s, seat, { t: d.t, tileId: tile.id }));
+      const legalTiles = s.tiles.filter((tile) => E.legal(s, seat, { t: d.t, tileId: tile.id }));
+      const sample = pickGatherTile(s, seat, legalTiles, d.t);
       const yieldTxt = sample ? E.formatGatherYieldBrief(E.previewGatherYield(s, seat, sample, d.t)) : '';
       return `<button type="button" class="btn sm mv-gather-btn" data-gather="${d.t}" title="${esc(d.hint)}${yieldTxt ? ` · ${yieldTxt}` : ''} · ${apTag(1)}">
         ${R.glyphUseHtml(d.res, 17)}<span class="mv-gather-label">${d.verb} ${apTag(1)}</span><span class="mv-gather-yield">${esc(yieldTxt)}</span>
