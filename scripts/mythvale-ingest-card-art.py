@@ -2,6 +2,7 @@
 """Resize generated card JPG/PNG from Cursor assets into img/mythvale/cards/*.webp."""
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -28,8 +29,16 @@ def main(argv: list[str]) -> None:
     assets = Path(argv[1]).resolve() if len(argv) > 1 else ASSETS
     if not assets.is_dir():
         raise SystemExit(f"Missing assets dir {assets}")
-    for src in sorted(assets.glob("mythvale-card-*.jpg")) + sorted(assets.glob("mythvale-card-*.png")):
-        cid = src.stem.replace("mythvale-card-", "")
+    card_sources = sorted(assets.glob("mythvale-card-*.jpg")) + sorted(assets.glob("mythvale-card-*.png"))
+    by_id: dict[str, Path] = {}
+    for src in card_sources:
+        rest = src.stem.replace("mythvale-card-", "", 1)
+        # Card ids use underscores only; hyphens are Cursor duplicate suffixes (-2, -2-2, …).
+        cid = rest.split("-", 1)[0]
+        prev = by_id.get(cid)
+        if not prev or src.stat().st_mtime > prev.stat().st_mtime:
+            by_id[cid] = src
+    for cid, src in sorted(by_id.items()):
         to_webp(src, CARDS_OUT / f"{cid}.webp", (CARD_W, CARD_H))
     for name in ("wood", "stone", "gold"):
         for ext in ("jpg", "png", "webp"):
