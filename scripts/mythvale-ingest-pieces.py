@@ -16,6 +16,13 @@ KEY = (0, 255, 0)
 KEY_TOL = 42
 
 
+def is_chroma_key(r: int, g: int, b: int) -> bool:
+    if abs(r - KEY[0]) <= KEY_TOL and abs(g - KEY[1]) <= KEY_TOL and abs(b - KEY[2]) <= KEY_TOL:
+        return True
+    # JPEG / painted green screens (e.g. fairy warrior) — flood only from image edges.
+    return g > 130 and g > r + 22 and g > b + 22 and r < 150 and b < 150
+
+
 def strip_version_suffix(stem: str) -> str:
     rest = stem.replace("mythvale-piece-", "", 1)
     parts = rest.split("-")
@@ -44,7 +51,7 @@ def key_to_alpha(im: Image.Image) -> Image.Image:
         r, g, b, a = px[x, y]
         if a < 8:
             continue
-        if abs(r - KEY[0]) <= KEY_TOL and abs(g - KEY[1]) <= KEY_TOL and abs(b - KEY[2]) <= KEY_TOL:
+        if is_chroma_key(r, g, b):
             px[x, y] = (0, 0, 0, 0)
             q.extend(((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)))
     return im
@@ -79,11 +86,8 @@ def fit_symbol(im: Image.Image, size: int) -> Image.Image:
 
 
 def to_webp(src: Path, out: Path) -> None:
-    im = Image.open(src)
-    if im.mode != "RGBA":
-        im = key_to_alpha(im)
-    else:
-        im = im.convert("RGBA")
+    im = Image.open(src).convert("RGB")
+    im = key_to_alpha(im)
     im = fit_symbol(im, SIZE)
     out.parent.mkdir(parents=True, exist_ok=True)
     im.save(out, "WEBP", quality=92, method=6)
