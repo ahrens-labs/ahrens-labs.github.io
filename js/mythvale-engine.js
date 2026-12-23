@@ -85,7 +85,7 @@
     bridge: { ap: 2, wood: 2, stone: 1, gold: 0 },
     warren: { ap: 2, wood: 2, stone: 0, gold: 1 },
     pool: { ap: 2, wood: 1, stone: 2, gold: 0 },
-    hoard: { ap: 3, wood: 1, stone: 2, gold: 2 },
+    hoard: { ap: 2, wood: 1, stone: 1, gold: 1 },
   };
 
   function buildSpec(subtype) {
