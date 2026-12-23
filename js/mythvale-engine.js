@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 18;
+  const SAVE_V = 19;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
@@ -413,7 +413,7 @@
     }).length;
   }
 
-  /** Empty hex is yours when chained from your pieces and no rival piece touches that hex (rival paint alone is OK). */
+  /** Empty hex paints only on a hex adjacent to a spreading warrior/herald/structure (no chain through empties). */
   function recomputeTerritoryClaims(state) {
     const candidates = state.tiles.map(() => new Set());
     state.tiles.forEach((t) => {
@@ -425,29 +425,14 @@
     });
 
     state.players.forEach((_, seat) => {
-      const queue = [];
-      const seen = new Set();
       state.tiles.forEach((wt) => {
         if (!wt.piece || wt.piece.seat !== seat || !pieceSpreadsPaint(wt.piece)) return;
         neighbors(wt).forEach((n) => {
           const adj = tileAt(state, n.q, n.r);
-          if (!adj || seen.has(adj.id) || !canClaimEmptyTerritory(state, seat, adj)) return;
-          seen.add(adj.id);
-          queue.push(adj.id);
+          if (!adj || !canClaimEmptyTerritory(state, seat, adj)) return;
+          candidates[adj.id].add(seat);
         });
       });
-      while (queue.length) {
-        const id = queue.shift();
-        const tile = state.tiles[id];
-        if (!tile || !canClaimEmptyTerritory(state, seat, tile)) continue;
-        candidates[id].add(seat);
-        neighbors(tile).forEach((n) => {
-          const adj = tileAt(state, n.q, n.r);
-          if (!adj || seen.has(adj.id) || !canClaimEmptyTerritory(state, seat, adj)) return;
-          seen.add(adj.id);
-          queue.push(adj.id);
-        });
-      }
     });
 
     state.tiles.forEach((t) => {

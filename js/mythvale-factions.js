@@ -219,7 +219,7 @@
     },
     {
       title: 'Warrior borders',
-      body: 'Any hex with your warrior, herald, or structure is always yours. Empty hexes paint when chained from your spreading pieces and no enemy warrior or structure touches that hex (rival-painted empty neighbors do not block). Fresh recruits do not spread paint until your next Deeds phase. Each claimed hex shows a full colored ring; where rivals meet, both rings are visible. Several cards (such as Waystone or Border Mark) can claim one legal neighbor hex when played.',
+      body: 'Any hex with your warrior, herald, or structure is always yours. Each spreading warrior, herald, or structure also paints empty hexes directly beside it — one step only, not through a chain of empties — when no enemy warrior or structure touches that empty hex (rival-painted empty neighbors do not block). Fresh recruits do not spread until your next Deeds phase. Each claimed hex shows a full colored ring. Waystone and Border Mark can claim one extra safe neighbor when played.',
     },
     {
       title: 'Fighting',
