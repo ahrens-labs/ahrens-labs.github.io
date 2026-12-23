@@ -815,8 +815,11 @@
       const stroke = 'rgba(28, 18, 38, 0.52)';
       const strokeW = 1.5;
       const marchMode = ui.tool === 'march';
-      const isMarchDest = marchMode && hl.has(tile.id) && ui.fromId !== tile.id;
-      const hlClass = hl.has(tile.id) ? (isMarchDest ? 'hl hl-march' : 'hl') : '';
+      const isMarchDest = marchMode && ui.fromId != null && hl.has(tile.id) && ui.fromId !== tile.id;
+      const hlClass = hl.has(tile.id) && !isMarchDest ? 'hl' : '';
+      const marchOutline = isMarchDest
+        ? `<polygon class="mv-march-outline" points="${hexCorners(cx, cy, HEX_R - 1.5)}" fill="none" pointer-events="none"/>`
+        : '';
       const cls = [
         'mv-hex',
         `ter-${tile.terrain}`,
@@ -837,7 +840,7 @@
       return `<g class="hex-g" data-tile="${tile.id}">
         <title>${esc(terrLabel)} · ${esc(ownerLabel)}</title>
         <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainFill(tile.terrain)}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linejoin="round"/>
-        ${ownBorder}${mineHalo}
+        ${ownBorder}${mineHalo}${marchOutline}
         <use class="mv-terrain-glyph" href="${GLYPH_HREF}#${gid}" xlink:href="${GLYPH_HREF}#${gid}" x="${(cx - gsz / 2).toFixed(1)}" y="${(cy - gsz / 2).toFixed(1)}" width="${gsz.toFixed(1)}" height="${gsz.toFixed(1)}"/>
         ${pieceImg}
         ${mk ? `<text class="mv-marker" x="${cx}" y="${cy - 10}" text-anchor="middle">${mk}</text>` : ''}
@@ -932,8 +935,8 @@
     const p = s.players[seat];
     if (p?.ai) return 'Computer is thinking…';
     if (ui.tool === 'march' && !ui.cardId) {
-      if (ui.fromId != null) return 'Yellow outlines = legal marches. Tap a highlighted hex (1+ AP by terrain). You can also drag the warrior.';
-      return '<b>March</b>: tap your warrior — yellow outlines show where it can go — then tap a destination.';
+      if (ui.fromId != null) return 'Dashed <b>yellow</b> rings = legal marches. Tap one (1+ AP by terrain) or drag your warrior.';
+      return '<b>March</b>: tap your warrior — dashed yellow rings show where it can go — then tap a destination.';
     }
     if (ui.tool === 'muster') return 'Muster <b>(1+ AP)</b>: tap a <b>highlighted</b> empty owned hex next to your warriors. +1 AP on mountain or wild (Goblins: no extra on wild). See Rules → Muster costs.';
     if (ui.tool === 'build') return 'Build <b>(2 AP + 1 Wood, Stone, Gold each)</b>: empty owned hex next to your forces, right terrain. See Rules.';
@@ -1340,7 +1343,6 @@
       if (G.state.players[seat]?.ai) return;
       if (!tile?.piece || !E.isMover(tile.piece) || tile.piece.seat !== seat) return;
       ptr = { x: e.clientX, y: e.clientY, fromId: tileId, moved: false };
-      ui.fromId = tileId;
       board.setPointerCapture(e.pointerId);
     });
     board.addEventListener('pointermove', (e) => {

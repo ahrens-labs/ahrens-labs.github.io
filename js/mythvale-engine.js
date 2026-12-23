@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 9;
+  const SAVE_V = 10;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
@@ -386,18 +386,26 @@
   }
 
   function spreadWarriorClaims(state) {
-    state.players.forEach((pl, seat) => {
-      state.tiles.forEach((wt) => {
-        if (!isMover(wt.piece) || wt.piece.seat !== seat) return;
-        neighbors(wt).forEach((n) => {
-          const adj = tileAt(state, n.q, n.r);
-          if (!adj || adj.terrain === 'water') return;
-          if (adj.piece?.kind === 'warrior' && adj.piece.seat !== seat) return;
-          if (hexHasAdjacentEnemyWarrior(state, adj, seat)) return;
-          setOwner(adj, seat);
+    let changed = true;
+    let guard = 0;
+    while (changed && guard < 48) {
+      guard += 1;
+      changed = false;
+      state.players.forEach((pl, seat) => {
+        state.tiles.forEach((wt) => {
+          if (!isMover(wt.piece) || wt.piece.seat !== seat) return;
+          neighbors(wt).forEach((n) => {
+            const adj = tileAt(state, n.q, n.r);
+            if (!adj || adj.terrain === 'water' || !emptyHex(adj)) return;
+            if (hexHasAdjacentEnemyWarrior(state, adj, seat)) return;
+            if (adj.owner !== seat) {
+              setOwner(adj, seat);
+              changed = true;
+            }
+          });
         });
       });
-    });
+    }
   }
 
   function afterBoardChange(state) {
@@ -819,11 +827,13 @@
       let found = false;
       for (const n of neighbors(tile)) {
         const adj = tileAt(state, n.q, n.r);
-        if (!adj || adj.terrain === 'water') continue;
-        if (adj.piece?.kind === 'warrior' && adj.piece.seat !== seat) continue;
+        if (!adj || adj.terrain === 'water' || !emptyHex(adj)) continue;
         if (hexHasAdjacentEnemyWarrior(state, adj, seat)) continue;
         found = true;
-        if (!dry) setOwner(adj, seat);
+        if (!dry) {
+          setOwner(adj, seat);
+          afterBoardChange(state);
+        }
         break;
       }
       if (!found) return dry ? false : { ok: false, error: 'No open neighbor without rival warriors nearby.' };
@@ -1219,6 +1229,7 @@
         tile.piece = { kind: 'warrior', seat };
         setOwner(tile, seat);
         log(state, seat, 'Kindled rebirth.');
+        afterBoardChange(state);
       }
       return dry ? true : { ok: true };
     }
@@ -1278,6 +1289,7 @@
         end.piece = { kind: 'warrior', seat };
         setOwner(end, seat);
         log(state, seat, 'Gleam rush (2 AP) through the wildwood.');
+        afterBoardChange(state);
       }
       return dry ? true : { ok: true };
     }
@@ -1313,6 +1325,7 @@
         to.piece = { kind: 'warrior', seat };
         setOwner(to, seat);
         log(state, seat, 'Soared to the peaks (1 AP).');
+        afterBoardChange(state);
       }
       return dry ? true : { ok: true };
     }
@@ -1335,6 +1348,7 @@
         to.piece = { kind: 'warrior', seat };
         setOwner(to, seat);
         log(state, seat, 'Pixie lift (1 AP).');
+        afterBoardChange(state);
       }
       return dry ? true : { ok: true };
     }
@@ -1377,6 +1391,7 @@
         a.piece = b.piece;
         b.piece = pa;
         log(state, seat, 'Glamour swap (2 AP).');
+        afterBoardChange(state);
       }
       return dry ? true : { ok: true };
     }
@@ -1401,6 +1416,7 @@
         dest.piece = { kind: 'warrior', seat };
         setOwner(dest, seat);
         log(state, seat, 'Mob shift (2 AP).');
+        afterBoardChange(state);
       }
       return dry ? true : { ok: true };
     }
