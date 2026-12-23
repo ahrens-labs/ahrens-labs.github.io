@@ -2542,10 +2542,6 @@
       <div class="setup-card gh-card panel setup-wide">
         <h2>New match</h2>
         <p class="muted mv-setup-lead">Painted valley map with <b>91 tiles</b> · <b>2–4 players</b> · each player a different mythical people.</p>
-        <details class="mv-setup-rules" open>
-          <summary class="mv-setup-rules-sum">How Mythvale works</summary>
-          <div class="mv-setup-rules-body">${sharedRulesHtml()}</div>
-        </details>
         ${canResume ? `<div class="gh-resume"><div><b>Match in progress</b><span>Turn ${saved.state.turn}</span></div><button class="btn" id="resume">Continue</button></div>` : ''}
         <div class="gh-modes" id="mode">
           <button type="button" data-v="ai" class="gh-mode${mode === 'ai' ? ' on' : ''}"><span>🤖</span><b>Computer</b><small>You vs mythic rivals</small></button>
