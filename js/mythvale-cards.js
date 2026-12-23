@@ -3,7 +3,7 @@
   'use strict';
 
   const ART_BASE = '/img/mythvale/cards';
-  const ART_V = 4;
+  const ART_V = 5;
 
   /** @type {Array<{id:string,factionId:string,name:string,cost:number,res?:number,text:string,target:string,effect:string,amount?:number}>} */
   const FACTION_CARDS = [
@@ -37,6 +37,36 @@
     { id: 'sphinx_riddle_snare', factionId: 'sphinx', name: 'Riddle Snare', cost: 0, res: 1, target: 'none', text: '+1 Riddle token.', effect: 'riddle', amount: 1 },
     { id: 'sphinx_prophecy_scroll', factionId: 'sphinx', name: 'Prophecy Scroll', cost: 0, res: 1, target: 'none', text: '+1 Material and +1 supply.', effect: 'supply_lore', amount: 1 },
     { id: 'sphinx_sand_lash', factionId: 'sphinx', name: 'Sand Lash', cost: 1, res: 1, target: 'enemy_warrior_wild', text: 'Remove enemy on wild.', effect: 'remove_warrior' },
+    { id: 'dragon_cinder_hoard', factionId: 'dragon', name: 'Cinder Hoard', cost: 0, res: 1, target: 'own_structure', text: '+1 gem to your Hoard.', effect: 'hoard_gems', amount: 1 },
+    { id: 'dragon_dragon_roar', factionId: 'dragon', name: 'Dragon Roar', cost: 1, res: 1, target: 'none', text: 'Next battle +1 roll.', effect: 'battle_buff' },
+    { id: 'dragon_tail_slam', factionId: 'dragon', name: 'Tail Slam', cost: 1, target: 'adj_enemy_warrior', text: 'Shove adjacent enemy warrior.', effect: 'wing_gust' },
+    { id: 'unicorn_grove_light', factionId: 'unicorn', name: 'Grove Light', cost: 1, target: 'own_forest', text: 'Bless a forest you own.', effect: 'bless_forest' },
+    { id: 'unicorn_sanctuary_call', factionId: 'unicorn', name: 'Sanctuary Call', cost: 2, res: 1, target: 'own_empty_adj_warrior', text: 'Muster on owned hex by warriors.', effect: 'muster_free' },
+    { id: 'unicorn_aurora_step', factionId: 'unicorn', name: 'Aurora Step', cost: 1, res: 1, target: 'gleam_two', text: 'Gleam rush through forest (1 step).', effect: 'gleam_n', amount: 1 },
+    { id: 'elf_branchesong', factionId: 'elf', name: 'Branchesong', cost: 0, res: 1, target: 'none', text: 'Draw 1 Vale card.', effect: 'draw', amount: 1 },
+    { id: 'elf_hollow_snare', factionId: 'elf', name: 'Hollow Snare', cost: 1, target: 'enemy_warrior', text: 'Enemy warrior cannot march next turn.', effect: 'snare' },
+    { id: 'elf_bramble_mail', factionId: 'elf', name: 'Bramble Mail', cost: 1, res: 1, target: 'own_structure', text: '+1 shield on your structure.', effect: 'structure_shield', amount: 1 },
+    { id: 'goblin_rust_bomb', factionId: 'goblin', name: 'Rust Bomb', cost: 1, target: 'adj_enemy_structure', text: 'Destroy adjacent enemy structure.', effect: 'burn_structure' },
+    { id: 'goblin_mire_step', factionId: 'goblin', name: 'Mire Step', cost: 0, res: 1, target: 'march_wild', text: 'March into wild for no extra AP.', effect: 'march_wild_free' },
+    { id: 'goblin_loot_chest', factionId: 'goblin', name: 'Loot Chest', cost: 1, target: 'none', text: '+1 Wood, Stone, and Gold.', effect: 'gain_stock', amount: 3 },
+    { id: 'phoenix_falling_ash', factionId: 'phoenix', name: 'Falling Ash', cost: 0, res: 1, target: 'own_empty', text: 'Place Ash on empty owned hex.', effect: 'place_ash' },
+    { id: 'phoenix_nest_kindle', factionId: 'phoenix', name: 'Nest Kindle', cost: 1, res: 1, target: 'own_ash', text: 'Kindle warrior on your Ash.', effect: 'kindle_ash' },
+    { id: 'phoenix_dawn_chorus', factionId: 'phoenix', name: 'Dawn Chorus', cost: 0, target: 'none', text: '+1 AP this turn.', effect: 'gain_ap', amount: 1 },
+    { id: 'griffin_windfall', factionId: 'griffin', name: 'Windfall', cost: 0, res: 1, target: 'none', text: 'Draw 1 Wayfarer card.', effect: 'draw_common', amount: 1 },
+    { id: 'griffin_high_perch', factionId: 'griffin', name: 'High Perch', cost: 1, res: 1, target: 'mountain_enemy', text: 'Remove enemy on mountain.', effect: 'remove_warrior' },
+    { id: 'griffin_ridge_stand', factionId: 'griffin', name: 'Ridge Stand', cost: 1, res: 1, target: 'none', text: '+1 AP next Omen.', effect: 'next_turn_ap', amount: 1 },
+    { id: 'kraken_salt_sigil', factionId: 'kraken', name: 'Salt Sigil', cost: 0, res: 1, target: 'none', text: 'Next battle +1 roll.', effect: 'battle_buff' },
+    { id: 'kraken_brine_lash', factionId: 'kraken', name: 'Brine Lash', cost: 1, target: 'water_empty', text: 'Place tentacle on open water.', effect: 'tentacle' },
+    { id: 'kraken_drag_below', factionId: 'kraken', name: 'Drag Below', cost: 2, res: 1, target: 'undertow', text: 'Undertow a coastal enemy.', effect: 'undertow' },
+    { id: 'fairy_stardust', factionId: 'fairy', name: 'Stardust', cost: 0, res: 1, target: 'own_plains', text: 'Sparkle on your plains.', effect: 'sparkle' },
+    { id: 'fairy_trick_exchange', factionId: 'fairy', name: 'Trick Exchange', cost: 1, res: 1, target: 'glamour_swap', text: 'Swap two adjacent warriors.', effect: 'glamour_swap' },
+    { id: 'fairy_sweet_hoard', factionId: 'fairy', name: 'Sweet Hoard', cost: 0, res: 2, target: 'none', text: '+1 AP next Omen.', effect: 'next_turn_ap', amount: 1 },
+    { id: 'troll_rock_hurl', factionId: 'troll', name: 'Rock Hurl', cost: 1, target: 'smash', text: 'Smash adjacent enemy warrior.', effect: 'smash' },
+    { id: 'troll_bridge_patch', factionId: 'troll', name: 'Bridge Patch', cost: 1, res: 1, target: 'own_structure', text: '+1 shield on structure.', effect: 'structure_shield', amount: 1 },
+    { id: 'troll_toll_gate', factionId: 'troll', name: 'Toll Gate', cost: 1, res: 1, target: 'none', text: '+2 Glory if you own a pass.', effect: 'glory_if_pass' },
+    { id: 'sphinx_lost_parable', factionId: 'sphinx', name: 'Lost Parable', cost: 0, res: 1, target: 'none', text: '+1 Riddle token.', effect: 'riddle', amount: 1 },
+    { id: 'sphinx_oracle_cache', factionId: 'sphinx', name: 'Oracle Cache', cost: 1, target: 'none', text: '+1 Gold and +1 supply.', effect: 'supply_lore', amount: 1 },
+    { id: 'sphinx_dust_strike', factionId: 'sphinx', name: 'Dust Strike', cost: 1, res: 1, target: 'enemy_warrior_wild', text: 'Remove enemy on wild.', effect: 'remove_warrior' },
   ];
 
   const COMMON_CARDS = [
@@ -50,6 +80,17 @@
     { id: 'common_net_snare', factionId: 'common', name: 'Hunter’s Net', cost: 1, res: 1, target: 'enemy_warrior', text: 'Enemy warrior snared (no march).', effect: 'snare' },
     { id: 'common_trade_cache', factionId: 'common', name: 'Trade Cache', cost: 1, target: 'none', text: 'Draw 1 faction + 1 Wayfarer card.', effect: 'draw_both', amount: 1 },
     { id: 'common_heroic_stand', factionId: 'common', name: 'Heroic Stand', cost: 2, target: 'own_forest_warrior', text: '+1 battle on chosen warrior’s hex.', effect: 'forest_buff' },
+    { id: 'common_ledger_stone', factionId: 'common', name: 'Ledger Stone', cost: 0, target: 'none', text: '+1 Wood, Stone, and Gold.', effect: 'gain_stock', amount: 3 },
+    { id: 'common_spring_water', factionId: 'common', name: 'Spring Water', cost: 0, target: 'none', text: '+1 AP this turn.', effect: 'gain_ap', amount: 1 },
+    { id: 'common_veteran_drill', factionId: 'common', name: 'Veteran Drill', cost: 1, res: 1, target: 'none', text: 'Next battle +1 roll.', effect: 'battle_buff' },
+    { id: 'common_supply_line', factionId: 'common', name: 'Supply Line', cost: 1, target: 'none', text: 'Draw 1 Vale card.', effect: 'draw', amount: 1 },
+    { id: 'common_wayfarer_gift', factionId: 'common', name: 'Wayfarer Gift', cost: 0, target: 'none', text: 'Draw 1 Wayfarer card.', effect: 'draw_common', amount: 1 },
+    { id: 'common_fortify', factionId: 'common', name: 'Fortify', cost: 1, res: 1, target: 'own_structure', text: '+1 shield on your structure.', effect: 'structure_shield', amount: 1 },
+    { id: 'common_border_mark', factionId: 'common', name: 'Border Mark', cost: 1, target: 'own_warrior', text: 'Claim one safe neighbor hex.', effect: 'claim_pulse' },
+    { id: 'common_coin_purse', factionId: 'common', name: 'Coin Purse', cost: 1, target: 'none', text: '+1 Gold and +1 supply token.', effect: 'supply_lore', amount: 1 },
+    { id: 'common_war_council', factionId: 'common', name: 'War Council', cost: 2, target: 'none', text: 'Draw 1 Vale + 1 Wayfarer card.', effect: 'draw_both', amount: 1 },
+    { id: 'common_night_watch', factionId: 'common', name: 'Night Watch', cost: 1, res: 1, target: 'enemy_warrior', text: 'Snare an enemy warrior.', effect: 'snare' },
+    { id: 'common_pilgrim_rest', factionId: 'common', name: 'Pilgrim Rest', cost: 0, res: 1, target: 'none', text: '+1 AP next Omen.', effect: 'next_turn_ap', amount: 1 },
   ];
 
   const CARDS = FACTION_CARDS.concat(COMMON_CARDS);
@@ -105,10 +146,21 @@
     };
   }
 
+  function mergeMissingDeckIds(pile, deckKey, discardKey, allIds, state) {
+    const seen = new Set([...(pile.hand || []), ...(pile[deckKey] || []), ...(pile[discardKey] || [])]);
+    const missing = allIds.filter((id) => !seen.has(id));
+    if (!missing.length) return;
+    pile[deckKey] = shuffle((pile[deckKey] || []).concat(missing), state);
+  }
+
   function ensurePiles(state) {
     state.players.forEach((p) => {
       if (!p.cards) p.cards = newPile(p.factionId, state);
-      else p.cards = migratePile(p.cards, p.factionId, state);
+      else {
+        p.cards = migratePile(p.cards, p.factionId, state);
+        mergeMissingDeckIds(p.cards, 'factionDeck', 'factionDiscard', byFaction[p.factionId] || [], state);
+        mergeMissingDeckIds(p.cards, 'commonDeck', 'commonDiscard', byFaction.common, state);
+      }
     });
   }
 
