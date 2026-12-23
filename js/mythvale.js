@@ -148,7 +148,8 @@
   }
 
   let G = null;
-  let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, rosterPeekSeat: null, aiNote: null, yourTurnFlash: false, battleModal: false, lastBattleModalKey: '', scrollToMap: false };
+  let ui = { tool: '', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, rosterPeekSeat: null, aiNote: null, yourTurnFlash: false, battleModal: false, lastBattleModalKey: '', scrollToMap: false };
+  let lastUiTurnKey = '';
 
   const ai = { timer: null, pending: false, token: 0, thinkAt: 0 };
   let lastTurnFlashKey = '';
@@ -171,11 +172,31 @@
     return Math.round(msAtNormal * (speed / REPLAY_SPEEDS.normal));
   }
 
-  function clearActionTargets() {
-    if (ui.tool === 'playCard') ui.tool = 'march';
+  function resetMapTool() {
+    ui.tool = '';
     ui.fromId = null;
     ui.swapA = null;
     ui.cardId = null;
+  }
+
+  function clearActionTargets() {
+    if (ui.tool === 'playCard') ui.tool = '';
+    ui.fromId = null;
+    ui.swapA = null;
+    ui.cardId = null;
+  }
+
+  /** Clear map tool when a new human turn begins (turn # or seat changes). */
+  function maybeResetToolForNewTurn() {
+    if (!G?.state || G.state.phase === 'over') return;
+    const seat = activeTurnSeat();
+    const key = `${G.state.turn}:${seat}`;
+    if (key === lastUiTurnKey) return;
+    lastUiTurnKey = key;
+    const pl = G.state.players[seat];
+    if (!pl || pl.ai) return;
+    if (G.mode === 'online' && !isMyOnlineTurn()) return;
+    resetMapTool();
   }
 
   /** Map mutations safe to apply locally before the server echoes (no d6 / deck RNG). */
@@ -1872,15 +1893,15 @@
       }
       pick = pickGatherTile(s, seat, legal, gatherType);
     }
-    ui.tool = 'march';
-    ui.fromId = null;
-    ui.swapA = null;
-    ui.cardId = null;
+    resetMapTool();
     act({ t: gatherType, tileId: pick.id });
   }
 
   function mapActionCue(seat, s, hl, warriorPickHl) {
     if (s.phase === 'over' || !hl) return '';
+    if (!ui.tool) {
+      return '<p class="mv-map-cue"><span class="mv-cue-dot"></span>Choose an action above the map — <b>March</b>, <b>Battle</b>, <b>Muster</b>, build/gather, or a people power — or play a Vale card.</p>';
+    }
     const n = hl.size;
     const t = ui.tool;
     if (t === 'playCard') {
@@ -2252,7 +2273,7 @@
       return `<b>${esc(card.name)}</b> — tap a highlighted hex.`;
     }
     if (ui.tool) return `Using <b>${esc(ui.tool.replace(/_/g, ' '))}</b> — tap a highlighted hex.`;
-    return 'Play Vale cards below or act on the map. <b>End turn</b> when finished (toolbar above map).';
+    return 'Pick an action above the map (March, Battle, Muster, …) or play a Vale card. <b>End turn</b> when you are done.';
   }
 
   function stockLabel(seat, s) {
@@ -2487,6 +2508,7 @@
       act({ t: ui.tool, tileId });
       return;
     }
+    toast('Choose March, Battle, Muster, or another action above the map.');
   }
 
   function gatherToolbarHtml(seat, s) {
@@ -2547,7 +2569,7 @@
         ? `<button type="button" class="btn sm${ui.tool === b.tool ? ' on' : ''}" data-tool="${b.tool}">${esc(b.label)}</button>`
         : `<button type="button" class="btn sm" data-act-key="${b.act?.t === 'prophesy' ? 'prophesy' : 'riddle'}">${esc(b.label)}</button>`
       )).join('')}
-          <button type="button" class="btn sm ghost" data-tool="" title="Deselect map tool ${apTag(0, true)}">Clear ${apTag(0, true)}</button>
+          <button type="button" class="btn sm ghost${ui.tool ? '' : ' on'}" data-tool="" title="Deselect map tool ${apTag(0, true)}">Clear ${apTag(0, true)}</button>
         </div>
         <button type="button" class="btn mv-end-turn" data-act-key="end" title="Finish Deeds ${apTag(0, true)}">End turn ${apTag(0, true)}</button>
       </div>
@@ -2693,7 +2715,7 @@
     app.querySelectorAll('[data-tool]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const t = btn.dataset.tool;
-        ui.tool = t === '' || t == null ? 'march' : t;
+        ui.tool = t === '' || t == null ? '' : t;
         ui.fromId = null;
         ui.swapA = null;
         ui.cardId = null;
@@ -2811,6 +2833,7 @@
     if (G.mode === 'online') Online?.rememberOnline();
     else save();
     scheduleAi();
+    maybeResetToolForNewTurn();
     maybeFlashTurnBanner();
     if (ui.scrollToMap) {
       ui.scrollToMap = false;
@@ -2870,7 +2893,8 @@
       toast('Each player needs a different people.');
       return;
     }
-    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: ui.setupPreviewSeat || 0, rosterPeekSeat: null, aiNote: null, yourTurnFlash: false };
+    lastUiTurnKey = '';
+    ui = { tool: '', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: ui.setupPreviewSeat || 0, rosterPeekSeat: null, aiNote: null, yourTurnFlash: false };
     cancelAi();
     G = { mode: 'local', gid: newId(), state: E.newGame({ players }), moved: false };
     save();
@@ -2886,7 +2910,8 @@
       state: data.state,
       moved: data.moved !== false,
     };
-    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, rosterPeekSeat: null, aiNote: null, yourTurnFlash: false };
+    lastUiTurnKey = '';
+    ui = { tool: '', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, rosterPeekSeat: null, aiNote: null, yourTurnFlash: false };
     cancelAi();
     save();
     syncGameUrl();
@@ -2912,7 +2937,8 @@
     G = null;
     syncGameUrl();
     const prevPreview = ui.setupPreviewSeat || 0;
-    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: prevPreview, rosterPeekSeat: null, aiNote: null, yourTurnFlash: false };
+    lastUiTurnKey = '';
+    ui = { tool: '', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: prevPreview, rosterPeekSeat: null, aiNote: null, yourTurnFlash: false };
     const saved = loadSave();
     const canResume = !!saved;
     const mode = ['ai', 'local', 'online'].includes(setup.mode) ? setup.mode : 'ai';
@@ -3028,7 +3054,8 @@
         state: v.state,
         moved: true,
       };
-      ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, rosterPeekSeat: null };
+      lastUiTurnKey = '';
+      ui = { tool: '', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, rosterPeekSeat: null };
       render();
       if (G.state?.phase === 'over') maybeShowVictory(true);
       if (G.status === 'active' && G.gmode === 'quick') Online.tickClock();
