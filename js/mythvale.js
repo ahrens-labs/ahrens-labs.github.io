@@ -1757,7 +1757,7 @@
     }
     if (ui.tool === 'muster') {
       state.tiles.forEach((t) => {
-        if (E.legal(state, seat, { t: 'muster', tileId: t.id })) hl.add(t.id);
+        if (E.legalMusterPlacement(state, seat, t.id)) hl.add(t.id);
       });
     }
     if (ui.tool === 'build') {
@@ -1930,17 +1930,20 @@
     }
     if (t === 'muster') {
       let apNote = '';
+      const apLeft = s.apLeft ?? 0;
       if (n > 0 && hl && hl.size) {
         const costs = [...hl].map((id) => E.musterApCost(s, seat, id));
+        const affordable = costs.filter((c) => c <= apLeft).length;
         if (costs.length) {
           const min = Math.min(...costs);
           const max = Math.max(...costs);
           apNote = min === max ? ` · <b>${min} AP</b> each` : ` · <b>${min}–${max} AP</b> (wild/mountain = 3 AP)`;
+          if (affordable < n) apNote += ` · <b>${affordable}</b> affordable now (${apLeft} AP left)`;
         }
       }
       return n
-        ? `<p class="mv-map-cue"><span class="mv-cue-dot muster"></span>Tap a <b>purple ring</b> — empty owned hex beside your warriors (${n})${apNote}.</p>`
-        : '<p class="mv-map-cue warn"><span class="mv-cue-dot muster"></span>No muster sites — march to secure owned ground first.</p>';
+        ? `<p class="mv-map-cue"><span class="mv-cue-dot muster"></span>Tap a <b>purple ring</b> — every legal muster hex (${n})${apNote}.</p>`
+        : '<p class="mv-map-cue warn"><span class="mv-cue-dot muster"></span>No muster sites — march a warrior onto owned ground beside an empty hex.</p>';
     }
     if (t === 'battle') {
       if (ui.fromId != null) {

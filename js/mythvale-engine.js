@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 22;
+  const SAVE_V = 23;
   /** Hex map radius for a full four-player match (91 hexes). */
   const BOARD_RADIUS = 5;
 
@@ -432,9 +432,19 @@
     return 1 + extra;
   }
 
-  function musterApCost(state, seat, tile) {
+  function musterApCost(state, seat, tileOrId) {
+    const tile = typeof tileOrId === 'number' ? state.tiles[tileOrId] : tileOrId;
     if (!tile || tile.terrain === 'water') return 99;
     return AP_COST.muster + terrainMusterExtra(state, seat, tile);
+  }
+
+  /** Muster sites by map rules only (ignores AP) — for map highlights. */
+  function legalMusterPlacement(state, seat, tileId) {
+    const tile = state.tiles[tileId];
+    if (!tile || !emptyHex(tile) || tile.terrain === 'water') return false;
+    if (!territoryOwnedBy(state, seat, tile)) return false;
+    if (!forcesAdjacent(state, seat, tile)) return false;
+    return true;
   }
 
   function powerMoveApCost(state, seat, fromTile, toTile, baseAp) {
@@ -1713,10 +1723,9 @@
 
     if (t === 'muster') {
       const tile = state.tiles[action.tileId];
-      if (!tile || !emptyHex(tile) || tile.terrain === 'water' || !territoryOwnedBy(state, seat, tile)) {
-        return dry ? false : { ok: false, error: 'Need empty owned hex (not water).' };
+      if (!legalMusterPlacement(state, seat, action.tileId)) {
+        return dry ? false : { ok: false, error: 'Need empty owned hex (not water) next to your warriors.' };
       }
-      if (!forcesAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to your warriors.' };
       const cost = musterApCost(state, seat, tile);
       const afford = affordAp(state, cost, dry, `Need ${cost} AP.`);
       if (afford !== true) return afford;
@@ -3087,6 +3096,7 @@
     winner,
     legal,
     legalBuildPlacement,
+    legalMusterPlacement,
     apply,
     waitingOn,
     actionsFor,
