@@ -203,11 +203,11 @@
     },
     {
       title: 'Playing on the map',
-      body: 'Pick March or Muster above the map — your choice stays selected until you pick another tool or play a card. Legal targets pulse on the map (yellow dashed rings for marches, purple for muster sites, and cues for special powers). Chop wood, Quarry stone, and Prospect gold each cost 1 AP and run instantly: the game gathers from your best legal hex (you must still have a warrior or Herald standing on the right terrain). Tap a Vale or Wayfarer card, pay its costs, then follow the highlights for its target.',
+      body: 'Pick March or Muster above the map — your choice stays selected until you pick another tool or play a card. Legal targets pulse on the map (yellow dashed rings for marches, purple for muster sites, and cues for special powers). Chop wood, Quarry stone, and Prospect gold each cost 1 AP: your warrior must be standing on the resource hex (structures cannot gather). If several warriors qualify, select one with March first, then tap the gather button. Tap a Vale or Wayfarer card, pay its costs, then follow the highlights for its target.',
     },
     {
       title: 'Gathering Wood, Stone, and Gold',
-      body: 'During Deeds, gathering costs 1 AP and uses the hex where your warrior or Herald is standing (gather buttons pick that hex for you when legal). Wood: forest you own (Goblins may chop wild). Stone: mountain you own. Gold: not from bare plains — prospect on Sparkle meadows, coastal shores, mountain passes, summits, Phoenix ash, or while standing beside a Dragon Hoard (bonuses vary by people). Quarrying beside a Hoard can yield Gold for Dragons. You start with a small stash; most income comes from these map actions.',
+      body: 'During Deeds, gathering costs 1 AP from the hex where your warrior is standing (Heralds and structures do not gather). Wood: forest you own (Goblins may chop wild). Stone: mountain you own. Gold: prospect on Sparkle meadows, coastal shores, mountain passes, summits, Phoenix ash, or on a mountain beside a Dragon Hoard (bonuses vary by people). Owning a hex thanks only to a structure next door is not enough — march a warrior onto the terrain. You start with a small stash; most income comes from these map actions.',
     },
     {
       title: 'Wood, Stone, and Gold (spending)',

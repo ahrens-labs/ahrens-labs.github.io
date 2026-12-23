@@ -322,7 +322,7 @@
       }
     }
     if (viewerBattle) {
-      openBattleModalIfViewer(viewerBattle, { ok: true, needsAdvance: viewerNeedsAdvance }, () => {
+      openBattleModalIfViewer(viewerBattle, viewerApply, () => {
         save();
         if (G.state.phase === 'over') maybeShowVictory(false);
         else if (isAiTask()) runAiTurnsInstant();
@@ -748,8 +748,8 @@
     if (key === ui.lastBattleModalKey) return;
     if (prevBattle && battleModalKey(prevBattle) === key) return;
     const pb = G.state.pendingBattle;
-  const fakeResult = { ok: !!pb || b.won, needsAdvance: !!pb };
-    openBattleModalIfViewer(b, fakeResult, () => {
+    const h = humanSeatInBattle(b);
+    openBattleModalIfViewer(b, { ok: true, needsAdvance: !!(pb && h != null && pb.atk === h) }, () => {
       save();
       render();
     });
@@ -998,7 +998,7 @@
       toast(esc(r.error || 'Not allowed.'));
       return false;
     }
-    if (r.battle && openBattleModalIfViewer(r.battle, r, () => finishAct())) {
+    if (r.battle && openBattleModalIfViewer(r.battle, r, () => afterBattleUiDone(() => finishAct()))) {
       return true;
     }
     finishAct();
@@ -1600,13 +1600,22 @@
     const s = G.state;
     const pl = s.players[seat];
     if (s.phase === 'over' || !pl || pl.ai) return;
-    const legal = s.tiles.filter((t) => E.legal(s, seat, { t: gatherType, tileId: t.id }));
-    if (!legal.length) {
-      toast('No legal site — stand on the right terrain with a warrior and try again.');
-      return;
+    let pick = null;
+    if (ui.fromId != null && E.legal(s, seat, { t: gatherType, tileId: ui.fromId })) {
+      pick = s.tiles[ui.fromId];
     }
-    legal.sort((a, b) => gatherYieldScore(s, seat, b, gatherType) - gatherYieldScore(s, seat, a, gatherType) || a.id - b.id);
-    const pick = legal[0];
+    const legal = s.tiles.filter((t) => E.legal(s, seat, { t: gatherType, tileId: t.id }));
+    if (!pick) {
+      if (!legal.length) {
+        toast('No legal site — march a warrior onto the right terrain first.');
+        return;
+      }
+      if (legal.length > 1) {
+        toast('Several warriors can gather — tap March, select your warrior on the resource hex, then Chop/Quarry/Prospect.');
+        return;
+      }
+      pick = legal[0];
+    }
     ui.tool = 'march';
     ui.fromId = null;
     ui.swapA = null;
@@ -2433,7 +2442,6 @@
     scheduleAi();
     maybeFlashTurnBanner();
     const pb = G.state.pendingBattle;
-    const humanSeat = activeTurnSeat();
     const pbHuman = humanSeatInBattle(G.state.lastBattle) ?? viewerSeat();
     if (pb && pb.atk === pbHuman && !G.state.players[pb.atk]?.ai && !ui.battleModal) {
       showAdvanceChoice(() => { save(); render(); });

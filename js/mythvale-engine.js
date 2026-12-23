@@ -163,6 +163,12 @@
     return piece && (piece.kind === 'warrior' || piece.kind === 'herald');
   }
 
+  /** Gather requires your warrior standing on the resource hex (not a structure or Herald). */
+  function warriorOnTile(tile, seat) {
+    const p = tile?.piece;
+    return !!(p && p.kind === 'warrior' && p.seat === seat);
+  }
+
   function warriorCount(state, seat) {
     return state.tiles.filter((t) => t.piece && isMover(t.piece) && t.piece.seat === seat).length;
   }
@@ -179,7 +185,7 @@
   }
 
   function canGatherWood(state, seat, tile) {
-    if (!tile?.piece || !isMover(tile.piece) || tile.piece.seat !== seat) return false;
+    if (!warriorOnTile(tile, seat)) return false;
     const fid = state.players[seat].factionId;
     if (tile.terrain === 'forest' && tile.owner === seat) return true;
     if (fid === 'goblin' && tile.terrain === 'wild' && tile.owner === seat) return true;
@@ -187,12 +193,12 @@
   }
 
   function canGatherStone(state, seat, tile) {
-    if (!tile?.piece || !isMover(tile.piece) || tile.piece.seat !== seat) return false;
+    if (!warriorOnTile(tile, seat)) return false;
     return tile.terrain === 'mountain' && tile.owner === seat;
   }
 
   function canGatherGold(state, seat, tile) {
-    if (!tile?.piece || !isMover(tile.piece) || tile.piece.seat !== seat) return false;
+    if (!warriorOnTile(tile, seat)) return false;
     const fid = state.players[seat].factionId;
     if (tile.markers?.sparkle && tile.owner === seat) return true;
     if (tile.markers?.pass && tile.owner === seat) return true;
@@ -1702,7 +1708,7 @@
 
     if (t === 'gather_wood') {
       const tile = state.tiles[action.tileId];
-      if (!canGatherWood(state, seat, tile)) return dry ? false : { ok: false, error: 'Stand on forest you own (Goblins: wild works too).' };
+      if (!canGatherWood(state, seat, tile)) return dry ? false : { ok: false, error: 'Your warrior must stand on forest you own (Goblins: wild).' };
       const afford = affordAp(state, AP_COST.gather_wood, dry, 'Need 1 AP.');
       if (afford !== true) return afford;
       if (!dry) {
@@ -1716,7 +1722,7 @@
 
     if (t === 'gather_stone') {
       const tile = state.tiles[action.tileId];
-      if (!canGatherStone(state, seat, tile)) return dry ? false : { ok: false, error: 'Stand on mountain you own.' };
+      if (!canGatherStone(state, seat, tile)) return dry ? false : { ok: false, error: 'Your warrior must stand on mountain you own.' };
       const afford = affordAp(state, AP_COST.gather_stone, dry, 'Need 1 AP.');
       if (afford !== true) return afford;
       if (!dry) {
@@ -1732,7 +1738,7 @@
 
     if (t === 'gather_gold') {
       const tile = state.tiles[action.tileId];
-      if (!canGatherGold(state, seat, tile)) return dry ? false : { ok: false, error: 'Stand with your warrior on sparkle, coast, pass, summit, ash (Phoenix), or beside Hoard (Dragon).' };
+      if (!canGatherGold(state, seat, tile)) return dry ? false : { ok: false, error: 'Your warrior must stand on sparkle, coast, pass, summit, ash (Phoenix), or beside a Hoard (Dragon).' };
       const afford = affordAp(state, AP_COST.gather_gold, dry, 'Need 1 AP.');
       if (afford !== true) return afford;
       if (!dry) {
