@@ -11,7 +11,8 @@
   const DEFAULT_AP = 4;
 
   const TERRAINS = ['plains', 'forest', 'mountain', 'water', 'wild'];
-  const TERRAIN_WEIGHT = { plains: 5, forest: 5, mountain: 3, water: 4, wild: 4 };
+  /** Relative frequency: plains > forest > mountain > water (wild = scarce ruins/bogs). */
+  const TERRAIN_WEIGHT = { plains: 10, forest: 6, mountain: 3, wild: 2, water: 1 };
   const LEGACY_TERRAIN = { grove: 'forest', ruins: 'wild', swamp: 'wild' };
   /** Movement / rules blurbs for UI */
   const TERRAIN_RULES = {
@@ -111,7 +112,7 @@
       for (let q = Math.max(-radius, -r - radius); q <= Math.min(radius, -r + radius); q++) {
         const dist = axialDist({ q, r }, { q: 0, r: 0 });
         let terrain = pickTerrain(state);
-        if (dist >= radius - 1 && rnd(state) < 0.35) terrain = 'water';
+        if (dist === radius && rnd(state) < 0.22) terrain = 'water';
         const id = tiles.length;
         const tile = {
           id,
