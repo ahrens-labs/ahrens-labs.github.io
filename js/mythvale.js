@@ -1335,7 +1335,7 @@
     const pl = state.players[p.seat];
     const fid = pl?.factionId;
     if (!fid) return '';
-    const sz = HEX_R * 1.32;
+    const sz = p.kind === 'structure' ? HEX_R * 1.5 : HEX_R * 1.32;
     const x = (cx - sz / 2).toFixed(1);
     const y = (cy - sz / 2 + 2).toFixed(1);
     const sw = sz.toFixed(1);
