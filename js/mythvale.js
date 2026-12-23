@@ -12,8 +12,8 @@
     v: 2,
     cover: '/img/mythvale/cover.webp?v=4',
     mapBg: '/img/mythvale/map-bg.webp?v=2',
-    icon48: '/img/mythvale-favicon-48.png?v=4',
-    icon96: '/img/mythvale-favicon-96.png?v=4',
+    icon48: '/img/mythvale-favicon-48.png?v=5',
+    icon96: '/img/mythvale-favicon-96.png?v=5',
   };
   const HEX_R = 24;
   const TERRAIN_GLYPH = {
@@ -542,7 +542,7 @@
     });
   }
 
-  function pieceMarkup(tile, state, cx, cy) {
+  function pieceMarkup(tile, state, cx, cy, selected = false) {
     if (!tile.piece) return '';
     const p = tile.piece;
     const pl = state.players[p.seat];
@@ -561,7 +561,8 @@
       const crown = p.kind === 'herald'
         ? `<circle class="mv-herald-ring" cx="${cx}" cy="${cy}" r="${(HEX_R * 0.55).toFixed(1)}" fill="none" stroke="#fff8e8" stroke-width="2.5"/>`
         : '';
-      return `${crown}<image class="mv-piece-img${p.kind === 'herald' ? ' herald' : ''}" href="${href}" xlink:href="${href}" x="${x}" y="${y}" width="${sw}" height="${sw}"/>`;
+      const selCls = selected ? ' is-selected' : '';
+      return `${crown}<image class="mv-piece-img${p.kind === 'herald' ? ' herald' : ''}${selCls}" href="${href}" xlink:href="${href}" x="${x}" y="${y}" width="${sw}" height="${sw}"/>`;
     }
     if (p.kind === 'structure') {
       if (!P || !fid) return `<text class="mv-piece" x="${cx}" y="${cy + 5}" text-anchor="middle">🏛</text>`;
@@ -818,8 +819,14 @@
       const stroke = 'rgba(28, 18, 38, 0.52)';
       const strokeW = 1.5;
       const marchMode = ui.tool === 'march';
+      const isMarchSource = ui.fromId === tile.id && tile.piece && E.isMover(tile.piece);
       const isMarchDest = marchMode && ui.fromId != null && hl.has(tile.id) && ui.fromId !== tile.id;
-      const hlClass = hl.has(tile.id) && !isMarchDest ? 'hl' : '';
+      const hlClass = hl.has(tile.id) && !isMarchDest && !isMarchSource ? 'hl' : '';
+      if (isMarchSource) {
+        marchOverlays.push(
+          `<polygon class="mv-warrior-sel" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
+        );
+      }
       if (isMarchDest) {
         marchOverlays.push(
           `<polygon class="mv-march-outline" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
@@ -832,14 +839,14 @@
         ui.fromId === tile.id ? 'sel' : '',
         isOwned ? (isMine ? 'owned own-mine' : 'owned own-rival') : 'neutral',
       ].filter(Boolean).join(' ');
-      const pieceImg = pieceMarkup(tile, state, cx, cy);
+      const pieceImg = pieceMarkup(tile, state, cx, cy, isMarchSource);
       const mk = markerText(tile);
       const gid = TERRAIN_GLYPH[tile.terrain] || 'mv-plains';
       const gsz = HEX_R * 1.15;
-      const ownBorder = isOwned && fac && !isMarchDest
+      const ownBorder = isOwned && fac && !isMarchDest && !isMarchSource
         ? `<polygon class="mv-territory-border${isMine ? ' mine' : ' rival'}" points="${hexCorners(cx, cy, HEX_R - 0.25)}" fill="none" stroke="${fac.color}" stroke-width="${isMine ? 4.5 : 3.5}" pointer-events="none"/>`
         : '';
-      const mineHalo = isMine && fac && !isMarchDest
+      const mineHalo = isMine && fac && !isMarchDest && !isMarchSource
         ? `<polygon class="mv-territory-halo" points="${hexCorners(cx, cy, HEX_R - 0.25)}" fill="none" stroke="#fff8e8" stroke-width="1.75" pointer-events="none" opacity="0.9"/>`
         : '';
       return `<g class="hex-g" data-tile="${tile.id}">
