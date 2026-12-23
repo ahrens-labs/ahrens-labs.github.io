@@ -797,7 +797,7 @@
         : '';
       return `<g class="hex-g" data-tile="${tile.id}">
         <title>${esc(terrLabel)} · ${esc(ownerLabel)}</title>
-        <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainFill(tile.terrain)}" data-tile="${tile.id}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linejoin="round"/>
+        <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainFill(tile.terrain)}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linejoin="round"/>
         ${ownBorder}${mineHalo}
         <use class="mv-terrain-glyph" href="${GLYPH_HREF}#${gid}" xlink:href="${GLYPH_HREF}#${gid}" x="${(cx - gsz / 2).toFixed(1)}" y="${(cy - gsz / 2).toFixed(1)}" width="${gsz.toFixed(1)}" height="${gsz.toFixed(1)}"/>
         ${pieceImg}
@@ -1312,7 +1312,6 @@
       ptr = { x: e.clientX, y: e.clientY, fromId: tileId, moved: false };
       ui.fromId = tileId;
       board.setPointerCapture(e.pointerId);
-      render();
     });
     board.addEventListener('pointermove', (e) => {
       if (!ptr) return;
@@ -1343,12 +1342,16 @@
 
   function bindPlay() {
     bindBoardDrag();
-    app.querySelectorAll('[data-tile]').forEach((el) => {
-      el.addEventListener('click', () => {
+    const board = app.querySelector('.mv-board');
+    if (board && !board.dataset.mvBound) {
+      board.dataset.mvBound = '1';
+      board.addEventListener('click', (e) => {
         if (suppressHexClick) return;
+        const el = e.target.closest('[data-tile]');
+        if (!el) return;
         onHexClick(Number(el.dataset.tile));
       });
-    });
+    }
     app.querySelectorAll('[data-tool]').forEach((btn) => {
       btn.addEventListener('click', () => {
         ui.tool = btn.dataset.tool || null;
