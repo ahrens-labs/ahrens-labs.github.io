@@ -241,6 +241,96 @@
     return pts.join(' ');
   }
 
+  const DEFAULT_TURN_GUIDE = {
+    summary: 'Vale cards dealt at dawn. Act on the map, then close turn to score Glory.',
+    steps: [
+      { key: 'omen', title: 'Dawn', lead: 'Powers refreshed; cards drawn.' },
+      { key: 'act', title: 'On the map', lead: 'Drag warriors to march; tap to gather, muster, or play cards.' },
+      { key: 'ledger', title: 'Close turn', lead: 'Tally Glory for your people.' },
+    ],
+  };
+
+  const TURN_GUIDE = {
+    dragon: {
+      summary: 'Hoards gain gems at dawn — raid the vale, then bank gems when you close the turn.',
+      steps: [
+        { key: 'omen', title: 'Hoard gleam', lead: 'Gems swell on each Hoard you hold.' },
+        { key: 'act', title: 'Raid & quarry', lead: 'March, quarry by Hoards, stock Wood and Stone.' },
+        { key: 'ledger', title: 'Bank hoard', lead: 'Closing turn cashes gems into Glory.' },
+      ],
+    },
+    unicorn: {
+      summary: 'Bless forests, crown a Herald, and close turn while they stand on sacred groves.',
+      steps: [
+        { key: 'omen', title: 'Sanctum wake', lead: 'Draw Vale & Wayfarer cards.' },
+        { key: 'act', title: 'Bless & gleam', lead: 'Chop blessed wood, gleam through forests, crown Herald.' },
+        { key: 'ledger', title: 'Herald vigil', lead: 'Glory for blessings and a safe Herald.' },
+      ],
+    },
+    elf: {
+      summary: 'Three action points — stretch Outpost lines through the forest.',
+      steps: [
+        { key: 'act', title: 'Forest vigil (3 AP)', lead: 'Free Arrow once; cheap marches from Outposts into woods.' },
+        { key: 'ledger', title: 'Outpost tally', lead: 'Close turn for Glory per Outpost and stocked Wood.' },
+      ],
+    },
+    goblin: {
+      summary: 'Warrens spawn goblins, then the mob surges with five action points.',
+      steps: [
+        { key: 'omen', title: 'Warren churn', lead: 'Warrens may spawn warriors on empty neighbors.' },
+        { key: 'act', title: 'Mob & chop (5 AP)', lead: 'Shift the mob, chop wild hexes, raid for Glory.' },
+        { key: 'ledger', title: 'Wild count', lead: 'Glory for warriors standing on wild hexes.' },
+      ],
+    },
+    phoenix: {
+      summary: 'Ash and Pyres feed rebirth — pair ash markers when you close the turn.',
+      steps: [
+        { key: 'omen', title: 'Ember breath', lead: 'Draw cards; kindle from ash when ready.' },
+        { key: 'act', title: 'Ash & flame', lead: 'Place ash, flame sweep, prospect on ash for Gold.' },
+        { key: 'ledger', title: 'Ash pairs', lead: 'Glory from paired ash markers and Gold stock.' },
+      ],
+    },
+    griffin: {
+      summary: 'Summits grant extra AP — soar between peaks, then claim uncontested summits.',
+      steps: [
+        { key: 'omen', title: 'Thermals', lead: 'Warriors on summits gain +1 AP this turn.' },
+        { key: 'act', title: 'Soar & strike', lead: 'March or Soar between mountains; prospect summits.' },
+        { key: 'ledger', title: 'Peak claim', lead: 'Big Glory for summits only you hold.' },
+      ],
+    },
+    kraken: {
+      summary: 'Tentacles creep through water; own the coast when you ledger.',
+      steps: [
+        { key: 'omen', title: 'Undertow', lead: 'Tentacles may spread along water.' },
+        { key: 'act', title: 'Tentacle web', lead: 'Mark tentacles, undertow rivals, coastal Gold.' },
+        { key: 'ledger', title: 'Tideline', lead: 'Glory for tentacle water you own.' },
+      ],
+    },
+    fairy: {
+      summary: 'Sparkle meadows first, then prospect those hexes for Gold.',
+      steps: [
+        { key: 'act', title: 'Glamour & sparkle', lead: 'Mark plains, swap warriors, lift allies.' },
+        { key: 'ledger', title: 'Sparkle shine', lead: 'Glory for sparkled plains you own.' },
+      ],
+    },
+    troll: {
+      summary: 'Three AP and a free Smash — hold mountain passes when you close.',
+      steps: [
+        { key: 'omen', title: 'Bulwark ready', lead: 'Free Smash charged; bridges toll passes.' },
+        { key: 'act', title: 'Smash & quarry (3 AP)', lead: 'Smash foes, quarry passes, bulwark structures.' },
+        { key: 'ledger', title: 'Pass toll', lead: 'Glory for passes you own.' },
+      ],
+    },
+    sphinx: {
+      summary: 'Supplies and riddles — Prophesy for Gold, then ledger your stores.',
+      steps: [
+        { key: 'omen', title: 'Whisper', lead: 'May gain supply from prophetic dreams.' },
+        { key: 'act', title: 'Riddle & march', lead: 'Prophesy, play Vale cards, maneuver warriors.' },
+        { key: 'ledger', title: 'Lore due', lead: 'Exchange supplies / riddles for Glory when you choose.' },
+      ],
+    },
+  };
+
   function ledgerStepNote(seat, s) {
     const fid = s.players[seat]?.factionId;
     const notes = {
@@ -258,14 +348,50 @@
     return notes[fid] || 'Tally Glory from your people\'s rules.';
   }
 
-  function turnBoardHtml(seat, s, { blurbHtml, actionsHtml }) {
+  function turnLaneSteps(seat, s) {
+    const fid = s.players[seat]?.factionId;
+    const guide = TURN_GUIDE[fid] || DEFAULT_TURN_GUIDE;
+    const omen = E.refreshLines(s, seat).join(' · ');
+    const ledger = ledgerStepNote(seat, s);
+    const n = guide.steps.length;
+    return guide.steps.map((st, i) => {
+      let state = 'next';
+      if (n === 2) state = i === 0 ? 'current' : 'next';
+      else if (n === 1) state = 'current';
+      else state = i === 0 ? 'done' : i === 1 ? 'current' : 'next';
+      let detail = '';
+      if (st.key === 'omen') detail = omen;
+      else if (st.key === 'ledger') detail = ledger;
+      else detail = st.detail || '';
+      return { ...st, state, detail, n: i + 1 };
+    });
+  }
+
+  function turnBoardHtml(seat, s, { blurbHtml }) {
     const p = s.players[seat];
     const fac = F.byId[p?.factionId];
+    const guide = TURN_GUIDE[p?.factionId] || DEFAULT_TURN_GUIDE;
     const omen = E.refreshLines(s, seat).join(' · ');
     const max = s.apMax || s.apLeft || 4;
     const apChips = Array.from({ length: max }, (_, i) =>
       `<span class="mv-ap-chip${i < s.apLeft ? ' left' : ' spent'}"></span>`).join('');
-    const ledger = ledgerStepNote(seat, s);
+    const steps = turnLaneSteps(seat, s);
+    const laneN = steps.length;
+    const laneItems = [];
+    steps.forEach((st, i) => {
+      if (i > 0) laneItems.push('<li class="mv-turn-join" aria-hidden="true"></li>');
+      laneItems.push(`<li class="mv-turn-step ${st.state}"${st.state === 'current' ? ' aria-current="step"' : ''}>
+          <span class="mv-turn-peg" aria-hidden="true">${st.n}</span>
+          <div class="mv-turn-step-body">
+            <h3>${esc(st.title)}</h3>
+            <p class="mv-turn-step-lead">${esc(st.lead)}</p>
+            ${st.state === 'current' ? `<div class="mv-ap-tray" aria-label="${s.apLeft} of ${max} action points left">
+              ${apChips}<span class="mv-ap-count"><b>${s.apLeft}</b> / ${max} AP</span>
+            </div>` : ''}
+            ${st.detail ? `<p class="mv-turn-step-detail">${esc(st.detail)}</p>` : ''}
+          </div>
+        </li>`);
+    });
 
     return `<section class="mv-turn-board panel" aria-labelledby="mv-turn-board-title">
       <header class="mv-turn-board-head">
@@ -273,43 +399,13 @@
           <p class="mv-turn-board-kicker">Round ${s.turn}</p>
           <h2 id="mv-turn-board-title" class="display">${fac?.icon || ''} Your turn — ${esc(fac?.name || p?.name || '')}</h2>
         </div>
-        <p class="mv-turn-board-summary">Turn ladder: <b>Omen</b> (powers woke up) → <b>Deeds</b> (spend AP on the map) → <b>Ledger</b> (close turn and score).</p>
+        <p class="mv-turn-board-summary">${esc(guide.summary)}${steps.some((x) => x.key === 'omen') ? '' : omen ? ` <span class="mv-omen-inline">(${esc(omen)})</span>` : ''}</p>
       </header>
-      <ol class="mv-turn-lane" aria-label="Turn ladder">
-        <li class="mv-turn-step done">
-          <span class="mv-turn-peg" aria-hidden="true">1</span>
-          <div class="mv-turn-step-body">
-            <h3>Omen</h3>
-            <p class="mv-turn-step-lead">Happened when your turn began.</p>
-            <p class="mv-turn-step-detail">${esc(omen)}</p>
-          </div>
-        </li>
-        <li class="mv-turn-join" aria-hidden="true"></li>
-        <li class="mv-turn-step current" aria-current="step">
-          <span class="mv-turn-peg" aria-hidden="true">2</span>
-          <div class="mv-turn-step-body">
-            <h3>Deeds</h3>
-            <p class="mv-turn-step-lead">Play a Vale card and/or pick a tool, then tap highlighted hexes on the map.</p>
-            <div class="mv-ap-tray" aria-label="${s.apLeft} of ${max} action points left">
-              ${apChips}<span class="mv-ap-count"><b>${s.apLeft}</b> / ${max} AP</span>
-            </div>
-          </div>
-        </li>
-        <li class="mv-turn-join" aria-hidden="true"></li>
-        <li class="mv-turn-step next">
-          <span class="mv-turn-peg" aria-hidden="true">3</span>
-          <div class="mv-turn-step-body">
-            <h3>Ledger</h3>
-            <p class="mv-turn-step-lead">When you are finished, press <strong>Close turn</strong>.</p>
-            <p class="mv-turn-step-detail">${esc(ledger)}</p>
-          </div>
-        </li>
-      </ol>
+      <ol class="mv-turn-lane mv-turn-lane--${laneN}" aria-label="Turn guide">${laneItems.join('')}</ol>
       <div class="mv-turn-now blurb">${blurbHtml}</div>
       ${terrainKeyHtml()}
       ${ownershipKeyHtml(seat, s)}
       ${valeHandHtml(seat, s)}
-      ${actionsHtml}
     </section>`;
   }
 
@@ -566,7 +662,9 @@
       cardPlayHighlights(state, seat, hl);
       return hl;
     }
-    if (ui.tool === 'march' && sel != null) {
+    const marchFrom = sel != null && (!ui.tool || ui.tool === 'march');
+    if (marchFrom) {
+      hl.add(sel);
       const from = state.tiles[sel];
       if (from) {
         E.neighbors(from).forEach((n) => {
@@ -794,11 +892,15 @@
     }
     const p = s.players[seat];
     if (p?.ai) return 'Computer is thinking…';
+    if (!ui.tool && !ui.cardId) {
+      if (ui.fromId != null) return 'Tap a highlighted hex — or <b>drag</b> your warrior there — to march (1+ AP by terrain).';
+      return '<b>Drag</b> warriors to march · tap warriors on forests/mountains/special sites to <b>gather</b> · tap empty owned hexes beside your forces to <b>muster</b>. Use tools above the map for build & powers.';
+    }
     if (ui.tool === 'muster') return 'Muster <b>(1+ AP)</b>: empty <b>owned</b> hex next to your warriors. +1 AP on mountain or wild (Goblins: no extra on wild). See Rules → Muster costs.';
     if (ui.tool === 'march') {
       return ui.fromId == null
-        ? 'March <b>(1+ AP)</b>: +1 AP into mountain or wild (Goblins/Elves have exceptions). See Rules → March costs.'
-        : 'Tap a highlighted hex — 1 AP on plains/forest, 2 on mountain/wild unless a people’s rule waives it.';
+        ? 'March mode: tap one of your warriors, then a destination.'
+        : 'Tap a highlighted hex to march.';
     }
     if (ui.tool === 'build') return 'Build <b>(2 AP + 1 Wood, Stone, Gold each)</b>: empty owned hex next to your forces, right terrain. See Rules.';
     if (ui.tool === 'gather_wood') return 'Chop <b>(1 AP)</b>: tap your warrior on <b>forest you own</b> (Goblins: wild). Elves +1 Wood; Unicorns +2 on blessed forest.';
@@ -839,7 +941,59 @@
       return `<b>${esc(card.name)}</b> — tap a highlighted hex.`;
     }
     if (ui.tool) return `Using <b>${esc(ui.tool.replace(/_/g, ' '))}</b> — tap a highlighted hex.`;
-    return 'You are on <b>Deeds</b>: play a Vale card, pick March, Muster, Build, or a special power, then tap the map. When out of plans, <b>Close turn</b> for the Ledger.';
+    return 'Play Vale cards below or act on the map. <b>Close turn</b> when finished (toolbar above map).';
+  }
+
+  function tryGatherOnTile(state, seat, tileId) {
+    const tile = state.tiles[tileId];
+    if (!tile) return false;
+    if (E.canGatherWood(state, seat, tile) && E.legal(state, seat, { t: 'gather_wood', tileId })) {
+      act({ t: 'gather_wood', tileId });
+      return true;
+    }
+    if (E.canGatherStone(state, seat, tile) && E.legal(state, seat, { t: 'gather_stone', tileId })) {
+      act({ t: 'gather_stone', tileId });
+      return true;
+    }
+    if (E.canGatherGold(state, seat, tile) && E.legal(state, seat, { t: 'gather_gold', tileId })) {
+      act({ t: 'gather_gold', tileId });
+      return true;
+    }
+    return false;
+  }
+
+  function directMapAction(tileId) {
+    const seat = playSeat();
+    const s = G.state;
+    const tile = s.tiles[tileId];
+
+    if (ui.fromId != null && tileId !== ui.fromId) {
+      if (E.legal(s, seat, { t: 'march', fromId: ui.fromId, toId: tileId })) {
+        act({ t: 'march', fromId: ui.fromId, toId: tileId });
+        return;
+      }
+    }
+
+    if (tile.piece && E.isMover(tile.piece) && tile.piece.seat === seat) {
+      if (tryGatherOnTile(s, seat, tileId)) return;
+      ui.fromId = tileId;
+      render();
+      return;
+    }
+
+    if (ui.fromId != null && tileId === ui.fromId) {
+      ui.fromId = null;
+      render();
+      return;
+    }
+
+    if (E.legal(s, seat, { t: 'muster', tileId })) {
+      act({ t: 'muster', tileId });
+      return;
+    }
+    if (ui.tool === 'build' && E.legal(s, seat, { t: 'build', tileId })) {
+      act({ t: 'build', tileId });
+    }
   }
 
   function stockLabel(seat, s) {
@@ -932,8 +1086,7 @@
     }
 
     if (!ui.tool) {
-      ui.fromId = tileId;
-      render();
+      directMapAction(tileId);
       return;
     }
 
@@ -1047,29 +1200,34 @@
         `<button type="button" class="btn sm" data-mob-dir="${d}">→${d + 1}</button>`).join('')}</div>`
       : '';
 
-    const toolRow = s.phase === 'over' ? '' : `<div class="mv-actions">
-      <button type="button" class="btn sm${ui.tool === 'march' ? ' on' : ''}" data-tool="march">March (1+ AP)</button>
-      <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster">Muster (1+ AP)</button>
-      <button type="button" class="btn sm${ui.tool === 'gather_wood' ? ' on' : ''}" data-tool="gather_wood">Chop wood (1 AP)</button>
-      <button type="button" class="btn sm${ui.tool === 'gather_stone' ? ' on' : ''}" data-tool="gather_stone">Quarry stone (1 AP)</button>
-      <button type="button" class="btn sm${ui.tool === 'gather_gold' ? ' on' : ''}" data-tool="gather_gold">Prospect gold (1 AP)</button>
-      ${E.STRUCTURE_BY_FACTION[p?.factionId] ? (() => {
+    const mapToolbar = (s.phase === 'over' || waitAi) ? '' : `<div class="mv-map-toolbar panel">
+      <p class="mv-map-toolbar-hint">Drag warriors to march · optional shortcuts:</p>
+      <div class="mv-map-toolbar-row">
+        <div class="mv-actions">
+          <button type="button" class="btn sm ghost${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster" title="Highlight muster hexes">Muster mode</button>
+          <button type="button" class="btn sm ghost${ui.tool === 'gather_wood' ? ' on' : ''}" data-tool="gather_wood">Chop</button>
+          <button type="button" class="btn sm ghost${ui.tool === 'gather_stone' ? ' on' : ''}" data-tool="gather_stone">Quarry</button>
+          <button type="button" class="btn sm ghost${ui.tool === 'gather_gold' ? ' on' : ''}" data-tool="gather_gold">Prospect</button>
+          ${E.STRUCTURE_BY_FACTION[p?.factionId] ? (() => {
         const br = R ? R.costHtml(R.buildCost(), R.amounts(p)) : '';
         return `<button type="button" class="btn sm mv-build-btn${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build <span class="mv-build-cost">2 AP ${br}</span></button>`;
       })() : ''}
-      ${specials.map((b) => (b.tool
+          ${specials.map((b) => (b.tool
         ? `<button type="button" class="btn sm${ui.tool === b.tool ? ' on' : ''}" data-tool="${b.tool}">${esc(b.label)}</button>`
         : `<button type="button" class="btn sm" data-act-key="${b.act?.t === 'prophesy' ? 'prophesy' : 'riddle'}">${esc(b.label)}</button>`
       )).join('')}
-      <button type="button" class="btn sm ghost" data-tool="">Clear tool</button>
-      <button type="button" class="btn sm" data-act-key="end">Close turn (Ledger)</button>
-    </div>${mobDirs}`;
+          <button type="button" class="btn sm ghost" data-tool="">Clear</button>
+        </div>
+        <button type="button" class="btn mv-end-turn" data-act-key="end">Close turn</button>
+      </div>
+      ${mobDirs}
+    </div>`;
 
     const body = s.phase === 'over'
       ? `<div class="mv-actions"><button type="button" class="btn big" data-act="again">New match</button><a class="btn ghost" href="/">Lobby</a></div>`
       : waitAi
         ? `<p class="blurb muted">Waiting for ${esc(fac?.name || 'rival')}…</p><button type="button" class="btn" data-act="ai">Continue</button>`
-        : toolRow;
+        : '';
 
     const battle = s.lastBattle
       ? `<p class="hint">Last battle: ${s.lastBattle.aRoll} vs ${s.lastBattle.dRoll}</p>`
@@ -1086,7 +1244,7 @@
       : '';
 
     const turnBoard = (s.phase !== 'over' && !waitAi)
-      ? turnBoardHtml(seat, s, { blurbHtml: phaseBlurb(seat), actionsHtml: toolRow })
+      ? turnBoardHtml(seat, s, { blurbHtml: phaseBlurb(seat) })
       : '';
     const sideBody = s.phase === 'over' || waitAi ? body : '';
 
@@ -1103,7 +1261,8 @@
     <div class="mv-play">
       <div class="mv-map-stack">
         <div class="mv-board-wrap" style="--mv-map-bg:url('${ART.mapBg}')">
-          <p class="mv-map-caption">Colored hex borders show who owns each tile (yours are thicker). <b>Muster and many powers need hexes you own.</b></p>
+          ${mapToolbar}
+          <p class="mv-map-caption">Colored borders = ownership. Drag your warriors to march; tap to gather or muster.</p>
           ${renderBoardSvg(s, seat)}
         </div>
         ${turnBoard}
@@ -1113,7 +1272,7 @@
           ${s.phase === 'over' ? '<h2 class="display">Victory!</h2>' : waitAi ? `<h2 class="display">${fac?.icon || ''} ${esc(fac?.name || 'Rival')}</h2>` : ''}
           ${battle}
           ${sideBody}
-          ${s.phase !== 'over' && !waitAi ? `<p class="hint">Turn ladder and tools are under the map. <b>Rules</b> in the bar · <b>Your powers</b> below.</p>` : ''}
+          ${s.phase !== 'over' && !waitAi ? `<p class="hint">Tools sit <b>above the map</b>. Turn guide and cards are below it. <b>Rules</b> in the bar.</p>` : ''}
           ${s.phase !== 'over' && waitAi ? `<p class="hint">Use <b>Rules</b> or <b>Your powers</b> while you wait.</p>` : ''}
         </div>
         <div class="mv-faction-card">
@@ -1130,9 +1289,65 @@
     </div></div>${rulesModalHtml(seat)}`;
   }
 
+  let suppressHexClick = false;
+
+  function bindBoardDrag() {
+    const board = app.querySelector('.mv-board');
+    if (!board) return;
+    let ptr = null;
+    const tileFromEvent = (e) => {
+      const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-tile]');
+      return el ? Number(el.dataset.tile) : null;
+    };
+    board.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || ui.tool === 'playCard') return;
+      if (ui.tool && !['march', 'muster', 'build', 'gather_wood', 'gather_stone', 'gather_gold'].includes(ui.tool)) {
+        return;
+      }
+      const tileId = tileFromEvent(e);
+      if (tileId == null) return;
+      const tile = G.state.tiles[tileId];
+      const seat = playSeat();
+      if (!tile?.piece || !E.isMover(tile.piece) || tile.piece.seat !== seat) return;
+      ptr = { x: e.clientX, y: e.clientY, fromId: tileId, moved: false };
+      ui.fromId = tileId;
+      board.setPointerCapture(e.pointerId);
+      render();
+    });
+    board.addEventListener('pointermove', (e) => {
+      if (!ptr) return;
+      const dx = e.clientX - ptr.x;
+      const dy = e.clientY - ptr.y;
+      if (dx * dx + dy * dy > 64) ptr.moved = true;
+    });
+    board.addEventListener('pointerup', (e) => {
+      if (!ptr) return;
+      const seat = playSeat();
+      const fromId = ptr.fromId;
+      const moved = ptr.moved;
+      ptr = null;
+      try { board.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+      if (!moved) return;
+      suppressHexClick = true;
+      const toId = tileFromEvent(e);
+      if (toId != null && toId !== fromId && E.legal(G.state, seat, { t: 'march', fromId, toId })) {
+        act({ t: 'march', fromId, toId });
+      } else {
+        ui.fromId = fromId;
+        render();
+      }
+      setTimeout(() => { suppressHexClick = false; }, 0);
+    });
+    board.addEventListener('pointercancel', () => { ptr = null; });
+  }
+
   function bindPlay() {
+    bindBoardDrag();
     app.querySelectorAll('[data-tile]').forEach((el) => {
-      el.addEventListener('click', () => onHexClick(Number(el.dataset.tile)));
+      el.addEventListener('click', () => {
+        if (suppressHexClick) return;
+        onHexClick(Number(el.dataset.tile));
+      });
     });
     app.querySelectorAll('[data-tool]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1159,8 +1374,9 @@
         render();
       });
     });
-    const end = app.querySelector('[data-act-key="end"]');
-    if (end) end.onclick = () => act({ t: 'endTurn' });
+    app.querySelectorAll('[data-act-key="end"]').forEach((end) => {
+      end.onclick = () => act({ t: 'endTurn' });
+    });
     const rid = app.querySelector('[data-act-key="riddle"]');
     if (rid) rid.onclick = () => act({ t: 'riddle_payout' });
     const proph = app.querySelector('[data-act-key="prophesy"]');
