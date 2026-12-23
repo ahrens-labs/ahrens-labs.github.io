@@ -1166,6 +1166,90 @@
     return hl;
   }
 
+  const GATHER_TOOLS = new Set(['gather_wood', 'gather_stone', 'gather_gold']);
+
+  function targetOverlayKind(tool) {
+    if (GATHER_TOOLS.has(tool)) return 'gather';
+    if (tool === 'muster') return 'muster';
+    if (tool === 'build') return 'build';
+    if (tool === 'playCard') return 'card';
+    return 'action';
+  }
+
+  function gatherYieldScore(s, seat, tile, gatherType) {
+    const y = E.previewGatherYield(s, seat, tile, gatherType);
+    if (!y) return 0;
+    return (y.wood || 0) + (y.stone || 0) + (y.gold || 0);
+  }
+
+  function tryGatherImmediate(gatherType) {
+    const seat = activeTurnSeat();
+    const s = G.state;
+    const pl = s.players[seat];
+    if (s.phase === 'over' || !pl || pl.ai) return;
+    const legal = s.tiles.filter((t) => E.legal(s, seat, { t: gatherType, tileId: t.id }));
+    if (!legal.length) {
+      toast('No legal site — stand on the right terrain with a warrior and try again.');
+      return;
+    }
+    legal.sort((a, b) => gatherYieldScore(s, seat, b, gatherType) - gatherYieldScore(s, seat, a, gatherType) || a.id - b.id);
+    const pick = legal[0];
+    ui.tool = 'march';
+    ui.fromId = null;
+    ui.swapA = null;
+    ui.cardId = null;
+    act({ t: gatherType, tileId: pick.id });
+  }
+
+  function mapActionCue(seat, s, hl) {
+    if (s.phase === 'over' || !hl) return '';
+    const n = hl.size;
+    const t = ui.tool;
+    if (t === 'playCard') {
+      return n
+        ? `<p class="mv-map-cue"><span class="mv-cue-dot card"></span>Tap a <b>glowing hex</b> for this card (${n} choice${n === 1 ? '' : 's'}).</p>`
+        : '<p class="mv-map-cue warn"><span class="mv-cue-dot card"></span>No valid hex for this card right now.</p>';
+    }
+    if (t === 'march') {
+      if (ui.fromId != null) {
+        const dest = Math.max(0, n - 1);
+        return dest
+          ? `<p class="mv-map-cue"><span class="mv-cue-dot march"></span>Tap a <b>yellow dashed</b> hex to march (${dest} destination${dest === 1 ? '' : 's'}).</p>`
+          : '<p class="mv-map-cue warn"><span class="mv-cue-dot march"></span>No march from this warrior — pick another or tap it again to deselect.</p>';
+      }
+      return '<p class="mv-map-cue"><span class="mv-cue-dot march"></span>Tap <b>your warrior</b> (white ring), then a <b>yellow dashed</b> hex.</p>';
+    }
+    if (t === 'muster') {
+      return n
+        ? `<p class="mv-map-cue"><span class="mv-cue-dot muster"></span>Tap a <b>purple ring</b> — empty owned hex beside your warriors (${n}).</p>`
+        : '<p class="mv-map-cue warn"><span class="mv-cue-dot muster"></span>No muster sites — march to secure owned ground first.</p>';
+    }
+    if (t === 'build') {
+      return n
+        ? `<p class="mv-map-cue"><span class="mv-cue-dot build"></span>Tap a <b>amber ring</b> to build (${n} site${n === 1 ? '' : 's'}).</p>`
+        : '<p class="mv-map-cue warn"><span class="mv-cue-dot build"></span>No legal build hex — check terrain and materials.</p>';
+    }
+    if (t === 'glamour_swap') {
+      if (ui.swapA == null) return '<p class="mv-map-cue"><span class="mv-cue-dot action"></span>Tap the <b>first warrior</b> to swap.</p>';
+      return n
+        ? `<p class="mv-map-cue"><span class="mv-cue-dot action"></span>Tap the <b>second adjacent warrior</b> (${Math.max(0, n - 1)} target${n === 1 ? '' : 's'}).</p>`
+        : '<p class="mv-map-cue warn"><span class="mv-cue-dot action"></span>No adjacent warrior to swap with.</p>';
+    }
+    if (['soar', 'pixie_lift', 'gleam_rush', 'undertow', 'flame_sweep', 'smash', 'arrow_shot'].includes(t)) {
+      if (ui.fromId == null) return '<p class="mv-map-cue"><span class="mv-cue-dot action"></span>Tap <b>your warrior</b> for this power.</p>';
+      return n
+        ? `<p class="mv-map-cue"><span class="mv-cue-dot action"></span>Tap a <b>highlighted</b> destination (${Math.max(0, n - 1)}).</p>`
+        : '<p class="mv-map-cue warn"><span class="mv-cue-dot action"></span>No legal target from that warrior.</p>';
+    }
+    if (t === 'mob_shift' && ui.fromId != null) {
+      return '<p class="mv-map-cue"><span class="mv-cue-dot action"></span>Pick a <b>direction</b> for the mob (buttons above the map).</p>';
+    }
+    if (n && !['march', 'playCard'].includes(t)) {
+      return `<p class="mv-map-cue"><span class="mv-cue-dot action"></span>Tap a <b>highlighted hex</b> (${n}).</p>`;
+    }
+    return '';
+  }
+
   function renderBoardSvg(state, viewer, highlightSeat) {
     const seat = highlightSeat ?? viewer;
     const hl = tileHighlights(state, seat);
@@ -1183,6 +1267,8 @@
 
     const marchDestOverlays = [];
     const warriorSelOverlays = [];
+    const targetOverlays = [];
+    const targetKind = targetOverlayKind(ui.tool);
     const hexes = state.tiles.map((tile, i) => {
       const { x, y } = coords[i];
       const cx = x + ox;
@@ -1213,6 +1299,14 @@
         warriorSelOverlays.push(
           `<polygon class="mv-warrior-sel-fill" points="${pts}" pointer-events="none"/>`,
           `<polygon class="mv-warrior-sel" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
+        );
+      }
+      if (hl.has(tile.id) && !isMarchDest && !isMarchSource) {
+        const ptsIn = hexCorners(cx, cy, HEX_R - 1.2);
+        const ptsRing = hexCorners(cx, cy, HEX_R - 0.35);
+        targetOverlays.push(
+          `<polygon class="mv-target-fill kind-${targetKind}" points="${ptsIn}" pointer-events="none"/>`,
+          `<polygon class="mv-target-ring kind-${targetKind}" points="${ptsRing}" fill="none" pointer-events="none"/>`,
         );
       }
       const cls = [
@@ -1249,8 +1343,12 @@
     const warriorLayer = warriorSelOverlays.length
       ? `<g class="mv-warrior-sel-layer" aria-hidden="true">${warriorSelOverlays.join('')}</g>`
       : '';
+    const targetLayer = targetOverlays.length
+      ? `<g class="mv-target-layer" aria-hidden="true">${targetOverlays.join('')}</g>`
+      : '';
     return `<svg class="mv-board" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%" style="max-width:${dispW}px;height:auto;min-height:${Math.min(dispH, 520)}px" role="img" aria-label="Mythvale map" overflow="visible">
       ${hexes}
+      ${targetLayer}
       ${marchLayer}
       ${warriorLayer}
     </svg>`;
@@ -1343,15 +1441,6 @@
     }
     if (ui.tool === 'muster') return 'Muster <b>(2+ AP)</b>: recruit on a highlighted <b>owned</b> hex beside your warriors. New warriors paint borders starting <b>next turn</b> — use <b>March</b> to push the frontier. +1 AP on mountain or wild.';
     if (ui.tool === 'build') return 'Build <b>(2 AP + 1 Wood, Stone, Gold each)</b>: empty owned hex next to your forces, right terrain. See Rules.';
-    if (ui.tool === 'gather_wood') {
-      return 'Chop <b>(1 AP)</b> → <b>Wood</b>: tap a highlighted hex — your warrior on <b>forest you own</b> (Goblins: wild).';
-    }
-    if (ui.tool === 'gather_stone') {
-      return 'Quarry <b>(1 AP)</b> → <b>Stone</b>: tap a highlighted hex — warrior on <b>mountain you own</b> (Dragons may also get Gold beside a Hoard).';
-    }
-    if (ui.tool === 'gather_gold') {
-      return 'Prospect <b>(1 AP)</b> → <b>Gold</b>: tap a highlighted hex — warrior on sparkle, coast, pass, summit, Phoenix ash, or beside Dragon Hoard.';
-    }
     if (ui.tool === 'crown_herald') return 'Crown Herald <b>(2 AP + 1 Wood + 1 Gold)</b>: convert your warrior on <b>blessed forest you own</b>. +4 Glory each Ledger if they stay there.';
     if (ui.tool === 'gleam_rush') {
       return ui.fromId == null
@@ -1611,13 +1700,13 @@
     const btns = defs.filter((d) => E.anyLegalGather(s, seat, d.t)).map((d) => {
       const sample = s.tiles.find((tile) => E.legal(s, seat, { t: d.t, tileId: tile.id }));
       const yieldTxt = sample ? E.formatGatherYieldBrief(E.previewGatherYield(s, seat, sample, d.t)) : '';
-      return `<button type="button" class="btn sm mv-gather-btn${ui.tool === d.t ? ' on' : ''}" data-tool="${d.t}" title="${esc(d.hint)}${yieldTxt ? ` (${yieldTxt})` : ''}">
+      return `<button type="button" class="btn sm mv-gather-btn" data-gather="${d.t}" title="${esc(d.hint)}${yieldTxt ? ` (${yieldTxt})` : ''}">
         ${R.glyphUseHtml(d.res, 17)}<span class="mv-gather-label">${d.verb}</span><span class="mv-gather-yield">${esc(yieldTxt)}</span><span class="mv-gather-ap">1 AP</span>
       </button>`;
     });
     if (!btns.length) return '';
     return `<div class="mv-gather-bar">
-      <p class="mv-gather-legend"><span>Materials:</span> ${R.glyphUseHtml('wood', 15)} forest · ${R.glyphUseHtml('stone', 15)} mountain · ${R.glyphUseHtml('gold', 15)} special sites — your warrior must stand on the hex</p>
+      <p class="mv-gather-legend"><span>Materials:</span> ${R.glyphUseHtml('wood', 15)} forest · ${R.glyphUseHtml('stone', 15)} mountain · ${R.glyphUseHtml('gold', 15)} special sites — <b>tap Chop / Quarry / Prospect</b> (warrior on hex)</p>
       <div class="mv-gather-actions">${btns.join('')}</div>
     </div>`;
   }
@@ -1640,7 +1729,7 @@
 
     const gatherBar = (s.phase === 'over' || waitAi) ? '' : gatherToolbarHtml(turn, s);
     const mapToolbar = (s.phase === 'over' || waitAi) ? '' : `<div class="mv-map-toolbar panel">
-      <p class="mv-map-toolbar-hint"><b>March</b> or <b>Muster</b> · press <b>Chop / Quarry / Prospect</b> then tap the highlighted resource hex</p>
+      <p class="mv-map-toolbar-hint"><b>March</b> / <b>Muster</b> use map highlights · <b>Chop / Quarry / Prospect</b> gather instantly from your warrior’s hex</p>
       ${gatherBar}
       <div class="mv-map-toolbar-row">
         <div class="mv-actions">
@@ -1687,6 +1776,8 @@
     const sideBody = s.phase === 'over' || waitAi ? body : '';
 
     const yourTiles = s.tiles.filter((t) => t.owner === viewer).length;
+    const actionHl = (s.phase !== 'over' && !waitAi) ? tileHighlights(s, turn) : new Set();
+    const mapCue = (s.phase !== 'over' && !waitAi) ? mapActionCue(turn, s, actionHl) : '';
 
     return `${playTopbar()}<div class="mv-app"><div class="mv-meters">
       <div class="meter"><b>Players</b><span>${s.players.length}</span></div>
@@ -1700,7 +1791,8 @@
       <div class="mv-map-stack">
         <div class="mv-board-wrap" style="--mv-map-bg:url('${ART.mapBg}')">
           ${mapToolbar}
-          <p class="mv-map-caption">Colored borders = ownership. Use <b>March</b> / <b>Muster</b> above; materials need Chop / Quarry / Prospect.</p>
+          ${mapCue}
+          <p class="mv-map-caption">Colored borders = ownership. Highlighted rings show where the selected tool can go.</p>
           ${renderBoardSvg(s, viewer, turn)}
         </div>
         ${turnBoard}
@@ -1793,6 +1885,9 @@
         onHexClick(Number(el.dataset.tile));
       });
     }
+    app.querySelectorAll('[data-gather]').forEach((btn) => {
+      btn.addEventListener('click', () => tryGatherImmediate(btn.dataset.gather));
+    });
     app.querySelectorAll('[data-tool]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const t = btn.dataset.tool;
