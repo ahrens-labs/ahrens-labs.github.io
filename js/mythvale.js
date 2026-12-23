@@ -320,10 +320,10 @@
       .filter((x) => x.i !== seat && x.fac);
     return `<div class="mv-ownership-key" aria-label="Who owns map tiles">
       <span class="mv-own-legend-label">Territory</span>
-      <span class="mv-own-chip neutral" title="No one controls this hex">◎ Neutral</span>
-      ${yours ? `<span class="mv-own-chip mine" style="--own:${yours.color}" title="Your border + tint + badge">${yours.icon} Yours</span>` : ''}
+      <span class="mv-own-chip neutral" title="Dashed border — no owner">Neutral</span>
+      ${yours ? `<span class="mv-own-chip mine" style="--own:${yours.color}" title="Thick border in your people’s color">Yours</span>` : ''}
       ${rivals.map(({ pl, fac }) =>
-        `<span class="mv-own-chip rival" style="--own:${fac.color}" title="${esc(pl.name)}">${fac.icon} ${esc(pl.name)}</span>`).join('')}
+        `<span class="mv-own-chip rival" style="--own:${fac.color}" title="${esc(pl.name)}">${esc(pl.name)}</span>`).join('')}
     </div>`;
   }
 
@@ -679,7 +679,7 @@
           ? `Yours (${fac?.name || 'your people'})`
           : `${state.players[owner]?.name || 'Rival'} (${fac?.name || ''})`;
       const stroke = isOwned && fac ? fac.color : 'rgba(28, 18, 38, 0.55)';
-      const strokeW = !isOwned ? 1.75 : (isMine ? 4.25 : 3);
+      const strokeW = !isOwned ? 1.75 : (isMine ? 5 : 3.5);
       const cls = [
         'mv-hex',
         `ter-${tile.terrain}`,
@@ -687,26 +687,21 @@
         ui.fromId === tile.id ? 'sel' : '',
         isOwned ? (isMine ? 'owned own-mine' : 'owned own-rival') : 'neutral',
       ].filter(Boolean).join(' ');
-      const label = '';
       const pieceImg = pieceMarkup(tile, state, cx, cy);
       const mk = markerText(tile);
       const gid = TERRAIN_GLYPH[tile.terrain] || 'mv-plains';
       const gsz = HEX_R * 1.15;
-      const tint = isOwned && fac
-        ? `<polygon class="mv-territory-tint${isMine ? ' mine' : ''}" points="${hexCorners(cx, cy, HEX_R - 3)}" fill="${fac.color}" fill-opacity="${isMine ? 0.38 : 0.24}" pointer-events="none"/>`
+      const ownBorder = isOwned && fac
+        ? `<polygon class="mv-territory-border${isMine ? ' mine' : ' rival'}" points="${hexCorners(cx, cy, HEX_R - 0.25)}" fill="none" stroke="${fac.color}" stroke-width="${isMine ? 4.5 : 3.5}" pointer-events="none"/>`
         : '';
-      const ring = isMine && fac
-        ? `<polygon class="mv-territory-ring" points="${hexCorners(cx, cy, HEX_R - 0.5)}" fill="none" stroke="#fff8e8" stroke-width="2" pointer-events="none" opacity="0.85"/>`
-        : '';
-      const badge = isOwned && fac
-        ? (P ? `<image class="mv-owner-badge-img${isMine ? ' mine' : ''}" href="${P.warriorUrl(fac.id)}" xlink:href="${P.warriorUrl(fac.id)}" x="${(cx - 9).toFixed(1)}" y="${(cy + HEX_R - 18).toFixed(1)}" width="18" height="18"/>` : '')
+      const mineHalo = isMine && fac
+        ? `<polygon class="mv-territory-halo" points="${hexCorners(cx, cy, HEX_R - 0.25)}" fill="none" stroke="#fff8e8" stroke-width="1.75" pointer-events="none" opacity="0.9"/>`
         : '';
       return `<g class="hex-g" data-tile="${tile.id}">
         <title>${esc(terrLabel)} · ${esc(ownerLabel)}</title>
-        <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainFill(tile.terrain)}" data-tile="${tile.id}" stroke="${stroke}" stroke-width="${strokeW}"/>
-        ${tint}${ring}
+        <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainFill(tile.terrain)}" data-tile="${tile.id}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linejoin="round"/>
+        ${ownBorder}${mineHalo}
         <use class="mv-terrain-glyph" href="${GLYPH_HREF}#${gid}" xlink:href="${GLYPH_HREF}#${gid}" x="${(cx - gsz / 2).toFixed(1)}" y="${(cy - gsz / 2).toFixed(1)}" width="${gsz.toFixed(1)}" height="${gsz.toFixed(1)}"/>
-        ${badge}
         ${pieceImg}
         ${mk ? `<text class="mv-marker" x="${cx}" y="${cy - 10}" text-anchor="middle">${mk}</text>` : ''}
       </g>`;
@@ -1097,7 +1092,7 @@
     return `${playTopbar()}<div class="mv-app"><div class="mv-meters">
       <div class="meter"><b>Players</b><span>${s.players.length}</span></div>
       <div class="meter"><b>Your people</b><span>${fac ? `${fac.icon} ${esc(fac.name)}` : '—'}</span></div>
-      <div class="meter" title="Hexes with your colored border and ${fac?.icon || ''} badge"><b>Your territory</b><span>${yourTiles}</span></div>
+      <div class="meter" title="Hexes with your colored border"><b>Your territory</b><span>${yourTiles}</span></div>
       <div class="meter"><b>Action points</b><span>${s.apLeft}</span></div>
       <div class="meter" title="Wood — builds and cards"><b>Wood</b><span>${R ? R.amounts(p).wood : 0}</span></div>
       <div class="meter" title="Stone — builds and cards"><b>Stone</b><span>${R ? R.amounts(p).stone : 0}</span></div>
@@ -1107,7 +1102,7 @@
     <div class="mv-play">
       <div class="mv-map-stack">
         <div class="mv-board-wrap" style="--mv-map-bg:url('${ART.mapBg}')">
-          <p class="mv-map-caption">Hex border + tint + corner badge = who owns the tile. <b>Muster and many powers need hexes you own.</b></p>
+          <p class="mv-map-caption">Colored hex borders show who owns each tile (yours are thicker). <b>Muster and many powers need hexes you own.</b></p>
           ${renderBoardSvg(s, seat)}
         </div>
         ${turnBoard}

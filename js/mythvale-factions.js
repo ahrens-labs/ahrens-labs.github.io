@@ -179,7 +179,7 @@
     },
     {
       title: 'Words you’ll see',
-      body: 'Hex / tile: one space on the map. Owned territory (also “a hex you own”): a tile whose owner is you — shown with your color on the border, a light tint, and your token in the corner. Neutral hex: dashed border, no owner. Warrior: your movable piece (one per hex). Structure: your people’s building (Hoard, Warren, etc.) — one per hex. Adjacent: the six neighboring hexes touching a tile. Action points (AP): spent on marches, musters, builds, and powers each Deeds phase.',
+      body: 'Hex / tile: one space on the map. Owned territory (also “a hex you own”): a tile whose owner is you — shown with a solid border in that player’s color (your hexes use a thicker border). Neutral hex: thin dashed border, no owner color. Warrior: your movable piece (one per hex). Structure: your people’s building (Hoard, Warren, etc.) — one per hex. Adjacent: the six neighboring hexes touching a tile. Action points (AP): spent on marches, musters, builds, and powers each Deeds phase.',
     },
     {
       title: 'The wild map',
