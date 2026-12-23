@@ -130,7 +130,28 @@
   }
 
   let G = null;
-  let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0 };
+  let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0, aiNote: null, yourTurnFlash: false };
+
+  const ai = { timer: null, pending: false, token: 0, thinkAt: 0 };
+  let yourTurnFlashTimer = null;
+
+  const gamesSettings = () => {
+    try {
+      const uid = localStorage.getItem('ahrenslabs_userId');
+      const key = `ahrensGames.settings${localStorage.getItem('ahrenslabs_sessionId') && uid ? `:${uid}` : ''}`;
+      return JSON.parse(localStorage.getItem(key) || '{}') || {};
+    } catch {
+      return {};
+    }
+  };
+
+  const REPLAY_SPEEDS = { slow: 2200, normal: 1300, fast: 650, off: 0 };
+
+  function aiDelayMs(msAtNormal = 700) {
+    const speed = REPLAY_SPEEDS[gamesSettings().replaySpeed] ?? REPLAY_SPEEDS.normal;
+    if (!speed) return 0;
+    return Math.round(msAtNormal * (speed / REPLAY_SPEEDS.normal));
+  }
 
   function clearActionTargets() {
     ui.fromId = null;
@@ -225,7 +246,55 @@
     return !!G && G.mode === 'online' && G.status === 'active' && G.me === activeTurnSeat();
   }
 
-  function runAiTurns() {
+  function hasAiRivals() {
+    return !!G?.state?.players?.some((p) => p?.ai);
+  }
+
+  function cancelAi() {
+    ai.token += 1;
+    if (ai.timer) clearTimeout(ai.timer);
+    ai.timer = null;
+    ai.pending = false;
+    ai.thinkAt = 0;
+    ui.aiNote = null;
+  }
+
+  function aiActionLabel(a) {
+    if (!a) return 'Thinking';
+    if (a.t === 'playCard' && C?.byId[a.cardId]) return `Playing ${C.byId[a.cardId].name}`;
+    const map = {
+      endTurn: 'Closing turn',
+      march: 'Marching',
+      muster: 'Mustering',
+      gather_wood: 'Chopping wood',
+      gather_stone: 'Quarrying stone',
+      gather_gold: 'Prospecting for gold',
+      build: 'Building',
+      playCard: 'Playing a Vale card',
+      mob_shift: 'Shifting the mob',
+      prophesy: 'Prophesying',
+      riddle_payout: 'Answering the riddle',
+    };
+    return map[a.t] || 'On the move';
+  }
+
+  function onHumanTurnAgain() {
+    ui.aiNote = null;
+    const seat = activeTurnSeat();
+    const pl = G?.state?.players[seat];
+    if (!pl || pl.ai || G.mode === 'online' || G.state.phase === 'over') return;
+    ui.yourTurnFlash = true;
+    if (yourTurnFlashTimer) clearTimeout(yourTurnFlashTimer);
+    yourTurnFlashTimer = setTimeout(() => {
+      ui.yourTurnFlash = false;
+      yourTurnFlashTimer = null;
+      render();
+    }, 4500);
+    render();
+  }
+
+  function runAiTurnsInstant() {
+    cancelAi();
     if (!G?.state) return;
     let guard = 0;
     while (G.state.phase !== 'over' && guard < 2000) {
@@ -238,6 +307,117 @@
       const r = E.apply(G.state, seat, choice);
       if (!r.ok) break;
     }
+    onHumanTurnAgain();
+  }
+
+  function isAiTask() {
+    if (!G?.state || G.state.phase === 'over' || G.mode === 'online') return false;
+    return !!G.state.players[G.state.turnSeat]?.ai;
+  }
+
+  function aiShow(note, then, msAtNormal = 700) {
+    const snap = G?.state;
+    const spent = ai.thinkAt ? performance.now() - ai.thinkAt : 0;
+    ai.thinkAt = 0;
+    ui.aiNote = note;
+    ai.pending = true;
+    render();
+    const delay = Math.max(0, aiDelayMs(msAtNormal) - spent);
+    if (!delay) {
+      ai.pending = false;
+      if (G?.state === snap) then();
+      return;
+    }
+    const token = ai.token;
+    setTimeout(() => {
+      ai.pending = false;
+      if (ai.token !== token || G?.state !== snap) return;
+      then();
+    }, delay);
+  }
+
+  function aiRunStep() {
+    if (!G?.state || G.state.phase === 'over') return;
+    const seat = G.state.turnSeat;
+    const pl = G.state.players[seat];
+    if (!pl?.ai) {
+      onHumanTurnAgain();
+      return;
+    }
+    const choice = E.aiChoose(G.state, seat);
+    if (!choice) {
+      onHumanTurnAgain();
+      return;
+    }
+    const pause = choice.t === 'endTurn' ? 900 : 700;
+    aiShow(aiActionLabel(choice), () => {
+      const r = E.apply(G.state, seat, choice);
+      if (!r.ok) {
+        onHumanTurnAgain();
+        return;
+      }
+      save();
+      render();
+      if (G.state.phase === 'over') return;
+      if (!G.state.players[G.state.turnSeat]?.ai) {
+        onHumanTurnAgain();
+        return;
+      }
+      scheduleAi();
+    }, pause);
+  }
+
+  function scheduleAi() {
+    if (G?.mode === 'online' || !G?.state || G.state.phase === 'over') return;
+    if (ai.timer || ai.pending) return;
+    if (!isAiTask()) return;
+    if (!aiDelayMs(1)) {
+      runAiTurnsInstant();
+      save();
+      render();
+      return;
+    }
+    ai.timer = setTimeout(() => {
+      ai.timer = null;
+      if (ai.pending || !isAiTask()) return;
+      ai.thinkAt = performance.now();
+      aiRunStep();
+    }, aiDelayMs(320));
+  }
+
+  function turnBannerHtml() {
+    const s = G.state;
+    if (s.phase === 'over') return '';
+    const turn = activeTurnSeat();
+    const tp = s.players[turn];
+    const turnFac = F.byId[tp?.factionId];
+    const pc = turnFac?.color || '#6b3fa8';
+
+    if (G.mode === 'online') {
+      if (!isMyOnlineTurn()) {
+        return `<div class="banner mv-banner" style="--mv-banner:${pc}"><div class="b-who">${esc(tp?.name || 'Rival')}'s turn</div><div class="b-phase">Waiting for their move on the map…</div></div>`;
+      }
+      const vf = F.byId[G.state.players[viewerSeat()]?.factionId];
+      return `<div class="banner mv-banner mine${ui.yourTurnFlash ? ' flash' : ''}" style="--mv-banner:${vf?.color || '#c9a227'}"><div class="b-who">Your turn</div><div class="b-phase">Turn ${s.turn} · ${s.apLeft} action point${s.apLeft === 1 ? '' : 's'} left</div></div>`;
+    }
+
+    if (tp?.ai && hasAiRivals()) {
+      const note = ui.aiNote ? esc(ui.aiNote) : `${turnFac?.icon || '🤖'} ${esc(tp.name || 'Computer')}`;
+      return `<div class="banner mv-banner mv-banner-rival" style="--mv-banner:${pc}"><div class="b-who">${note}</div><div class="b-phase">Turn ${s.turn} · watching the map…</div></div>`;
+    }
+
+    const viewer = viewerSeat();
+    const humanSolo = G.state.players.filter((p) => p && !p.ai).length === 1;
+    if (turn === viewer && humanSolo && hasAiRivals()) {
+      const vf = F.byId[tp?.factionId];
+      return `<div class="banner mv-banner mine${ui.yourTurnFlash ? ' flash' : ''}" style="--mv-banner:${vf?.color || '#c9a227'}"><div class="b-who">Your turn</div><div class="b-phase">Turn ${s.turn} · ${vf ? `${vf.icon} ${esc(vf.name)}` : ''} · ${s.apLeft} AP left</div></div>`;
+    }
+
+    if (G.state.players.filter((p) => p && !p.ai).length > 1) {
+      return `<div class="banner mv-banner" style="--mv-banner:${pc}"><div class="b-who">${turnFac?.icon || ''} ${esc(tp?.name || 'Player')}'s turn</div><div class="b-phase">Turn ${s.turn} · pass the device when you close your turn</div></div>`;
+    }
+
+    return '';
   }
 
   async function confirmEndTurn() {
@@ -270,11 +450,11 @@
     const pl = G.state.players[seat];
     if (G.state.phase === 'over' || !pl) return false;
     if (pl.ai) {
-      runAiTurns();
-      save();
-      render();
+      scheduleAi();
       return false;
     }
+    cancelAi();
+    ui.yourTurnFlash = false;
     const r = E.apply(G.state, seat, a);
     if (!r.ok) {
       toast(esc(r.error || 'Not allowed.'));
@@ -282,7 +462,6 @@
     }
     G.moved = true;
     clearActionTargets();
-    runAiTurns();
     save();
     render();
     return true;
@@ -1306,7 +1485,7 @@
     const body = s.phase === 'over'
       ? `<div class="mv-actions"><button type="button" class="btn big" data-act="again">New match</button><a class="btn ghost" href="/">Lobby</a></div>`
       : waitAi
-        ? `<p class="blurb muted">${esc(tp?.name || turnFac?.name || 'Computer')} is taking its turn…</p><button type="button" class="btn" data-act="ai">Run rivals now</button>`
+        ? `<p class="blurb muted">Watch the map — rivals move one step at a time.</p><button type="button" class="btn ghost sm" data-act="ai">Skip ahead</button>`
         : '';
 
     const battle = s.lastBattle
@@ -1330,7 +1509,8 @@
 
     const yourTiles = s.tiles.filter((t) => t.owner === viewer).length;
 
-    return `${playTopbar()}<div class="mv-app"><div class="mv-meters">
+    const turnBanner = turnBannerHtml();
+    return `${playTopbar()}${turnBanner ? `<div class="mv-turn-banner-wrap">${turnBanner}</div>` : ''}<div class="mv-app"><div class="mv-meters">
       <div class="meter"><b>Players</b><span>${s.players.length}</span></div>
       <div class="meter"><b>Your people</b><span>${viewFac ? `${viewFac.icon} ${esc(viewFac.name)}` : '—'}</span></div>
       <div class="meter" title="Hexes with your colored border"><b>Your territory</b><span>${yourTiles}</span></div>
@@ -1477,7 +1657,7 @@
       });
     });
     const aiBtn = app.querySelector('[data-act="ai"]');
-    if (aiBtn) aiBtn.onclick = () => { runAiTurns(); save(); render(); };
+    if (aiBtn) aiBtn.onclick = () => { runAiTurnsInstant(); save(); render(); };
     const home = app.querySelector('[data-act="home"]');
     if (home) {
       home.onclick = async () => {
@@ -1514,12 +1694,12 @@
 
   function render() {
     if (!G) return showSetup();
-    if (G.mode !== 'online') runAiTurns();
     syncGameUrl();
     app.innerHTML = renderPlay();
     bindPlay();
     if (G.mode === 'online') Online?.rememberOnline();
     else save();
+    scheduleAi();
   }
 
   function activeSeatCount() {
@@ -1574,9 +1754,9 @@
       toast('Each player needs a different people.');
       return;
     }
-    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: ui.setupPreviewSeat || 0 };
+    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: ui.setupPreviewSeat || 0, aiNote: null, yourTurnFlash: false };
+    cancelAi();
     G = { mode: 'local', gid: newId(), state: E.newGame({ players }), moved: false };
-    runAiTurns();
     save();
     syncGameUrl();
     render();
@@ -1590,10 +1770,10 @@
       state: data.state,
       moved: data.moved !== false,
     };
-    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0 };
+    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0, aiNote: null, yourTurnFlash: false };
+    cancelAi();
     save();
     syncGameUrl();
-    runAiTurns();
     render();
   }
 
@@ -1611,10 +1791,11 @@
   }
 
   function showSetup() {
+    cancelAi();
     G = null;
     syncGameUrl();
     const prevPreview = ui.setupPreviewSeat || 0;
-    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: prevPreview };
+    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: prevPreview, aiNote: null, yourTurnFlash: false };
     const saved = loadSave();
     const canResume = !!saved;
     const mode = ['ai', 'local', 'online'].includes(setup.mode) ? setup.mode : 'ai';
@@ -1795,5 +1976,16 @@
 
   window.AhrensGameRules?.register(GAME_ID, openFullRulesModal);
   window.AhrensGameRules?.maybeOpenFromQuery();
+
+  function myTurnNow() {
+    if (!G?.state || G.state.phase === 'over') return false;
+    if (ai.pending) return false;
+    if (G.mode === 'online') return isMyOnlineTurn();
+    const seat = activeTurnSeat();
+    const pl = G.state.players[seat];
+    return !!pl && !pl.ai && seat === viewerSeat();
+  }
+  if (window.TurnAlert) window.TurnAlert.watch(myTurnNow);
+
   boot();
 })();
