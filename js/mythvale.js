@@ -863,12 +863,16 @@
     }).join('');
     const dispW = Math.min(960, w);
     const dispH = Math.min(720, h);
-    const marchLayer = marchOverlays.length
-      ? `<g class="mv-march-layer" aria-hidden="true">${marchOverlays.join('')}</g>`
+    const marchLayer = marchDestOverlays.length
+      ? `<g class="mv-march-layer" aria-hidden="true">${marchDestOverlays.join('')}</g>`
+      : '';
+    const warriorLayer = warriorSelOverlays.length
+      ? `<g class="mv-warrior-sel-layer" aria-hidden="true">${warriorSelOverlays.join('')}</g>`
       : '';
     return `<svg class="mv-board" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%" style="max-width:${dispW}px;height:auto;min-height:${Math.min(dispH, 520)}px" role="img" aria-label="Mythvale map" overflow="visible">
       ${hexes}
       ${marchLayer}
+      ${warriorLayer}
     </svg>`;
   }
 
