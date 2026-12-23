@@ -141,7 +141,7 @@
   }
 
   let G = null;
-  let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, aiNote: null, yourTurnFlash: false, battleModal: false, lastBattleModalKey: '' };
+  let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, aiNote: null, yourTurnFlash: false, battleModal: false, lastBattleModalKey: '', scrollToMap: false };
 
   const ai = { timer: null, pending: false, token: 0, thinkAt: 0 };
   let lastTurnFlashKey = '';
@@ -2281,6 +2281,18 @@
     </div></div>${rulesModalHtml(viewer)}${recapModalHtml()}`;
   }
 
+  function scrollHexMapIntoView() {
+    const el = app.querySelector('.mv-map-stack') || app.querySelector('.mv-board-wrap');
+    if (!el) return;
+    try {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch {
+      el.scrollIntoView(true);
+    }
+    const wrap = app.querySelector('.mv-board-wrap');
+    if (wrap && wrap.scrollHeight > wrap.clientHeight) wrap.scrollTop = 0;
+  }
+
   let suppressHexClick = false;
 
   function bindBoardDrag() {
@@ -2382,6 +2394,7 @@
         ui.cardId = cid;
         ui.fromId = null;
         ui.swapA = null;
+        ui.scrollToMap = true;
         render();
       });
     });
@@ -2457,6 +2470,10 @@
     const pbHuman = humanSeatInBattle(G.state.lastBattle) ?? viewerSeat();
     if (pb && pb.atk === pbHuman && !G.state.players[pb.atk]?.ai && !ui.battleModal) {
       showAdvanceChoice(() => { save(); render(); });
+    }
+    if (ui.scrollToMap) {
+      ui.scrollToMap = false;
+      requestAnimationFrame(() => requestAnimationFrame(scrollHexMapIntoView));
     }
   }
 
