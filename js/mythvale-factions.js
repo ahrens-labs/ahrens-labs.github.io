@@ -207,7 +207,7 @@
     },
     {
       title: 'Muster costs (why 2+ AP)',
-      body: 'Muster recruits a warrior on an empty hex you already own, next to your warriors (not water). Base cost is 2 AP — marching the front line is cheaper than raising troops. +1 AP more on mountain or wild hexes (3 AP total; Goblins ignore wild). New warriors immediately claim safe empty neighbors — hexes with no rival warriors or structures touching them. Further border growth follows the warrior-border rules below.',
+      body: 'Muster recruits a warrior on an empty hex you already own, next to your warrior, Herald, or structure (not water). Base cost is 2 AP — marching the front line is cheaper than raising troops. +1 AP more on mountain or wild hexes (3 AP total; Goblins ignore wild). New warriors immediately claim safe empty neighbors — hexes with no rival warriors or structures touching them. Further border growth follows the warrior-border rules below.',
     },
     {
       title: 'Your long turn',
@@ -235,7 +235,7 @@
     },
     {
       title: 'Fighting',
-      body: 'Battle (1 AP): your warrior must stand next to the target hex. Warrior clashes: each side rolls a d6; +1 per friendly warrior on adjacent hexes; mountains still +1 to the defender; forest still helps Elves; higher total wins (defender wins ties). Assaulting a structure: you roll d6 + adjacent supporter warriors and must meet or beat 2 (structure base) plus all enemy warriors adjacent to that structure plus its shield bonuses from cards and Bulwark. If you win, choose to advance onto the hex or stay. Phoenix warriors leave Ash when removed.',
+      body: 'Battle (1 AP): your warrior must stand next to the target hex. Warrior clashes: each side rolls a d6; +1 per friendly warrior on hexes adjacent to the fight (not the fighting warriors themselves); mountains still +1 to the defender; forest still helps Elves; higher total wins (defender wins ties). Assaulting a structure: you roll d6 + adjacent supporter warriors and must meet or beat 2 (structure base) plus defender warriors adjacent to that structure plus its shield bonuses from cards and Bulwark. If you win, choose to advance onto the hex or stay. Phoenix warriors leave Ash when removed.',
     },
     {
       title: 'Glory & victory',

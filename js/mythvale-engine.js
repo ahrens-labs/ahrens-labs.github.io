@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 24;
+  const SAVE_V = 25;
   /** Hex map radius for a full four-player match (91 hexes). */
   const BOARD_RADIUS = 5;
 
@@ -148,12 +148,44 @@
     return (Math.abs(a.q - b.q) + Math.abs(a.q + a.r - b.q - b.r) + Math.abs(a.r - b.r)) / 2;
   }
 
-  function tileAt(state, q, r) {
-    return state.tileByKey[axialKey(q, r)] || null;
+  function rebuildTileIndex(state) {
+    if (!state?.tiles) return;
+    const tileByKey = Object.create(null);
+    state.tiles.forEach((t) => {
+      tileByKey[axialKey(t.q, t.r)] = t;
+    });
+    state.tileByKey = tileByKey;
   }
 
+  function tileAt(state, q, r) {
+    if (!state) return null;
+    const key = axialKey(q, r);
+    if (state.tileByKey && state.tileByKey[key]) return state.tileByKey[key];
+    for (let i = 0; i < state.tiles.length; i++) {
+      const t = state.tiles[i];
+      if (t.q === q && t.r === r) return t;
+    }
+    return null;
+  }
+
+  /** Six axial neighbors of this hex (coordinates only). */
   function neighbors(tile) {
     return AXIAL.map(([dq, dr]) => ({ q: tile.q + dq, r: tile.r + dr }));
+  }
+
+  /** Resolved board tiles adjacent to `tile` (skips off-map). */
+  function neighborTiles(state, tile) {
+    if (!tile || !state) return [];
+    const out = [];
+    neighbors(tile).forEach((nb) => {
+      const t = tileAt(state, nb.q, nb.r);
+      if (t) out.push(t);
+    });
+    return out;
+  }
+
+  function tilesAdjacent(a, b) {
+    return !!(a && b && neighbors(a).some((n) => n.q === b.q && n.r === b.r));
   }
 
   function pickTerrain(state) {
@@ -238,10 +270,7 @@
 
   function tileTouchedByRivalForce(state, tile, seat) {
     if (!tile) return false;
-    return neighbors(tile).some((n) => {
-      const t = tileAt(state, n.q, n.r);
-      return t?.piece && t.piece.seat !== seat;
-    });
+    return neighborTiles(state, tile).some((t) => t.piece && t.piece.seat !== seat);
   }
 
   /** Glory for deeds rivals fight to stop — not for doing your basic battle plan. */
@@ -392,9 +421,10 @@
   }
 
   function forcesAdjacent(state, seat, tile) {
-    return neighbors(tile).some((n) => {
-      const t = tileAt(state, n.q, n.r);
-      return t && t.piece && isMover(t.piece) && t.piece.seat === seat;
+    return neighborTiles(state, tile).some((t) => {
+      const p = t.piece;
+      if (!p || p.seat !== seat) return false;
+      return isMover(p) || p.kind === 'structure';
     });
   }
 
@@ -546,10 +576,7 @@
   }
 
   function hexHasAdjacentOpponentPiece(state, tile, forSeat) {
-    return neighbors(tile).some((n) => {
-      const t = tileAt(state, n.q, n.r);
-      return t?.piece && t.piece.seat !== forSeat;
-    });
+    return neighborTiles(state, tile).some((t) => t.piece && t.piece.seat !== forSeat);
   }
 
   /** Structures and warriors/heralds may nominate adjacent empty paint (safe-hex rules in recompute). */
@@ -582,9 +609,8 @@
     state.players.forEach((_, seat) => {
       state.tiles.forEach((wt) => {
         if (!wt.piece || wt.piece.seat !== seat || !pieceSpreadsPaint(wt.piece)) return;
-        neighbors(wt).forEach((n) => {
-          const adj = tileAt(state, n.q, n.r);
-          if (!adj || !canNominateTerritoryPaint(state, adj)) return;
+        neighborTiles(state, wt).forEach((adj) => {
+          if (!canNominateTerritoryPaint(state, adj)) return;
           if (hexHasAdjacentOpponentPiece(state, adj, seat)) return;
           candidates[adj.id].add(seat);
         });
@@ -669,40 +695,25 @@
     return piece?.kind === 'warrior' && piece.seat === seat;
   }
 
-  /** Friendly warrior supporters for a clash or assault (rules: adjacent hexes around the fight). */
-  function battleWarriorSupport(state, fromTile, toTile, seat, side) {
-    if (!toTile) return 0;
-    const seen = new Set();
+  /**
+   * Friendly warriors on hexes adjacent to the fight (toTile only).
+   * The attacking warrior on fromTile does not count as support; neither does the defender on toTile.
+   */
+  function battleWarriorSupportOnFight(state, fightTile, seat, excludeTileIds) {
+    if (!fightTile) return 0;
+    const skip = new Set(excludeTileIds || []);
     let n = 0;
-    const addAround = (center, skipTileIds) => {
-      if (!center) return;
-      const skip = skipTileIds ? new Set(skipTileIds) : null;
-      neighbors(center).forEach((nb) => {
-        const t = tileAt(state, nb.q, nb.r);
-        if (!t || seen.has(t.id) || (skip && skip.has(t.id))) return;
-        if (isBattleSupportWarrior(t.piece, seat)) {
-          seen.add(t.id);
-          n += 1;
-        }
-      });
-    };
-    if (side === 'a') {
-      addAround(toTile, fromTile ? [fromTile.id] : []);
-      addAround(fromTile, []);
-    } else {
-      addAround(toTile, []);
-    }
+    neighborTiles(state, fightTile).forEach((t) => {
+      if (skip.has(t.id)) return;
+      if (isBattleSupportWarrior(t.piece, seat)) n += 1;
+    });
     return n;
   }
 
-  function adjacentEnemyWarriors(state, center, ownerSeat) {
-    if (!center) return 0;
-    let n = 0;
-    neighbors(center).forEach((nb) => {
-      const t = tileAt(state, nb.q, nb.r);
-      if (t?.piece?.kind === 'warrior' && t.piece.seat !== ownerSeat) n += 1;
-    });
-    return n;
+  function battleWarriorSupport(state, fromTile, toTile, seat, side) {
+    if (!toTile) return 0;
+    const exclude = side === 'a' && fromTile ? [fromTile.id] : [];
+    return battleWarriorSupportOnFight(state, toTile, seat, exclude);
   }
 
   function battleBonusParts(state, attackerSeat, defSeat, fromTile, toTile, side) {
@@ -734,8 +745,8 @@
 
   function structureDefenseParts(state, toTile, defSeat) {
     const lines = [{ label: 'Structure base', value: STRUCTURE_BASE_DEFENSE }];
-    const sup = adjacentEnemyWarriors(state, toTile, defSeat);
-    if (sup > 0) lines.push({ label: 'Adjacent enemy warriors', value: sup });
+    const sup = battleWarriorSupportOnFight(state, toTile, defSeat, []);
+    if (sup > 0) lines.push({ label: 'Adjacent defender warriors', value: sup });
     const sh = (toTile.piece && toTile.piece.shield) || 0;
     if (sh > 0) lines.push({ label: 'Structure shields', value: sh });
     const total = STRUCTURE_BASE_DEFENSE + sup + sh;
@@ -751,7 +762,7 @@
     const to = state.tiles[toId];
     if (!from?.piece || !isMover(from.piece) || from.piece.seat !== seat) return false;
     if (from.markers?.snare) return false;
-    if (!neighbors(from).some((n) => n.q === to.q && n.r === to.r)) return false;
+    if (!tilesAdjacent(from, to)) return false;
     if (!to.piece || to.piece.seat === seat) return false;
     if (to.piece.kind === 'structure') return true;
     return isMover(to.piece);
@@ -882,7 +893,7 @@
     const to = state.tiles[toId];
     if (!from || !to || !from.piece || !isMover(from.piece) || from.piece.seat !== seat) return false;
     if (from.markers?.snare) return false;
-    if (!neighbors(from).some((n) => n.q === to.q && n.r === to.r)) return false;
+    if (!tilesAdjacent(from, to)) return false;
     if (to.piece && to.piece.kind === 'structure') return false;
     if (to.terrain === 'water') {
       const pf = state.players[seat];
@@ -900,7 +911,7 @@
     const to = state.tiles[toId];
     if (!from || !to || !from.piece || from.piece.kind !== 'warrior' || from.piece.seat !== seat) return false;
     if (from.markers?.snare) return false;
-    if (!neighbors(from).some((n) => n.q === to.q && n.r === to.r)) return false;
+    if (!tilesAdjacent(from, to)) return false;
     if (to.terrain !== 'wild') return false;
     if (to.piece && to.piece.kind === 'structure') return false;
     if (to.piece && to.piece.kind === 'warrior' && to.piece.seat === seat) return false;
@@ -1214,6 +1225,7 @@
 
   function normalizeState(state) {
     if (!state || !state.tiles) return state;
+    rebuildTileIndex(state);
     state.tiles.forEach((t) => {
       const next = LEGACY_TERRAIN[t.terrain];
       if (next) t.terrain = next;
@@ -3114,6 +3126,9 @@
     gloryTarget,
     tileAt,
     neighbors,
+    neighborTiles,
+    tilesAdjacent,
+    rebuildTileIndex,
     axialDist,
     canMarchTo,
     emptyHex,
