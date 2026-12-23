@@ -613,6 +613,8 @@ body {
 .mv-rules-pane h3 { margin: 0 0 0.5rem; font-size: 1rem; color: #3d2066; }
 .mv-rules-pane-you .mv-rules-block { max-height: 52vh; overflow: auto; }
 .mv-modal-body-one { grid-template-columns: 1fr !important; }
+.mv-recap-modal .log-box { max-height: min(42vh, 320px); }
+.mv-recap-modal .mv-faction-card { margin-bottom: 0.5rem; }
 
 .mv-rules-page { padding-top: 0.25rem; }
 .mv-rules-doc {

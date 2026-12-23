@@ -75,6 +75,13 @@
   const topRow = (extra = '') =>
     `<div class="gh-top"><a class="gh-lobby" href="/" title="Back to the game lobby">← <img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt="" width="20" height="20"> Game lobby</a>${musicBtn()}${extra}</div>`;
 
+  function playTopNav() {
+    return `<nav class="top-tabs" aria-label="Mythvale sections">
+      <button type="button" class="btn ghost sm top-tab" data-game-rules-open="${GAME_ID}">📖<span class="bt"> Rules</span></button>
+      <button type="button" class="btn ghost sm top-tab${ui.recapOpen ? ' on' : ''}" data-open-recap title="Standings and chronicle">📋<span class="bt"> Recap</span></button>
+    </nav>`;
+  }
+
   function playTopbar() {
     const s = G.state;
   const active = s.players[s.turnSeat];
@@ -87,7 +94,7 @@
       <div class="top-mid"><div class="top-chips"><span class="chip">${fac ? `${fac.icon} ${esc(fac.name)}` : '—'} acts</span><span class="chip">${s.apLeft} AP left</span></div></div>
       <div class="top-actions">
         ${musicBtn()}
-        ${topTabs('play')}
+        ${playTopNav()}
         <button type="button" class="btn ghost sm" data-act="home" title="Return to setup">✨<span class="bt"> New game</span></button>
         <a class="btn ghost sm" href="/settings" title="Ahrens Games settings">⚙️<span class="bt"> Settings</span></a>
         <a class="btn ghost sm" href="/" title="Back to the game lobby"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""><span class="bt"> Lobby</span></a>
@@ -130,7 +137,7 @@
   }
 
   let G = null;
-  let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0, aiNote: null, yourTurnFlash: false };
+  let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, aiNote: null, yourTurnFlash: false };
 
   const ai = { timer: null, pending: false, token: 0, thinkAt: 0 };
   let lastTurnFlashKey = '';
@@ -884,6 +891,34 @@
       </dl>
       ${now != null ? `<p class="mv-glory-now"><b>Glory now:</b> ${now} / ${tgt}</p>` : ''}
       ${extra}
+    </div>`;
+  }
+
+  function chronicleListHtml(s, limit = 24) {
+    return `<ul>${(s.log || []).slice(-limit).reverse().map((l) => {
+      const who = s.players[l.seat];
+      return `<li>${esc(who?.name || '?')}: ${esc(l.msg)}</li>`;
+    }).join('') || '<li class="hint">No events yet.</li>'}</ul>`;
+  }
+
+  function recapModalHtml() {
+    if (!ui.recapOpen || !G?.state) return '';
+    const s = G.state;
+    const battle = s.lastBattle
+      ? `<p class="hint">Last battle: ${s.lastBattle.aRoll} vs ${s.lastBattle.dRoll}</p>`
+      : '';
+    return `<div class="mv-modal-overlay" data-close-recap>
+      <div class="mv-modal panel mv-recap-modal" role="dialog" aria-modal="true" aria-labelledby="mv-recap-title">
+        <div class="mv-modal-head">
+          <h2 id="mv-recap-title" class="display">Match recap</h2>
+          <button type="button" class="btn sm ghost" data-close-recap>Close</button>
+        </div>
+        <div class="mv-modal-body mv-modal-body-one">
+          <div class="mv-faction-card"><h3>Standings</h3><div class="mv-roster">${rosterHtml()}</div></div>
+          ${battle}
+          <div class="log-box"><b>Chronicle</b>${chronicleListHtml(s)}</div>
+        </div>
+      </div>
     </div>`;
   }
 
@@ -1757,10 +1792,6 @@
         ? `<p class="blurb muted">Watch the map — rivals move one step at a time.</p><button type="button" class="btn ghost sm" data-act="ai">Skip ahead</button>`
         : '';
 
-    const battle = s.lastBattle
-      ? `<p class="hint">Last battle: ${s.lastBattle.aRoll} vs ${s.lastBattle.dRoll}</p>`
-      : '';
-
     const share = gameShareUrl();
     const gameLink = share
       ? `<div class="mv-game-link panel gh-card">
@@ -1801,23 +1832,17 @@
       <div class="mv-side">
         <div class="mv-play-panel">
           ${s.phase === 'over' ? '<h2 class="display">Victory!</h2>' : waitAi ? `<h2 class="display">${turnFac?.icon || ''} ${esc(tp?.name || turnFac?.name || 'Rival')}</h2>` : ''}
-          ${battle}
           ${sideBody}
-          ${s.phase !== 'over' && !waitAi ? `<p class="hint">Tools sit <b>above the map</b>. Turn guide and cards are below it. <b>Rules</b> in the bar.</p>` : ''}
-          ${s.phase !== 'over' && waitAi ? `<p class="hint">Use <b>Rules</b> or <b>Your powers</b> while you wait.</p>` : ''}
+          ${s.phase !== 'over' && !waitAi ? `<p class="hint">Tools sit <b>above the map</b>. Turn guide and cards sit below the map. <b>Recap</b> and <b>Rules</b> are in the top bar.</p>` : ''}
+          ${s.phase !== 'over' && waitAi ? `<p class="hint">Use <b>Recap</b>, <b>Rules</b>, or <b>Your powers</b> while you wait.</p>` : ''}
         </div>
         <div class="mv-faction-card">
           <div class="mv-faction-card-head"><h3>Your people</h3><button type="button" class="btn sm ghost" data-open-rules>Your powers</button></div>
           ${factionCard(viewer)}
         </div>
-        <div class="mv-faction-card"><h3>Standings</h3><div class="mv-roster">${rosterHtml()}</div></div>
         ${gameLink}
-        <div class="log-box"><b>Chronicle</b><ul>${(s.log || []).slice(-10).reverse().map((l) => {
-          const who = s.players[l.seat];
-          return `<li>${esc(who?.name || '?')}: ${esc(l.msg)}</li>`;
-        }).join('')}</ul></div>
       </div>
-    </div></div>${rulesModalHtml(viewer)}`;
+    </div></div>${rulesModalHtml(viewer)}${recapModalHtml()}`;
   }
 
   let suppressHexClick = false;
@@ -1951,18 +1976,25 @@
     if (copyLink) copyLink.onclick = () => { copyGameLink(); };
     const openRules = app.querySelector('[data-open-rules]');
     if (openRules) openRules.onclick = () => { ui.rulesOpen = true; render(); };
-    const overlay = app.querySelector('.mv-modal-overlay');
-    if (overlay) {
+    const openRecap = app.querySelector('[data-open-recap]');
+    if (openRecap) openRecap.onclick = () => { ui.recapOpen = true; render(); };
+    app.querySelectorAll('.mv-modal-overlay').forEach((overlay) => {
       overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) {
-          ui.rulesOpen = false;
-          render();
-        }
+        if (e.target !== overlay) return;
+        if (overlay.hasAttribute('data-close-rules')) ui.rulesOpen = false;
+        if (overlay.hasAttribute('data-close-recap')) ui.recapOpen = false;
+        render();
       });
-    }
+    });
     app.querySelectorAll('[data-close-rules]').forEach((btn) => {
       btn.addEventListener('click', () => {
         ui.rulesOpen = false;
+        render();
+      });
+    });
+    app.querySelectorAll('[data-close-recap]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ui.recapOpen = false;
         render();
       });
     });
@@ -2031,7 +2063,7 @@
       toast('Each player needs a different people.');
       return;
     }
-    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: ui.setupPreviewSeat || 0, aiNote: null, yourTurnFlash: false };
+    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: ui.setupPreviewSeat || 0, aiNote: null, yourTurnFlash: false };
     cancelAi();
     G = { mode: 'local', gid: newId(), state: E.newGame({ players }), moved: false };
     save();
@@ -2047,7 +2079,7 @@
       state: data.state,
       moved: data.moved !== false,
     };
-    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0, aiNote: null, yourTurnFlash: false };
+    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, aiNote: null, yourTurnFlash: false };
     cancelAi();
     save();
     syncGameUrl();
@@ -2073,7 +2105,7 @@
     G = null;
     syncGameUrl();
     const prevPreview = ui.setupPreviewSeat || 0;
-    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: prevPreview, aiNote: null, yourTurnFlash: false };
+    ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: prevPreview, aiNote: null, yourTurnFlash: false };
     const saved = loadSave();
     const canResume = !!saved;
     const mode = ['ai', 'local', 'online'].includes(setup.mode) ? setup.mode : 'ai';
@@ -2191,7 +2223,7 @@
         state: v.state,
         moved: true,
       };
-      ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0 };
+      ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0 };
       render();
       if (G.state?.phase === 'over') maybeShowVictory(true);
       if (G.status === 'active' && G.gmode === 'quick') Online.tickClock();
