@@ -1,73 +1,122 @@
-// Mythvale — shared Materials (all players; spent on builds & many cards) besides AP.
+// Mythvale — shared Wood, Stone, and Gold (all players; builds & many cards).
 (function (root) {
   'use strict';
 
-  const KEY = 'materials';
-  const LABEL = 'Material';
-  const PLURAL = 'Materials';
-  const START = 2;
-  const OMEN_GAIN = 1;
-  const BUILD_COST = 2;
+  const TYPES = ['wood', 'stone', 'gold'];
+
+  const LABEL = { wood: 'Wood', stone: 'Stone', gold: 'Gold' };
+  const PLURAL = { wood: 'Wood', stone: 'Stone', gold: 'Gold' };
+
+  const START = { wood: 2, stone: 1, gold: 1 };
+  const OMEN_GAIN = { wood: 1, stone: 1, gold: 1 };
+  const BUILD_COST = { wood: 1, stone: 1, gold: 1 };
+
+  const EMPTY = () => ({ wood: 0, stone: 0, gold: 0 });
 
   const LEGACY_KEYS = [
-    'embers', 'stardust', 'sap', 'scrap', 'cinder', 'gust', 'brine', 'pollen', 'stone', 'lore',
+    'materials', 'embers', 'stardust', 'sap', 'scrap', 'cinder', 'gust', 'brine', 'pollen', 'lore',
   ];
 
-  function migrateToMaterials(p) {
-    if (!p.factionState) p.factionState = {};
-    if (p.factionState[KEY] != null) return;
-    let sum = 0;
-    let found = false;
-    LEGACY_KEYS.forEach((k) => {
-      if (p.factionState[k] != null) {
-        sum += Number(p.factionState[k]) || 0;
-        delete p.factionState[k];
-        found = true;
-      }
+  function ensureWallet(p) {
+    p.factionState = p.factionState || {};
+    TYPES.forEach((t) => {
+      if (p.factionState[t] == null) p.factionState[t] = START[t];
     });
-    p.factionState[KEY] = found ? sum : START;
   }
 
-  /** @deprecated kept for API compat — same stock for every people */
-  function def(_factionId) {
-    return { key: KEY, label: LABEL, plural: PLURAL, start: START, omen: OMEN_GAIN, build: BUILD_COST };
+  function migrateLegacy(p) {
+    p.factionState = p.factionState || {};
+    let legacy = 0;
+  LEGACY_KEYS.forEach((k) => {
+      if (p.factionState[k] != null) {
+        legacy += Number(p.factionState[k]) || 0;
+        delete p.factionState[k];
+      }
+    });
+    if (legacy <= 0) return;
+    p.factionState.wood = (p.factionState.wood ?? START.wood) + Math.ceil(legacy / 3);
+    p.factionState.stone = (p.factionState.stone ?? START.stone) + Math.floor(legacy / 3);
+    p.factionState.gold = (p.factionState.gold ?? START.gold) + Math.floor(legacy / 3);
   }
 
   function initPlayer(p) {
-    migrateToMaterials(p);
+    migrateLegacy(p);
+    ensureWallet(p);
   }
 
-  function amount(p) {
-    return p.factionState?.[KEY] ?? 0;
+  function amounts(p) {
+    initPlayer(p);
+    return { wood: p.factionState.wood, stone: p.factionState.stone, gold: p.factionState.gold };
+  }
+
+  function canAfford(p, cost) {
+    const a = amounts(p);
+    return TYPES.every((t) => a[t] >= (cost[t] || 0));
   }
 
   function omenRefresh(state, seat) {
     const p = state.players[seat];
     if (!p) return;
-    migrateToMaterials(p);
-    p.factionState[KEY] = amount(p) + OMEN_GAIN;
+    initPlayer(p);
+    TYPES.forEach((t) => {
+      p.factionState[t] += OMEN_GAIN[t];
+    });
   }
 
-  function buildCost(_factionId) {
-    return BUILD_COST;
+  function buildCost() {
+    return { ...BUILD_COST };
   }
 
-  function label(_factionId, n) {
-    return n === 1 ? LABEL : PLURAL;
+  function zero() {
+    return EMPTY();
+  }
+
+  function add(a, b) {
+    const out = EMPTY();
+    TYPES.forEach((t) => { out[t] = (a[t] || 0) + (b[t] || 0); });
+    return out;
+  }
+
+  function formatCost(cost, short) {
+    const parts = TYPES.filter((t) => cost[t] > 0).map((t) => {
+      const n = cost[t];
+      const name = short ? t[0].toUpperCase() : (n === 1 ? LABEL[t] : PLURAL[t]);
+      return short ? `${n}${name}` : `${n} ${name}`;
+    });
+    return parts.length ? parts.join(', ') : '';
+  }
+
+  /** @deprecated single-number API */
+  function amount(p) {
+    const a = amounts(p);
+    return a.wood + a.stone + a.gold;
+  }
+
+  function label(_factionId, _n) {
+    return 'resources';
+  }
+
+  function def() {
+    return { build: BUILD_COST, start: START, omen: OMEN_GAIN };
   }
 
   root.MythvaleResources = {
-    KEY,
+    TYPES,
     LABEL,
     PLURAL,
     START,
     OMEN_GAIN,
     BUILD_COST,
-    def,
     initPlayer,
-    amount,
+    amounts,
+    canAfford,
     omenRefresh,
     buildCost,
+    zero,
+    add,
+    formatCost,
+    amount,
     label,
+    def,
   };
 }(typeof globalThis !== 'undefined' ? globalThis : window));

@@ -174,32 +174,44 @@
       body: 'Two to four players. Each player picks a different mythical people for the whole match. Pass the device when it is the next player’s turn, or pit yourself against up to three computer rivals. Every match gets its own link (?local=…) so you can bookmark it or resume from Your games.',
     },
     {
+      title: 'Words you’ll see',
+      body: 'Hex / tile: one space on the map. Owned territory (also “a hex you own”): a tile whose owner is you — shown with your color on the border, a light tint, and your token in the corner. Neutral hex: dashed border, no owner. Warrior: your movable piece (one per hex). Structure: your people’s building (Hoard, Warren, etc.) — one per hex. Adjacent: the six neighboring hexes touching a tile. Action points (AP): spent on marches, musters, builds, and powers each Deeds phase.',
+    },
+    {
       title: 'The wild map',
-      body: 'Everyone shares one big valley map with five terrain types (each has its own icon): plains, forest, mountain, water, and wild (ruined bogs). Water is impassable except for the Kraken along tentacles. Mountain and wild cost +1 AP to enter or muster on. Each tile holds at most one warrior or one structure.',
+      body: 'Five terrain types (each has its own icon): plains, forest, mountain, water, and wild (ruined bogs). Each tile holds at most one warrior or one structure. Water cannot be marched onto or mustered on, except the Kraken people may step along hexes marked with tentacles (including water with tentacles).',
+    },
+    {
+      title: 'March costs (why 1+ AP)',
+      body: 'March always spends AP to move one warrior one hex (into an empty hex or to fight). Base cost is 1 AP. You pay +1 extra AP when the destination hex is mountain or wild — rough ground. That means plains or forest cost 1 AP; mountain or wild cost 2 AP. Exceptions: Goblins ignore the +1 when marching into wild. Elves ignore the +1 when marching from a hex adjacent to their Outpost into forest. Moving into water is not allowed (Kraken: only onto tentacle water as above). Entering a hex with an enemy warrior starts a battle; you still pay the march AP first.',
+    },
+    {
+      title: 'Muster costs (why 1+ AP)',
+      body: 'Muster places a new warrior on an empty hex you own that is adjacent to at least one of your warriors (not water). Base cost is 1 AP. You pay +1 extra AP when the muster hex is mountain or wild. Plains and forest cost 1 AP; mountain or wild cost 2 AP. Goblins ignore the +1 on wild when mustering. You cannot muster on hexes you do not own.',
     },
     {
       title: 'Your long turn',
-      body: 'Each turn has three steps on the turn ladder under the map: Omen (your people’s powers refresh at the start — you also draw one Vale card), Deeds (spend action points — costs in parentheses on the buttons), Ledger (press Close turn to tally Glory and pass the vale). Basics: Muster (1+ AP) on an empty owned hex next to your warriors; March (1+ AP) one hex — fight if you enter an enemy; Build (2 AP) your structure on the right terrain. Water cannot be marched onto.',
+      body: 'Turn ladder under the map: Omen (powers refresh; +1 Wood, Stone, and Gold each; draw one Vale card and one Wayfarer card), Deeds (spend AP and resources on the map and cards), Ledger (Close turn to score Glory). Build costs 2 AP plus 1 Wood, 1 Stone, and 1 Gold on owned empty hex next to your forces, on terrain your structure allows.',
     },
     {
-      title: 'Materials & builds',
-      body: 'Besides action points, everyone uses the same pool of Materials (meter strip). You gain +1 Material each Omen. Building a structure costs 2 AP plus 2 Materials. Many Vale and Wayfarer cards spend Materials instead of—or in addition to—AP.',
+      title: 'Wood, Stone, and Gold',
+      body: 'All players use the same three resources (meter strip: W / S / G). You start with a small stash and gain +1 of each every Omen. Many Vale and Wayfarer cards list resource costs (often Wood for light cards, Wood+Stone for heavier ones). Cards and builds only check that you have enough of each type shown.',
     },
     {
       title: 'Vale & Wayfarer cards',
-      body: 'Your faction Vale deck plus a shared Wayfarer deck any player can use. Each Omen, draw one of each (max 5 cards in hand). Tap a card, pay its costs, and target highlighted hexes. Illustrated art only—no symbol placeholders.',
+      body: 'Your faction Vale deck plus a shared Wayfarer deck. Max 5 cards in hand. Tap a card, pay AP and resources listed on it, then use map highlights to target. Played cards go to that deck’s discard pile and reshuffle when empty.',
     },
     {
       title: 'Warrior borders',
-      body: 'After you march or muster, empty hexes next to your warriors become yours automatically when those hexes are not adjacent to any rival warriors. Wayfarer Waystone can push the border one more step.',
+      body: 'After you march or muster, each empty hex adjacent to your warriors becomes yours if that hex is not adjacent to any rival warrior. This can expand owned territory without spending extra AP. Wayfarer Waystone can claim one valid neighbor hex when played.',
     },
     {
-      title: 'Fighting & owning land',
-      body: 'Moving onto an enemy warrior starts a battle (both sides roll, higher wins; ties favor the defender). Winning removes the loser’s warrior. Owned tiles show that player’s color on the border, a light tint, and their icon in the corner; neutral hexes have a dashed outline. You must own a hex to muster there and for many scoring powers.',
+      title: 'Fighting',
+      body: 'Moving onto an enemy warrior starts a battle: both sides roll a die, higher wins (defender wins ties). Mountains give the defender +1; forest helps Elves defend and attack under their rules. The loser’s warrior is removed; Phoenix warriors leave Ash where they fell.',
     },
     {
       title: 'Glory & victory',
-      body: 'Each people has its own Glory goal and its own ways to earn points during the match. Track Glory on the standings strip. First player to reach their people’s goal wins the vale.',
+      body: 'Each people has its own Glory goal and scoring rules (see “Your powers”). Track Glory on the standings strip. First player to reach their goal wins the vale.',
     },
   ];
 

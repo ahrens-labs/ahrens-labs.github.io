@@ -5,7 +5,7 @@
   const Factions = root.MythvaleFactions;
   const Cards = root.MythvaleCards;
   const Res = root.MythvaleResources;
-  const SAVE_V = 7;
+  const SAVE_V = 8;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
@@ -236,35 +236,45 @@
     if (state.log.length > 80) state.log.shift();
   }
 
-  function stockAmount(p) {
-    return Res ? Res.amount(p) : 0;
-  }
-
-  function affordResource(state, seat, cost, dry, needMsg) {
-    if (!cost || cost <= 0) return true;
-    const p = state.players[seat];
+  function affordResources(state, seat, cost, dry, needMsg) {
     if (!Res) return true;
-    const have = stockAmount(p);
-    if (have < cost) {
-      const msg = needMsg || `Need ${cost} ${Res.label(null, cost)} (${have} held).`;
+    const c = cost || Res.zero();
+    const total = (c.wood || 0) + (c.stone || 0) + (c.gold || 0);
+    if (total <= 0) return true;
+    const p = state.players[seat];
+    if (!Res.canAfford(p, c)) {
+      const have = Res.amounts(p);
+      const msg = needMsg || `Need ${Res.formatCost(c)} (you have W${have.wood} S${have.stone} G${have.gold}).`;
       return dry ? false : { ok: false, error: msg };
     }
     return true;
   }
 
-  function spendResource(state, seat, cost) {
-    if (!cost || cost <= 0) return;
+  function spendResources(state, seat, cost) {
+    if (!Res || !cost) return;
     const p = state.players[seat];
-    if (Res) p.factionState[Res.KEY] = stockAmount(p) - cost;
+    Res.initPlayer(p);
+    Res.TYPES.forEach((t) => { p.factionState[t] -= cost[t] || 0; });
   }
 
-  function gainResource(state, seat, amount) {
-    if (!amount || amount <= 0) return;
+  function gainResources(state, seat, cost) {
+    if (!Res || !cost) return;
     const p = state.players[seat];
-    if (Res) {
-      Res.initPlayer(p);
-      p.factionState[Res.KEY] = stockAmount(p) + amount;
-    }
+    Res.initPlayer(p);
+    Res.TYPES.forEach((t) => { p.factionState[t] += cost[t] || 0; });
+  }
+
+  /** @deprecated — use affordResources */
+  function affordResource(state, seat, n, dry, msg) {
+    return affordResources(state, seat, { wood: n || 0, stone: 0, gold: 0 }, dry, msg);
+  }
+
+  function spendResource(state, seat, n) {
+    spendResources(state, seat, { wood: n || 0, stone: 0, gold: 0 });
+  }
+
+  function gainResource(state, seat, n) {
+    gainResources(state, seat, { wood: n || 0, stone: 0, gold: 0 });
   }
 
   function hexHasAdjacentEnemyWarrior(state, tile, forSeat) {
@@ -662,12 +672,16 @@
     if (eff === 'supply_lore') {
       if (!dry) {
         p.factionState.supplies = (p.factionState.supplies || 0) + (card.amount || 1);
-        gainResource(state, seat, card.amount || 1);
+        gainResources(state, seat, { wood: 0, stone: 0, gold: card.amount || 1 });
       }
       return true;
     }
     if (eff === 'gain_stock') {
-      if (!dry) gainResource(state, seat, card.amount || 1);
+      const n = card.amount || 1;
+      if (!dry) {
+        if (n >= 3) gainResources(state, seat, { wood: 1, stone: 1, gold: 1 });
+        else gainResources(state, seat, { wood: Math.ceil(n / 2), stone: Math.floor(n / 2), gold: 0 });
+      }
       return true;
     }
     if (eff === 'draw_common') {
@@ -949,7 +963,7 @@
   function legalCard(state, seat, cardId, payload) {
     if (!Cards) return false;
     const r = Cards.execute(state, seat, cardId, payload || { cardId }, true, {
-      affordAp, spendAp, affordResource, spendResource, log, runCardEffect, afterBoardChange,
+      affordAp, spendAp, affordResources, spendResources, log, runCardEffect, afterBoardChange,
     });
     return r === true;
   }
@@ -1011,13 +1025,13 @@
       if (!tile || !emptyHex(tile) || tile.owner !== seat) return dry ? false : { ok: false, error: 'Need empty owned hex.' };
       if (!terrainAllowsStructure(fid, tile.terrain, subtype)) return dry ? false : { ok: false, error: 'Wrong terrain for this build.' };
       if (!ownedAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to your forces.' };
-      const buildStock = Res ? Res.buildCost(fid) : 1;
-      const affordR = affordResource(state, seat, buildStock, dry, buildStock ? `Need ${buildStock} ${Res.label(null, buildStock)} to build.` : '');
+      const buildRes = Res ? Res.buildCost() : { wood: 1, stone: 1, gold: 1 };
+      const affordR = affordResources(state, seat, buildRes, dry, Res ? `Need ${Res.formatCost(buildRes)} to build.` : '');
       if (affordR !== true) return affordR;
       const afford = affordAp(state, AP_COST.build, dry, 'Need 2 AP.');
       if (afford !== true) return afford;
       if (!dry) {
-        spendResource(state, seat, buildStock);
+        spendResources(state, seat, buildRes);
         spendAp(state, AP_COST.build);
         tile.piece = { kind: 'structure', seat, subtype, gems: 0, shield: 0 };
         if (subtype === 'pool') tile.markers.tentacle = true;
@@ -1314,7 +1328,7 @@
     if (t === 'playCard') {
       if (!Cards) return dry ? false : { ok: false, error: 'Cards unavailable.' };
       return Cards.execute(state, seat, action.cardId, action, dry, {
-        affordAp, spendAp, affordResource, spendResource, log, runCardEffect, afterBoardChange,
+        affordAp, spendAp, affordResources, spendResources, log, runCardEffect, afterBoardChange,
       });
     }
 
@@ -1376,7 +1390,7 @@
     for (const cid of hand) {
       const card = Cards?.byId[cid];
       if (!card || state.apLeft < (card.cost || 0)) continue;
-      if (card.res && Res && Res.amount(state.players[seat]) < card.res) continue;
+      if (Cards?.resourceCost && Res && !Res.canAfford(state.players[seat], Cards.resourceCost(card))) continue;
       if (card.target === 'none' && legalCard(state, seat, cid, { cardId: cid })) {
         return { t: 'playCard', cardId: cid };
       }

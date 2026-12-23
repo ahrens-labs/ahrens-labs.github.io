@@ -769,13 +769,13 @@
     }
     const p = s.players[seat];
     if (p?.ai) return 'Computer is thinking…';
+    if (ui.tool === 'muster') return 'Muster <b>(1+ AP)</b>: empty <b>owned</b> hex next to your warriors. +1 AP on mountain or wild (Goblins: no extra on wild). See Rules → Muster costs.';
     if (ui.tool === 'march') {
       return ui.fromId == null
-        ? 'March <b>(1+ AP)</b>: tap your warrior, then a highlighted hex. Mountains and wild hexes cost extra; water is blocked.'
-        : 'Tap a highlighted hex (AP cost shown on hover via highlights).';
+        ? 'March <b>(1+ AP)</b>: +1 AP into mountain or wild (Goblins/Elves have exceptions). See Rules → March costs.'
+        : 'Tap a highlighted hex — 1 AP on plains/forest, 2 on mountain/wild unless a people’s rule waives it.';
     }
-    if (ui.tool === 'muster') return 'Muster <b>(1+ AP)</b>: tap a highlighted empty hex with <b>your</b> border, tint, and badge (next to warriors).';
-    if (ui.tool === 'build') return 'Build <b>(2 AP)</b>: tap a highlighted hex you own (your colors on the border).';
+    if (ui.tool === 'build') return 'Build <b>(2 AP + 1 Wood, Stone, Gold each)</b>: empty owned hex next to your forces, right terrain. See Rules.';
     if (ui.tool === 'gleam_rush') {
       return ui.fromId == null
         ? 'Gleam rush <b>(2 AP)</b>: tap your warrior in forest, then destination up to 3 forest steps away.'
@@ -819,10 +819,13 @@
     return `${R.PLURAL}: ${R.amount(p)}`;
   }
 
-  function cardCostLabel(card, s, seat) {
+  function cardCostLabel(card) {
     const bits = [];
     if (card.cost) bits.push(`${card.cost} AP`);
-    if (card.res && R) bits.push(`${card.res} ${R.label(null, card.res)}`);
+    if (C?.resourceCost && R) {
+      const rc = R.formatCost(C.resourceCost(card), true);
+      if (rc) bits.push(rc);
+    }
     return bits.length ? bits.join(' + ') : 'free';
   }
 
@@ -841,12 +844,12 @@
       if (!card) return '';
       const on = ui.tool === 'playCard' && ui.cardId === cid;
       const affordAp = s.apLeft >= (card.cost || 0);
-      const affordRes = !card.res || (R && R.amount(s.players[seat]) >= card.res);
+      const affordRes = !C?.resourceCost || !R || R.canAfford(s.players[seat], C.resourceCost(card));
       const afford = affordAp && affordRes;
       const tag = card.factionId === 'common' ? 'Wayfarer' : 'Vale';
       return `<button type="button" class="mv-vale-card${on ? ' on' : ''}${afford ? '' : ' broke'}" data-vale-card="${esc(cid)}" ${afford ? '' : 'disabled'}>
         <img class="mv-vale-art" src="${C.artUrl(card)}" alt="" loading="lazy" width="132" height="184">
-        <span class="mv-vale-meta"><b>${esc(card.name)}</b><span class="mv-vale-tag">${tag}</span><span class="mv-vale-cost">${esc(cardCostLabel(card, s, seat))}</span></span>
+        <span class="mv-vale-meta"><b>${esc(card.name)}</b><span class="mv-vale-tag">${tag}</span><span class="mv-vale-cost">${esc(cardCostLabel(card))}</span></span>
         <span class="mv-vale-text">${esc(card.text)}</span>
         ${card.target === 'none' ? `<span class="mv-vale-play-cta">Play card</span>` : ''}
       </button>`;
@@ -1007,9 +1010,8 @@
       <button type="button" class="btn sm${ui.tool === 'march' ? ' on' : ''}" data-tool="march">March (1+ AP)</button>
       <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster">Muster (1+ AP)</button>
       ${E.STRUCTURE_BY_FACTION[p?.factionId] ? (() => {
-        const bc = R ? R.buildCost(p.factionId) : 1;
-        const lbl = R ? R.label(p.factionId, bc) : 'stock';
-        return `<button type="button" class="btn sm${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build (2 AP + ${bc} ${lbl})</button>`;
+        const br = R ? R.formatCost(R.buildCost(), true) : '1W1S1G';
+        return `<button type="button" class="btn sm${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build (2 AP + ${br})</button>`;
       })() : ''}
       ${specials.map((b) => (b.tool
         ? `<button type="button" class="btn sm${ui.tool === b.tool ? ' on' : ''}" data-tool="${b.tool}">${esc(b.label)}</button>`
@@ -1051,7 +1053,9 @@
       <div class="meter"><b>Your people</b><span>${fac ? `${fac.icon} ${esc(fac.name)}` : '—'}</span></div>
       <div class="meter" title="Hexes with your colored border and ${fac?.icon || ''} badge"><b>Your territory</b><span>${yourTiles}</span></div>
       <div class="meter"><b>Action points</b><span>${s.apLeft}</span></div>
-      <div class="meter" title="Materials spent on builds and many cards"><b>Materials</b><span>${R ? R.amount(p) : 0}</span></div>
+      <div class="meter" title="Wood — builds and cards"><b>Wood</b><span>${R ? R.amounts(p).wood : 0}</span></div>
+      <div class="meter" title="Stone — builds and cards"><b>Stone</b><span>${R ? R.amounts(p).stone : 0}</span></div>
+      <div class="meter" title="Gold — builds and cards"><b>Gold</b><span>${R ? R.amounts(p).gold : 0}</span></div>
       <div class="meter"><b>Glory</b><span>${p.glory} / ${E.gloryTarget(seat, s)}</span></div>
     </div>
     <div class="mv-play">

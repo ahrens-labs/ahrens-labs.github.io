@@ -41,7 +41,7 @@
 
   const COMMON_CARDS = [
     { id: 'common_waystone', factionId: 'common', name: 'Waystone', cost: 1, target: 'own_warrior', text: 'Spread claim: take one empty neighbor hex with no rivals nearby.', effect: 'claim_pulse' },
-    { id: 'common_forager', factionId: 'common', name: 'Forager', cost: 0, target: 'none', text: '+2 Materials.', effect: 'gain_stock', amount: 2 },
+    { id: 'common_forager', factionId: 'common', name: 'Forager', cost: 0, target: 'none', text: '+1 Wood, +1 Stone, +1 Gold.', effect: 'gain_stock', amount: 3 },
     { id: 'common_war_drums', factionId: 'common', name: 'War Drums', cost: 1, res: 1, target: 'none', text: 'Next battle +1 roll.', effect: 'battle_buff' },
     { id: 'common_scout_map', factionId: 'common', name: 'Scout’s Map', cost: 1, target: 'none', text: 'Draw 1 Wayfarer card.', effect: 'draw_common', amount: 1 },
     { id: 'common_muster_tent', factionId: 'common', name: 'Muster Tent', cost: 1, res: 2, target: 'own_empty_adj_warrior', text: 'Muster on owned hex by warriors.', effect: 'muster_free' },
@@ -166,6 +166,18 @@
     return h && h.includes(cardId);
   }
 
+  function resourceCost(card) {
+    if (!card) return { wood: 0, stone: 0, gold: 0 };
+    if (card.wood || card.stone || card.gold) {
+      return { wood: card.wood || 0, stone: card.stone || 0, gold: card.gold || 0 };
+    }
+    const r = card.res || 0;
+    if (r <= 0) return { wood: 0, stone: 0, gold: 0 };
+    if (r === 1) return { wood: 1, stone: 0, gold: 0 };
+    if (r === 2) return { wood: 1, stone: 1, gold: 0 };
+    return { wood: r, stone: 0, gold: 0 };
+  }
+
   function discardFromHand(state, seat, cardId) {
     const pile = state.players[seat].cards;
     const i = pile.hand.indexOf(cardId);
@@ -181,20 +193,21 @@
     if (!card) return dry ? false : { ok: false, error: 'Unknown card.' };
     if (!cardInHand(state, seat, cardId)) return dry ? false : { ok: false, error: 'Card not in hand.' };
     const apCost = card.cost || 0;
-    const resCost = card.res || 0;
+    const resCost = resourceCost(card);
     const affordAp = ctx.affordAp(state, apCost, dry, apCost ? `Need ${apCost} AP.` : '');
     if (affordAp !== true) return affordAp;
-    const affordRes = ctx.affordResource(state, seat, resCost, dry, resCost ? `Need ${resCost} Materials.` : '');
+    const affordRes = ctx.affordResources(state, seat, resCost, dry);
     if (affordRes !== true) return affordRes;
     const run = ctx.runCardEffect(state, seat, card, payload, dry);
     if (run !== true) return run;
     if (!dry) {
       if (apCost) ctx.spendAp(state, apCost);
-      if (resCost) ctx.spendResource(state, seat, resCost);
+      ctx.spendResources(state, seat, resCost);
       discardFromHand(state, seat, cardId);
       const bits = [`Played ${card.factionId === 'common' ? 'Wayfarer' : 'Vale'} card: ${card.name}`];
       if (apCost) bits.push(`${apCost} AP`);
-      if (resCost) bits.push(`${resCost} Materials`);
+      const rTxt = root.MythvaleResources?.formatCost(resCost);
+      if (rTxt) bits.push(rTxt);
       ctx.log(state, seat, bits.join(' · ') + '.');
       if (ctx.afterBoardChange) ctx.afterBoardChange(state);
     }
@@ -215,6 +228,7 @@
     drawFactionOnly,
     drawCommonOnly,
     cardInHand,
+    resourceCost,
     execute,
   };
 }(typeof globalThis !== 'undefined' ? globalThis : window));
