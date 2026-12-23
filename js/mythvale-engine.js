@@ -406,10 +406,9 @@
     return isMover(piece) && !piece.fresh;
   }
 
-  function canClaimEmptyTerritory(state, seat, tile) {
-    if (!tile || tile.terrain === 'water' || !emptyHex(tile)) return false;
-    if (hexHasAdjacentOpponentPiece(state, tile, seat)) return false;
-    return true;
+  /** Empty land/wild hex eligible for border paint (occupying pieces claim their own hex separately). */
+  function canNominateTerritoryPaint(state, tile) {
+    return !!(tile && tile.terrain !== 'water' && emptyHex(tile));
   }
 
   function adjacentFriendlyPieces(state, seat, tile) {
@@ -417,6 +416,10 @@
       const a = tileAt(state, n.q, n.r);
       return a?.piece && a.piece.seat === seat;
     }).length;
+  }
+
+  function territoryOwnedBy(state, seat, tile) {
+    return territorySeat(state, tile) === seat;
   }
 
   /** Empty hex paints only on a hex adjacent to a spreading warrior/herald/structure (no chain through empties). */
@@ -435,7 +438,7 @@
         if (!wt.piece || wt.piece.seat !== seat || !pieceSpreadsPaint(wt.piece)) return;
         neighbors(wt).forEach((n) => {
           const adj = tileAt(state, n.q, n.r);
-          if (!adj || !canClaimEmptyTerritory(state, seat, adj)) return;
+          if (!adj || !canNominateTerritoryPaint(state, adj)) return;
           candidates[adj.id].add(seat);
         });
       });
@@ -459,7 +462,7 @@
           pick = seat;
         }
       }
-      setOwner(t, pick);
+      if (best > 0) setOwner(t, pick);
     });
     state.tiles.forEach((t) => {
       if (t.piece && t.piece.seat != null) setOwner(t, t.piece.seat);
@@ -470,7 +473,6 @@
     recomputeTerritoryClaims(state);
   }
 
-  /** Authoritative painted seat for borders/UI (matches Warrior borders rules). */
   function territorySeat(state, tile) {
     if (!tile) return null;
     if (tile.piece?.seat != null) return tile.piece.seat;
@@ -1396,7 +1398,9 @@
 
     if (t === 'muster') {
       const tile = state.tiles[action.tileId];
-      if (!tile || !emptyHex(tile) || tile.owner !== seat || tile.terrain === 'water') return dry ? false : { ok: false, error: 'Need empty owned hex (not water).' };
+      if (!tile || !emptyHex(tile) || tile.terrain === 'water' || !territoryOwnedBy(state, seat, tile)) {
+        return dry ? false : { ok: false, error: 'Need empty owned hex (not water).' };
+      }
       if (!forcesAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to your warriors.' };
       const cost = musterApCost(state, seat, tile);
       const afford = affordAp(state, cost, dry, `Need ${cost} AP.`);
@@ -1448,7 +1452,7 @@
       const subtype = STRUCTURE_BY_FACTION[fid];
       if (!subtype) return dry ? false : { ok: false, error: 'Your people build no structures.' };
       const tile = state.tiles[action.tileId];
-      if (!tile || !emptyHex(tile) || tile.owner !== seat) return dry ? false : { ok: false, error: 'Need empty owned hex.' };
+      if (!tile || !emptyHex(tile) || !territoryOwnedBy(state, seat, tile)) return dry ? false : { ok: false, error: 'Need empty owned hex.' };
       if (!terrainAllowsStructure(fid, tile.terrain, subtype)) return dry ? false : { ok: false, error: 'Wrong terrain for this build.' };
       if (!ownedAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to your forces.' };
       const buildRes = Res() ? Res().buildCost() : { wood: 1, stone: 1, gold: 1 };
