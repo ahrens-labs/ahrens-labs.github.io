@@ -1775,16 +1775,27 @@
     return hl;
   }
 
-  function marchWarriorPickHighlights(state, seat) {
+  function warriorPickHighlights(state, seat) {
     const s = new Set();
-    if (ui.tool !== 'march' || ui.fromId != null) return s;
-    state.tiles.forEach((t) => {
-      if (!t.piece || !E.isMover(t.piece) || t.piece.seat !== seat) return;
-      const can = state.tiles.some(
-        (dest) => dest.id !== t.id && E.legal(state, seat, { t: 'march', fromId: t.id, toId: dest.id }),
-      );
-      if (can) s.add(t.id);
-    });
+    if (ui.fromId != null) return s;
+    if (ui.tool === 'march') {
+      state.tiles.forEach((t) => {
+        if (!t.piece || !E.isMover(t.piece) || t.piece.seat !== seat) return;
+        const can = state.tiles.some(
+          (dest) => dest.id !== t.id && E.legal(state, seat, { t: 'march', fromId: t.id, toId: dest.id }),
+        );
+        if (can) s.add(t.id);
+      });
+    } else if (ui.tool === 'battle') {
+      state.tiles.forEach((t) => {
+        if (!t.piece || !E.isMover(t.piece) || t.piece.seat !== seat) return;
+        const can = E.neighbors(t).some((n) => {
+          const dest = E.tileAt(state, n.q, n.r);
+          return dest && E.legal(state, seat, { t: 'battle', fromId: t.id, toId: dest.id });
+        });
+        if (can) s.add(t.id);
+      });
+    }
     return s;
   }
 
@@ -1833,7 +1844,7 @@
     act({ t: gatherType, tileId: pick.id });
   }
 
-  function mapActionCue(seat, s, hl, marchWarriorHl) {
+  function mapActionCue(seat, s, hl, warriorPickHl) {
     if (s.phase === 'over' || !hl) return '';
     const n = hl.size;
     const t = ui.tool;
@@ -1849,7 +1860,7 @@
           ? `<p class="mv-map-cue"><span class="mv-cue-dot march"></span>Tap a <b>yellow dashed</b> hex to march (${dest} destination${dest === 1 ? '' : 's'}).</p>`
           : '<p class="mv-map-cue warn"><span class="mv-cue-dot march"></span>No march from this warrior — pick another or tap it again to deselect.</p>';
       }
-      const w = marchWarriorHl ? marchWarriorHl.size : 0;
+      const w = warriorPickHl ? warriorPickHl.size : 0;
       return w
         ? `<p class="mv-map-cue"><span class="mv-cue-dot march-pick"></span>Tap a <b>purple ring</b> — your warrior${w === 1 ? '' : ` (${w})`} — then a <b>yellow dashed</b> destination.</p>`
         : '<p class="mv-map-cue warn"><span class="mv-cue-dot march-pick"></span>No warriors can march — need AP or a legal step.</p>';
@@ -1863,10 +1874,13 @@
       if (ui.fromId != null) {
         const dest = Math.max(0, n - 1);
         return dest
-          ? `<p class="mv-map-cue"><span class="mv-cue-dot battle"></span>Tap a <b>red ring</b> to battle (1 AP, ${dest} target${dest === 1 ? '' : 's'}).</p>`
-          : '<p class="mv-map-cue warn"><span class="mv-cue-dot battle"></span>No foe beside this warrior.</p>';
+          ? `<p class="mv-map-cue"><span class="mv-cue-dot battle"></span>Tap a <b>red dashed</b> hex to battle (1 AP, ${dest} target${dest === 1 ? '' : 's'}).</p>`
+          : '<p class="mv-map-cue warn"><span class="mv-cue-dot battle"></span>No foe beside this warrior — tap it again to deselect.</p>';
       }
-      return '<p class="mv-map-cue"><span class="mv-cue-dot battle"></span>Select your warrior, then an adjacent enemy hex.</p>';
+      const w = warriorPickHl ? warriorPickHl.size : 0;
+      return w
+        ? `<p class="mv-map-cue"><span class="mv-cue-dot march-pick"></span>Tap a <b>purple ring</b> — warrior${w === 1 ? '' : ` (${w})`} that can fight — then a <b>red dashed</b> target.</p>`
+        : '<p class="mv-map-cue warn"><span class="mv-cue-dot march-pick"></span>No legal battle — need 1 AP and a foe beside a warrior.</p>';
     }
     if (t === 'build') {
       return n
@@ -1894,10 +1908,10 @@
     return '';
   }
 
-  function renderBoardSvg(state, viewer, highlightSeat, hlPreset, marchWarriorHl) {
+  function renderBoardSvg(state, viewer, highlightSeat, hlPreset, warriorPickHl) {
     const seat = highlightSeat ?? viewer;
     const hl = hlPreset || tileHighlights(state, seat);
-    const marchPick = marchWarriorHl || new Set();
+    const warriorPick = warriorPickHl || new Set();
     const coords = state.tiles.map((t) => hexPixel(t.q, t.r));
     let minX = Infinity; let minY = Infinity; let maxX = -Infinity; let maxY = -Infinity;
     coords.forEach(({ x, y }) => {
@@ -1936,10 +1950,11 @@
       const marchMode = ui.tool === 'march';
       const battleMode = ui.tool === 'battle';
       const isMarchSource = marchMode && ui.fromId === tile.id && tile.piece && E.isMover(tile.piece);
-      const isMarchWarriorPick = marchMode && ui.fromId == null && marchPick.has(tile.id);
+      const isBattleSource = battleMode && ui.fromId === tile.id && tile.piece && E.isMover(tile.piece);
+      const isWarriorPick = (marchMode || battleMode) && ui.fromId == null && warriorPick.has(tile.id);
       const isMarchDest = marchMode && ui.fromId != null && hl.has(tile.id) && ui.fromId !== tile.id;
       const isBattleDest = battleMode && ui.fromId != null && hl.has(tile.id) && ui.fromId !== tile.id;
-      const hlClass = hl.has(tile.id) && !isMarchDest && !isBattleDest && !isMarchSource ? 'hl' : '';
+      const hlClass = hl.has(tile.id) && !isMarchDest && !isBattleDest && !isMarchSource && !isBattleSource ? 'hl' : '';
       if (isMarchDest) {
         marchDestOverlays.push(
           `<polygon class="mv-march-outline" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
@@ -1950,14 +1965,14 @@
           `<polygon class="mv-battle-outline" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
         );
       }
-      if (isMarchSource) {
+      if (isMarchSource || isBattleSource) {
         const pts = hexCorners(cx, cy, HEX_R - 1);
         warriorSelOverlays.push(
           `<polygon class="mv-warrior-sel-fill" points="${pts}" pointer-events="none"/>`,
           `<polygon class="mv-warrior-sel" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
         );
       }
-      if (isMarchWarriorPick) {
+      if (isWarriorPick) {
         const ptsIn = hexCorners(cx, cy, HEX_R - 1.2);
         const ptsRing = hexCorners(cx, cy, HEX_R - 0.35);
         targetOverlays.push(
@@ -1965,7 +1980,7 @@
           `<polygon class="mv-target-ring kind-march-pick" points="${ptsRing}" fill="none" pointer-events="none"/>`,
         );
       }
-      if (hl.has(tile.id) && !isMarchDest && !isBattleDest && !isMarchSource && !isMarchWarriorPick) {
+      if (hl.has(tile.id) && !isMarchDest && !isBattleDest && !isMarchSource && !isBattleSource && !isWarriorPick) {
         const ptsIn = hexCorners(cx, cy, HEX_R - 1.2);
         const ptsRing = hexCorners(cx, cy, HEX_R - 0.35);
         targetOverlays.push(
@@ -1980,7 +1995,7 @@
         (marchMode || battleMode) && ui.fromId === tile.id ? 'sel' : '',
         isOwned ? 'owned' : 'neutral',
       ].filter(Boolean).join(' ');
-      const pieceImg = pieceMarkup(tile, state, cx, cy, isMarchSource);
+      const pieceImg = pieceMarkup(tile, state, cx, cy, isMarchSource || isBattleSource);
       const mk = markerText(tile);
       const gid = TERRAIN_GLYPH[tile.terrain] || 'mv-plains';
       const gsz = HEX_R * 1.15;
@@ -2137,6 +2152,10 @@
       if (ui.fromId != null) return 'Dashed <b>yellow</b> rings = legal marches. Tap one (1+ AP by terrain) or drag your warrior.';
       return '<b>March</b>: <b>purple rings</b> = warriors that can move — tap one (white ring), then a <b>yellow dashed</b> hex.';
     }
+    if (ui.tool === 'battle' && !ui.cardId) {
+      if (ui.fromId != null) return 'Dashed <b>red</b> rings = foes you can fight (1 AP). Tap one or tap your warrior again to deselect.';
+      return '<b>Battle</b>: <b>purple rings</b> = your warriors that can fight — tap one (white ring), then a <b>red dashed</b> foe.';
+    }
     if (ui.tool === 'muster') return 'Muster <b>(2+ AP)</b>: recruit on a highlighted <b>owned</b> hex beside your warriors. New warriors paint borders starting <b>next turn</b> — use <b>March</b> to push the frontier. +1 AP on mountain or wild.';
     if (ui.tool === 'build') return 'Build: <b>amber rings</b> = hexes your people may build on (terrain rules). Placing costs <b>2 AP + materials</b>. See Rules.';
     if (ui.tool === 'crown_herald') return 'Crown Herald <b>(2 AP + 1 Wood + 1 Gold)</b>: convert your warrior on <b>blessed forest you own</b>. +4 Glory each Ledger if they stay there.';
@@ -2288,7 +2307,7 @@
         render();
         return;
       }
-      toast('Select your warrior, then an adjacent enemy.');
+      toast('Tap a warrior with a purple ring — then pick a red dashed foe.');
       return;
     }
 
@@ -2485,8 +2504,8 @@
 
     const yourTiles = s.tiles.filter((t) => E.territorySeat(s, t) === viewer).length;
     const actionHl = (s.phase !== 'over' && !waitAi) ? tileHighlights(s, turn) : new Set();
-    const marchWarriorHl = (s.phase !== 'over' && !waitAi) ? marchWarriorPickHighlights(s, turn) : new Set();
-    const mapCue = (s.phase !== 'over' && !waitAi) ? mapActionCue(turn, s, actionHl, marchWarriorHl) : '';
+    const warriorPickHl = (s.phase !== 'over' && !waitAi) ? warriorPickHighlights(s, turn) : new Set();
+    const mapCue = (s.phase !== 'over' && !waitAi) ? mapActionCue(turn, s, actionHl, warriorPickHl) : '';
 
     return `${playTopbar()}<div class="mv-app"><div class="mv-meters">
       <div class="meter"><b>Players</b><span>${s.players.length}</span></div>
@@ -2502,7 +2521,7 @@
           ${mapToolbar}
           ${mapCue}
           <p class="mv-map-caption">Colored borders = ownership. Highlighted rings show where the selected tool can go.</p>
-          ${renderBoardSvg(s, viewer, turn, actionHl, marchWarriorHl)}
+          ${renderBoardSvg(s, viewer, turn, actionHl, warriorPickHl)}
         </div>
         ${turnBoard}
       </div>
