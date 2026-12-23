@@ -668,6 +668,49 @@
     return pts.join(' ');
   }
 
+  function hexEdgePoints(cx, cy, rad, edgeIndex) {
+    const i = edgeIndex % 6;
+    const a0 = (Math.PI / 180) * (60 * i - 30);
+    const a1 = (Math.PI / 180) * (60 * ((i + 1) % 6) - 30);
+    const p1 = { x: cx + rad * Math.cos(a0), y: cy + rad * Math.sin(a0) };
+    const p2 = { x: cx + rad * Math.cos(a1), y: cy + rad * Math.sin(a1) };
+    return { p1, p2, mid: { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 } };
+  }
+
+  function claimSeat(tile) {
+    if (!tile) return null;
+    if (tile.piece && tile.piece.seat != null) return tile.piece.seat;
+    return tile.owner != null ? tile.owner : null;
+  }
+
+  function territoryEdgesHtml(state, tile, cx, cy, viewer) {
+    const seat = claimSeat(tile);
+    if (seat == null) return '';
+    const fac = F.byId[state.players[seat]?.factionId];
+    if (!fac) return '';
+    const rad = HEX_R - 0.25;
+    const sw = seat === viewer ? 4.5 : 3.5;
+    const cls = `mv-territory-edge${seat === viewer ? ' mine' : ' rival'}`;
+    const stroke = fac.color;
+    const lines = [];
+    for (let edge = 0; edge < 6; edge++) {
+      const nt = E.neighborTile(state, tile, edge);
+      const nSeat = claimSeat(nt);
+      if (nSeat === seat) continue;
+      const { p1, p2, mid } = hexEdgePoints(cx, cy, rad, edge);
+      if (nSeat != null && nSeat !== seat) {
+        lines.push(
+          `<line class="${cls}" x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${mid.x.toFixed(1)}" y2="${mid.y.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" pointer-events="none"/>`,
+        );
+      } else {
+        lines.push(
+          `<line class="${cls}" x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`,
+        );
+      }
+    }
+    return lines.length ? `<g class="mv-territory-edges" aria-hidden="true">${lines.join('')}</g>` : '';
+  }
+
   const DEFAULT_TURN_GUIDE = {
     summary: 'Vale cards dealt at dawn. Act on the map, then end turn to score Glory.',
     steps: [
@@ -914,7 +957,6 @@
           <button type="button" class="btn sm ghost" data-close-recap>Close</button>
         </div>
         <div class="mv-modal-body mv-modal-body-one">
-          <div class="mv-faction-card"><h3>Standings</h3><div class="mv-roster">${rosterHtml()}</div></div>
           ${battle}
           <div class="log-box"><b>Chronicle</b>${chronicleListHtml(s)}</div>
         </div>
@@ -1309,16 +1351,16 @@
       const { x, y } = coords[i];
       const cx = x + ox;
       const cy = y + oy;
-      const owner = tile.owner;
-      const isOwned = owner != null;
-      const isMine = isOwned && owner === viewer;
-      const fac = isOwned ? F.byId[state.players[owner]?.factionId] : null;
+      const claim = claimSeat(tile);
+      const isOwned = claim != null;
+      const isMine = isOwned && claim === viewer;
+      const fac = isOwned ? F.byId[state.players[claim]?.factionId] : null;
       const terrLabel = E.TERRAIN_RULES[tile.terrain]?.label || tile.terrain;
       const ownerLabel = !isOwned
         ? 'Neutral — no owner'
         : isMine
           ? `Yours (${fac?.name || 'your people'})`
-          : `${state.players[owner]?.name || 'Rival'} (${fac?.name || ''})`;
+          : `${state.players[claim]?.name || 'Rival'} (${fac?.name || ''})`;
       const stroke = 'rgba(28, 18, 38, 0.52)';
       const strokeW = 1.5;
       const marchMode = ui.tool === 'march';
@@ -1357,15 +1399,12 @@
       const gid = TERRAIN_GLYPH[tile.terrain] || 'mv-plains';
       const gsz = HEX_R * 1.15;
       const ownBorder = isOwned && fac && !isMarchDest && !isMarchSource
-        ? `<polygon class="mv-territory-border${isMine ? ' mine' : ' rival'}" points="${hexCorners(cx, cy, HEX_R - 0.25)}" fill="none" stroke="${fac.color}" stroke-width="${isMine ? 4.5 : 3.5}" pointer-events="none"/>`
-        : '';
-      const mineHalo = isMine && fac && !isMarchDest && !isMarchSource
-        ? `<polygon class="mv-territory-halo" points="${hexCorners(cx, cy, HEX_R - 0.25)}" fill="none" stroke="#fff8e8" stroke-width="1.75" pointer-events="none" opacity="0.9"/>`
+        ? territoryEdgesHtml(state, tile, cx, cy, viewer)
         : '';
       return `<g class="hex-g" data-tile="${tile.id}">
         <title>${esc(terrLabel)} · ${esc(ownerLabel)}</title>
         <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainFill(tile.terrain)}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linejoin="round"/>
-        ${ownBorder}${mineHalo}
+        ${ownBorder}
         <use class="mv-terrain-glyph" href="${GLYPH_HREF}#${gid}" xlink:href="${GLYPH_HREF}#${gid}" x="${(cx - gsz / 2).toFixed(1)}" y="${(cy - gsz / 2).toFixed(1)}" width="${gsz.toFixed(1)}" height="${gsz.toFixed(1)}"/>
         ${pieceImg}
         ${mk ? `<text class="mv-marker" x="${cx}" y="${cy - 10}" text-anchor="middle">${mk}</text>` : ''}
@@ -1792,16 +1831,6 @@
         ? `<p class="blurb muted">Watch the map — rivals move one step at a time.</p><button type="button" class="btn ghost sm" data-act="ai">Skip ahead</button>`
         : '';
 
-    const share = gameShareUrl();
-    const gameLink = share
-      ? `<div class="mv-game-link panel gh-card">
-        <b>Match link</b>
-        <p class="hint">Bookmark or copy to reopen this game on this browser.</p>
-        <p class="mv-game-link-row"><code>${esc(share)}</code>
-        <button type="button" class="btn sm" data-copy-link>Copy</button></p>
-      </div>`
-      : '';
-
     const turnBoard = (s.phase !== 'over' && !waitAi)
       ? turnBoardHtml(turn, s, { blurbHtml: phaseBlurb(turn), handSeat: viewer })
       : '';
@@ -1840,7 +1869,7 @@
           <div class="mv-faction-card-head"><h3>Your people</h3><button type="button" class="btn sm ghost" data-open-rules>Your powers</button></div>
           ${factionCard(viewer)}
         </div>
-        ${gameLink}
+        <div class="mv-faction-card"><h3>Standings</h3><div class="mv-roster">${rosterHtml()}</div></div>
       </div>
     </div></div>${rulesModalHtml(viewer)}${recapModalHtml()}`;
   }
@@ -1972,8 +2001,6 @@
     }
     const again = app.querySelector('[data-act="again"]');
     if (again) again.onclick = () => showSetup();
-    const copyLink = app.querySelector('[data-copy-link]');
-    if (copyLink) copyLink.onclick = () => { copyGameLink(); };
     const openRules = app.querySelector('[data-open-rules]');
     if (openRules) openRules.onclick = () => { ui.rulesOpen = true; render(); };
     const openRecap = app.querySelector('[data-open-recap]');

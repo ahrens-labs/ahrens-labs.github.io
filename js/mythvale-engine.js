@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 15;
+  const SAVE_V = 16;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
@@ -465,6 +465,9 @@
         }
       }
       setOwner(t, pick);
+    });
+    state.tiles.forEach((t) => {
+      if (t.piece && t.piece.seat != null) setOwner(t, t.piece.seat);
     });
   }
 
@@ -1842,6 +1845,10 @@
     formatGatherYieldBrief,
     isMover,
     heraldAlive,
+    neighborTile(state, tile, edgeIndex) {
+      const [dq, dr] = AXIAL[((edgeIndex % 6) + 6) % 6];
+      return tileAt(state, tile.q + dq, tile.r + dr);
+    },
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.MythvaleEngine = api;

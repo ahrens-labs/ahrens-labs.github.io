@@ -219,7 +219,7 @@
     },
     {
       title: 'Warrior borders',
-      body: 'A hex is painted in your color when it holds your warrior, herald, or structure, or when it is empty, connected to one of your pieces through other safe empty hexes, and none of its six neighbors has an enemy warrior or structure (enemy-painted empty hexes next door do not block). Fresh recruits still hold their hex but do not spread paint until your next Deeds phase. Each empty hex has at most one owner; neighboring hexes can belong to different players along a shared edge. Several cards (such as Waystone or Border Mark) can claim one legal neighbor hex when played.',
+      body: 'Any hex with your warrior, herald, or structure is always yours. Empty hexes paint when chained from your spreading pieces and no enemy warrior or structure touches that hex (rival-painted empty neighbors do not block). Fresh recruits do not spread paint until your next Deeds phase. Rival borders on one edge split the outline: each side draws half the shared edge in their color. Several cards (such as Waystone or Border Mark) can claim one legal neighbor hex when played.',
     },
     {
       title: 'Fighting',
