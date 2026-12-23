@@ -1118,7 +1118,7 @@
       if (!terrainAllowsStructure(fid, tile.terrain, subtype)) return dry ? false : { ok: false, error: 'Wrong terrain for this build.' };
       if (!ownedAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to your forces.' };
       const buildRes = Res() ? Res().buildCost() : { wood: 1, stone: 1, gold: 1 };
-      const affordR = affordResources(state, seat, buildRes, dry, Res() ? `Need ${Res().formatCost(buildRes)} to build.` : '');
+      const affordR = affordResources(state, seat, buildRes, dry, Res() ? `Need ${Res().formatCost(buildRes, 'glyph')} to build.` : '');
       if (affordR !== true) return affordR;
       const afford = affordAp(state, AP_COST.build, dry, 'Need 2 AP.');
       if (afford !== true) return afford;
