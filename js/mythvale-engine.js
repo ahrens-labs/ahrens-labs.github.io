@@ -2973,6 +2973,11 @@
     score += aiFactionPlaybookBonus(state, seat, { t: 'endTurn' });
     const waste = Math.max(0, state.apLeft);
     if (waste > 0) score -= waste * (need <= 5 ? 0.75 : 0.45);
+    const stackUrg = aiLedgerStackUrgency(state, seat);
+    if (stackUrg > 0) {
+      score -= Math.min(14, stackUrg * 0.65);
+      if (waste > 0) score -= waste * 0.28;
+    }
     return score;
   }
 
@@ -3337,7 +3342,9 @@
       return endAct;
     }
     if (best.t !== 'endTurn' && state.apLeft <= 0) return endAct;
-    if (best.t !== 'endTurn' && state.apLeft <= 1 && endScore >= bestScore + 0.35) return endAct;
+    const stackUrg = aiLedgerStackUrgency(state, seat);
+    const endMargin = stackUrg > 3 ? 1.1 : stackUrg > 1 ? 0.55 : 0.35;
+    if (best.t !== 'endTurn' && state.apLeft <= 1 && stackUrg <= 1 && endScore >= bestScore + endMargin) return endAct;
     return best;
   }
 
