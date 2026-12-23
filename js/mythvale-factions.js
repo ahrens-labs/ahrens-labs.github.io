@@ -22,12 +22,12 @@
       icon: '🐉',
       color: '#c0392b',
       tagline: 'Hoard gems on peaks and scorch rival works.',
-      scoring: `Reach ${GLORY_GOALS.dragon} Glory. End turn: bank hoard gems. Now: +2 scorch or plunder a rival Hoard; +1 break a shielded work; upset wins.`,
+      scoring: `Reach ${GLORY_GOALS.dragon} Glory. End turn: bank hoard gems. Now: +2 scorch a rival work on mountains (Flame Sweep or assault); +2 slay Heralds or seize summits; +1 break shielded works; upset wins.`,
       turn: 'Hoards gain gems at dawn · Spend 5 AP raiding the map · End turn banks hoard gems and scores your Ledger.',
       actions: ['march', 'muster', 'build_hoard', 'flame_sweep', 'gather_gold'],
       unique: [
         'Build Hoard only on mountain hexes you own.',
-        'Flame Sweep (1 AP): destroy one enemy structure on a hex adjacent to your warrior (+Glory only vs hoards or shielded works).',
+        'Flame Sweep (1 AP): destroy one enemy structure adjacent to your warrior (+2 Glory on mountain hexes, +1 vs shielded works).',
         'Gems on Hoards bank into Glory when you end turn — rivals will assault your peaks.',
       ],
       start: { warriors: 2, structures: 0 },
@@ -215,7 +215,7 @@
     },
     {
       title: 'Your long turn',
-      body: 'Turn ladder under the map: Omen (powers refresh; draw one Vale card and one Wayfarer card — no free resources), Deeds (spend AP on the map — instant Glory only from contested deeds like raids, burns, and battle trophies), End turn (Ledger tallies what you still hold — blessed woods, wild camps, hoard gems, realm size — then play passes). Each people’s structure has its own build price (AP plus Wood, Stone, and/or Gold). The Build button shows your exact cost. A banner flashes whose turn it is when play passes; computer rivals take visible steps between actions.',
+      body: 'Turn ladder under the map: Omen (powers refresh; draw one Vale card and one Wayfarer card — no free resources), Deeds (spend AP on the map — instant Glory from battle trophies and a few card conditions), End turn (Ledger tallies what you built and hold — blessed woods, outposts, wild camps, hoard gems, realm size, and the rest — without needing rivals to stand where you want). Each people’s structure has its own build price (AP plus Wood, Stone, and/or Gold). The Build button shows your exact cost. A banner flashes whose turn it is when play passes; computer rivals take visible steps between actions.',
     },
     {
       title: 'Playing on the map',
@@ -227,7 +227,7 @@
     },
     {
       title: 'Wood, Stone, and Gold (spending)',
-      body: 'All players use Wood, Stone, and Gold (icon meters at the top of play). Builds and many cards cost specific types shown with the same icons on each card. Stock fuels builds and cards; Glory is scarce — Ledger pays for contested holdings, not routine play.',
+      body: 'All players use Wood, Stone, and Gold (icon meters at the top of play). Builds and many cards cost specific types shown with the same icons on each card. Stock fuels builds and cards; Glory comes from your Ledger at end turn and from bold deeds in battle.',
     },
     {
       title: 'Vale & Wayfarer cards',
@@ -243,7 +243,7 @@
     },
     {
       title: 'Glory & victory',
-      body: 'Each people races to their own Glory goal (see “Your powers” — roughly 15–20). Glory does not reward your basic plan — arrows, raids, Herald crowns, and safe territory churn earn little or nothing. You score for hard, rival-facing deeds (plunder hoards, slay Heralds, upset wins, drown foes, contested Ledger) and by denying opponents their Ledger. Track progress on the standings strip. First player to their goal wins; the game then shows a scorecard reveal (skippable).',
+      body: 'Each people races to their own Glory goal (see “Your powers” — roughly 15–20). End turn Ledger pays for the board you create (blessings, outposts, wild camps, hoard gems, and so on) without waiting on rivals to cooperate. Instant Glory still rewards striking blows — plunder hoards, slay Heralds, upset wins, and similar fight payoffs. Track progress on the standings strip. First player to their goal wins; the game then shows a scorecard reveal (skippable).',
     },
   ];
 

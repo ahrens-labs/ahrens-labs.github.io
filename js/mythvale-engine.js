@@ -307,18 +307,23 @@
         awardGlory(state, attackerSeat, 1, 'Upset victory (+1 Glory).');
       }
     } else if (result.kind === 'structure' && defPiece) {
+      const atkFid = playerFactionId(state, attackerSeat);
       if (defPiece.subtype === 'hoard') {
         awardGlory(state, attackerSeat, 2, 'Hoard plundered (+2 Glory).');
+      } else if (atkFid === 'dragon' && toTile.terrain === 'mountain') {
+        awardGlory(state, attackerSeat, 2, 'Peak scorched (+2 Glory).');
       } else if ((defPiece.shield || 0) > 0) {
         awardGlory(state, attackerSeat, 1, 'Bulwark broken (+1 Glory).');
       }
     }
   }
 
-  function gloryOnStructureBurned(state, seat, tile) {
-    const st = tile?.piece;
+  function gloryOnStructureBurned(state, seat, tile, burnedPiece) {
+    const st = burnedPiece || tile?.piece;
     if (!st || st.kind !== 'structure' || !isEnemyPiece(st, seat)) return;
+    const fid = playerFactionId(state, seat);
     if (st.subtype === 'hoard') awardGlory(state, seat, 2, 'Hoard scorched (+2 Glory).');
+    else if (fid === 'dragon' && tile.terrain === 'mountain') awardGlory(state, seat, 2, 'Peak scorched (+2 Glory).');
     else if ((st.shield || 0) > 0) awardGlory(state, seat, 1, 'Shielded works burned (+1 Glory).');
   }
 
@@ -1984,9 +1989,10 @@
       if (afford !== true) return afford;
       if (!dry) {
         spendAp(state, AP_COST.flame_sweep);
+        const burned = tile.piece;
         tile.piece = null;
         log(state, seat, 'Flame swept a structure.');
-        gloryOnStructureBurned(state, seat, tile);
+        gloryOnStructureBurned(state, seat, tile, burned);
       }
       return dry ? true : { ok: true };
     }
@@ -2636,11 +2642,24 @@
     }
     if (t === 'riddle_payout') return 3;
     if (t === 'flame_sweep' && isEnemyPiece(tile?.piece, seat) && tile?.piece?.subtype === 'hoard') return 2;
+    if (
+      t === 'flame_sweep'
+      && playerFactionId(state, seat) === 'dragon'
+      && isEnemyPiece(tile?.piece, seat)
+      && tile?.terrain === 'mountain'
+    ) return 2;
     if (t === 'flame_sweep' && isEnemyPiece(tile?.piece, seat) && (tile?.piece?.shield || 0) > 0) return 1;
     if (t === 'smash' && isEnemyPiece(to?.piece, seat) && (to?.summit || to?.markers?.pass)) return 1;
     if (t === 'battle' && isEnemyPiece(to?.piece, seat) && to?.piece?.kind === 'herald') return 2;
     if (t === 'battle' && isEnemyPiece(to?.piece, seat) && to?.summit) return 2;
     if (t === 'battle' && isEnemyPiece(to?.piece, seat) && to?.piece?.subtype === 'hoard') return 2;
+    if (
+      t === 'battle'
+      && playerFactionId(state, seat) === 'dragon'
+      && isEnemyPiece(to?.piece, seat)
+      && to?.piece?.kind === 'structure'
+      && to?.terrain === 'mountain'
+    ) return 2;
     if (t === 'battle' && isEnemyPiece(to?.piece, seat) && (to?.piece?.shield || 0) > 0) return 1;
     if (t === 'undertow') {
       const victim = action.toId != null ? state.tiles[action.toId] : null;

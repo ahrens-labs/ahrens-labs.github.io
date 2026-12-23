@@ -1315,7 +1315,7 @@
       summary: 'Burn rivals now; bank hoard gems on your Ledger.',
       steps: [
         { key: 'omen', title: 'Hoard gleam', lead: 'Gems swell on each Hoard (for cards & flex).' },
-        { key: 'act', title: 'Burn & quarry', lead: 'Flame Sweep (+1), assaults, mountain Gold.' },
+        { key: 'act', title: 'Burn & quarry', lead: 'Flame Sweep peaks (+2) or bulwarks (+1); Heralds & summits (+2).' },
         { key: 'ledger', title: 'End turn', lead: 'Bank hoard gems + treasury; rivals race your peaks.' },
       ],
     },
