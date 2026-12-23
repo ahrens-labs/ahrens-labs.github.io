@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 13;
+  const SAVE_V = 14;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
@@ -392,38 +392,47 @@
     });
   }
 
-  /** Empty owned hexes only stay painted when touching your warrior or herald (not through empty chains). */
-  function trimDistantClaims(state) {
-    state.tiles.forEach((t) => {
-      if (!emptyHex(t) || t.owner == null) return;
-      const seat = t.owner;
-      const touchesMover = neighbors(t).some((n) => {
-        const a = tileAt(state, n.q, n.r);
-        return a?.piece && a.piece.seat === seat && isMover(a.piece);
-      });
-      if (!touchesMover) t.owner = null;
-    });
+  function canPaintEmptyTerritory(state, seat, tile) {
+    if (!tile || tile.terrain === 'water' || !emptyHex(tile)) return false;
+    if (tile.owner != null && tile.owner !== seat) return false;
+    if (hexHasAdjacentOpponentPiece(state, tile, seat)) return false;
+    return true;
   }
 
-  function spreadWarriorClaims(state) {
-    state.players.forEach((pl, seat) => {
+  /** Paint empty hexes reachable from non-fresh warriors/heralds while no rival piece touches that hex. */
+  function recomputeTerritoryClaims(state) {
+    state.tiles.forEach((t) => {
+      if (emptyHex(t)) t.owner = null;
+    });
+    state.players.forEach((_, seat) => {
+      const queue = [];
+      const seen = new Set();
       state.tiles.forEach((wt) => {
-        if (!wt.piece || wt.piece.seat !== seat || !isMover(wt.piece)) return;
-        if (wt.piece.fresh) return;
+        if (!wt.piece || wt.piece.seat !== seat || !isMover(wt.piece) || wt.piece.fresh) return;
+        setOwner(wt, seat);
         neighbors(wt).forEach((n) => {
           const adj = tileAt(state, n.q, n.r);
-          if (!adj || adj.terrain === 'water' || !emptyHex(adj)) return;
-          if (adj.owner != null && adj.owner !== seat) return;
-          if (hexHasAdjacentOpponentPiece(state, adj, seat)) return;
-          if (adj.owner !== seat) setOwner(adj, seat);
+          if (!adj || seen.has(adj.id) || !canPaintEmptyTerritory(state, seat, adj)) return;
+          seen.add(adj.id);
+          queue.push(adj.id);
         });
       });
+      while (queue.length) {
+        const tile = state.tiles[queue.shift()];
+        if (!tile || !canPaintEmptyTerritory(state, seat, tile)) continue;
+        setOwner(tile, seat);
+        neighbors(tile).forEach((n) => {
+          const adj = tileAt(state, n.q, n.r);
+          if (!adj || seen.has(adj.id) || !canPaintEmptyTerritory(state, seat, adj)) return;
+          seen.add(adj.id);
+          queue.push(adj.id);
+        });
+      }
     });
   }
 
   function afterBoardChange(state) {
-    trimDistantClaims(state);
-    spreadWarriorClaims(state);
+    recomputeTerritoryClaims(state);
   }
 
   function releaseFreshWarriors(state) {
