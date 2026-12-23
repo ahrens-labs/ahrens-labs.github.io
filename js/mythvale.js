@@ -678,8 +678,8 @@
         : isMine
           ? `Yours (${fac?.name || 'your people'})`
           : `${state.players[owner]?.name || 'Rival'} (${fac?.name || ''})`;
-      const stroke = isOwned && fac ? fac.color : 'rgba(28, 18, 38, 0.55)';
-      const strokeW = !isOwned ? 1.75 : (isMine ? 5 : 3.5);
+      const stroke = 'rgba(28, 18, 38, 0.52)';
+      const strokeW = 1.5;
       const cls = [
         'mv-hex',
         `ter-${tile.terrain}`,
