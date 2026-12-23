@@ -323,6 +323,9 @@
     }
     if (viewerBattle) {
       ui.lastBattleModalKey = battleModalKey(viewerBattle);
+      ui.battleModal = true;
+      save();
+      render();
       showBattleModal(viewerBattle, viewerNeedsAdvance, () => afterBattleUiDone(() => {
         save();
         if (G.state.phase === 'over') maybeShowVictory(false);
@@ -384,6 +387,9 @@
       if (r.battle && battleInvolvesViewer(r.battle)) {
         ui.lastBattleModalKey = battleModalKey(r.battle);
         const needsAdv = !!(r.needsAdvance && r.battle.atk === viewerSeat());
+        ui.battleModal = true;
+        save();
+        render();
         showBattleModal(r.battle, needsAdv, () => afterBattleUiDone(() => {
           save();
           render();
@@ -421,6 +427,7 @@
 
   function scheduleAi() {
     if (G?.mode === 'online' || !G?.state || G.state.phase === 'over') return;
+    if (ui.battleModal) return;
     if (ai.timer || ai.pending) return;
     if (!isAiTask()) return;
     if (!aiDelayMs(1)) {
@@ -960,6 +967,9 @@
     if (!r.ok) {
       if (r.battle) {
         ui.lastBattleModalKey = battleModalKey(r.battle);
+        ui.battleModal = true;
+        save();
+        render();
         showBattleModal(r.battle, false, () => {
           toast(esc(r.error || 'Battle lost.'));
           finishAct();
@@ -971,6 +981,9 @@
     }
     if (r.battle) {
       ui.lastBattleModalKey = battleModalKey(r.battle);
+      ui.battleModal = true;
+      save();
+      render();
       showBattleModal(r.battle, r.needsAdvance, () => afterBattleUiDone(() => finishAct()));
       return true;
     }
@@ -2397,6 +2410,7 @@
 
   function render() {
     if (!G) return showSetup();
+    if (G.state && E.afterBoardChange) E.afterBoardChange(G.state);
     syncGameUrl();
     app.innerHTML = renderPlay();
     bindPlay();

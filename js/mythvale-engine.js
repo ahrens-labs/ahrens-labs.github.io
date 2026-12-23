@@ -631,6 +631,7 @@
         return { ok: true, battle: result, needsAdvance: false };
       }
       state.pendingBattle = { fromId: fromTile.id, toId: toTile.id, atk: attackerSeat, kind: result.kind };
+      afterBoardChange(state);
       log(state, attackerSeat, result.kind === 'structure' ? 'Assault succeeded.' : 'Battle won.');
       return { ok: true, battle: result, needsAdvance: true };
     }
@@ -832,6 +833,7 @@
   function endTurn(state) {
     const seat = state.turnSeat;
     releaseFreshWarriors(state);
+    afterBoardChange(state);
     if (state.players[seat].factionId === 'dragon') bankDragon(state, seat);
     scoreFaction(state, seat);
     checkWin(state);
@@ -1977,6 +1979,7 @@
     GLORY_TARGET,
     STRUCTURE_BY_FACTION,
     newGame,
+    afterBoardChange,
     normalizeState,
     winner,
     legal,
