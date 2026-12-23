@@ -569,6 +569,15 @@
     tile.owner = seat;
   }
 
+  /** Warrior/herald left — empty hex loses occupancy paint until recompute re-nominates it. */
+  function vacateHex(tile) {
+    if (!tile) return;
+    tile.piece = null;
+    if (!emptyHex(tile)) return;
+    if (tile.terrain === 'water' && tile.markers?.tentacle) return;
+    tile.owner = null;
+  }
+
   function removeWarrior(state, tile, seat) {
     const p = tile.piece;
     if (!p || p.kind !== 'warrior') return;
@@ -743,9 +752,8 @@
       else toTile.piece = null;
       if (opts?.autoAdvance && fromTile.piece && fromTile.piece.seat === attackerSeat) {
         const mover = fromTile.piece;
-        fromTile.piece = null;
+        vacateHex(fromTile);
         toTile.piece = copyMoverForSeat(mover, attackerSeat);
-        setOwner(toTile, attackerSeat);
         afterBoardChange(state);
         log(state, attackerSeat, result.kind === 'structure' ? 'Assault and advance.' : 'Won the clash and advanced.');
         return { ok: true, battle: result, needsAdvance: false };
@@ -1421,9 +1429,8 @@
           return b.battle ? { ok: true, battle: b.battle } : true;
         }
         const mover = from.piece;
-        from.piece = null;
+        vacateHex(from);
         to.piece = copyMoverForSeat(mover, seat);
-        setOwner(to, seat);
         trackMoverStep(state, seat, from.id, to.id);
         afterBoardChange(state);
       }
@@ -1443,9 +1450,8 @@
           return b.battle ? { ok: true, battle: b.battle } : true;
         }
         const mover = from.piece;
-        from.piece = null;
+        vacateHex(from);
         to.piece = copyMoverForSeat(mover, seat);
-        setOwner(to, seat);
         trackMoverStep(state, seat, from.id, to.id);
         afterBoardChange(state);
       }
@@ -1632,9 +1638,8 @@
       if (!dry) {
         if (action.advance) {
           const mover = from.piece;
-          from.piece = null;
+          vacateHex(from);
           to.piece = copyMoverForSeat(mover, seat);
-          setOwner(to, seat);
           log(state, seat, 'Advanced after victory.');
         } else log(state, seat, 'Held position after victory.');
         state.pendingBattle = null;
@@ -1692,9 +1697,8 @@
       if (!dry) {
         spendAp(state, cost);
         const mover = from.piece;
-        from.piece = null;
+        vacateHex(from);
         to.piece = copyMoverForSeat(mover, seat);
-        setOwner(to, seat);
         log(state, seat, `Marched (${cost} AP).`);
         trackMoverStep(state, seat, action.fromId, action.toId);
         afterBoardChange(state);
@@ -1843,9 +1847,8 @@
           const b = battle(state, seat, start, end);
           if (!b.ok) return b;
         }
-        start.piece = null;
+        vacateHex(start);
         end.piece = copyMoverForSeat(mover, seat);
-        setOwner(end, seat);
         log(state, seat, 'Gleam rush (2 AP) through the wildwood.');
         trackMoverStep(state, seat, fromId, toId);
         afterBoardChange(state);
@@ -1881,9 +1884,8 @@
           const b = battle(state, seat, from, to);
           if (!b.ok) return b;
         }
-        from.piece = null;
+        vacateHex(from);
         to.piece = copyMoverForSeat(mover, seat);
-        setOwner(to, seat);
         log(state, seat, 'Soared to the peaks (1 AP).');
         trackMoverStep(state, seat, action.fromId, action.toId);
         afterBoardChange(state);
@@ -1907,9 +1909,8 @@
           const b = battle(state, seat, from, to);
           if (!b.ok) return b;
         }
-        from.piece = null;
+        vacateHex(from);
         to.piece = copyMoverForSeat(mover, seat);
-        setOwner(to, seat);
         log(state, seat, `Pixie lift (${liftCost} AP).`);
         trackMoverStep(state, seat, action.fromId, action.toId);
         afterBoardChange(state);
@@ -1978,9 +1979,8 @@
           const b = battle(state, seat, hub, dest);
           if (!b.ok) return b;
         }
-        hub.piece = null;
+        vacateHex(hub);
         dest.piece = copyMoverForSeat(mover, seat);
-        setOwner(dest, seat);
         log(state, seat, `Mob shift (${shiftCost} AP).`);
         trackMoverStep(state, seat, hub.id, dest.id);
         afterBoardChange(state);
@@ -2710,8 +2710,9 @@
       if (dest?.piece?.kind === 'warrior' && dest.piece.seat !== seat) {
         score = aiScoreBattleAction(state, seat, hub.id, dest.id) - 0.4;
       } else {
+        const shiftAp = hub && dest ? powerMoveApCost(state, seat, hub, dest, AP_COST.mob_shift) : AP_COST.mob_shift;
         score = 2 + (dest ? aiTileGloryValue(state, seat, dest) : 0)
-          + aiLedgerBumpFromAction(state, seat, { t: 'march', toId: dest?.id }) - AP_COST.mob_shift * 0.3;
+          + aiLedgerBumpFromAction(state, seat, { t: 'march', toId: dest?.id }) - shiftAp * 0.3;
       }
     } else if (t === 'prophesy') score = aiMarginalResourceGlory(state, seat, { gold: 1 }) + 1;
     else if (t === 'bulwark') score = 2;
