@@ -281,19 +281,40 @@
   const BY_ID = Object.create(null);
   ALL_DEFS.forEach((d) => { BY_ID[d.id] = d; });
 
-  /** One copy per player; gear/coaches stay singleton too. */
-  const RECIPE = [];
-  PLAYERS.forEach((pl) => RECIPE.push([pl.id, 1]));
-  GEARS.forEach((ge) => RECIPE.push([ge.id, 1]));
-  COACHES.forEach((co) => RECIPE.push([co.id, 1]));
+  /**
+   * Season deck: ~75% player cards, remainder gear + coaches (not one copy of every gear).
+   * Extra player copies keep athletes flowing after weekly contests recycle the pile.
+   */
+  const PLAYER_EXTRA_COPY_COUNT = Math.max(0, Math.round(PLAYERS.length * 0.5));
+  const GEAR_SLOTS_IN_DECK = (() => {
+    const playerSlots = PLAYERS.length + PLAYER_EXTRA_COPY_COUNT;
+    const nonPlayer = Math.round(playerSlots / 3);
+    return Math.max(12, nonPlayer - COACHES.length);
+  })();
 
   function buildDeckList() {
     const out = [];
-    RECIPE.forEach(([id, n]) => {
-      if (!BY_ID[id]) return;
-      for (let i = 0; i < n; i++) out.push(id);
-    });
+    PLAYERS.forEach((pl) => out.push(pl.id));
+    for (let i = 0; i < PLAYER_EXTRA_COPY_COUNT; i++) {
+      out.push(PLAYERS[(i * 7 + 3) % PLAYERS.length].id);
+    }
+    GEARS.slice(0, GEAR_SLOTS_IN_DECK).forEach((ge) => out.push(ge.id));
+    COACHES.forEach((co) => out.push(co.id));
     return out;
+  }
+
+  function deckCompositionCounts() {
+    const list = buildDeckList();
+    let players = 0;
+    let gears = 0;
+    let coaches = 0;
+    list.forEach((id) => {
+      const t = BY_ID[id]?.type;
+      if (t === 'player') players += 1;
+      else if (t === 'gear') gears += 1;
+      else if (t === 'coach') coaches += 1;
+    });
+    return { total: list.length, players, gears, coaches };
   }
 
   const CARD_IMG_V = 16;
@@ -309,6 +330,7 @@
     ALL_DEFS,
     BY_ID,
     buildDeckList,
+    deckCompositionCounts,
     cardDef: (id) => BY_ID[id] || null,
     cardArtUrl,
     CARD_IMG_V,

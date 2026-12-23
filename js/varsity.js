@@ -1474,7 +1474,7 @@
         ${slots}
       </div>
       ${marketDrawPicksHtml()}
-      <p class="hint">Discard pile: ${G.state.discard.length} cards</p></div>`;
+      <p class="hint">Recycle pile: ${G.state.discard.length} cards <span class="hint">(played athletes &amp; gear, plus build swaps)</span></p></div>`;
   }
 
   function renderBuild() {

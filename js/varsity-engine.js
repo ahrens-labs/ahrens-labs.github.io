@@ -3,7 +3,7 @@
   'use strict';
 
   const Cards = root.VarsityCards;
-  const SAVE_V = 23;
+  const SAVE_V = 24;
   const HAND_SIZE = 5;
   const ROUNDS_PER_WEEK = 4;
   const MARKET_SIZE = 3;
@@ -970,10 +970,23 @@
     return { add: Math.floor(r / 2), detail: `d10=${r}` };
   }
 
+  function tuckHandOverflow(state, seat) {
+    const p = state.players[seat];
+    if (!p || (p.hand || []).length <= HAND_SIZE) return;
+    p.stash = p.stash || [];
+    const cap = buildStashCap(state, seat);
+    while (p.hand.length > HAND_SIZE && p.stash.length < cap) {
+      p.stash.push(p.hand.pop());
+    }
+    while (p.hand.length > HAND_SIZE) {
+      state.discard.push(p.hand.pop());
+    }
+  }
+
   function startBuildPhase(state) {
     state.phase = 'build';
     state._buildLocks = state.players.map(() => false);
-    state.players.forEach((p) => {
+    state.players.forEach((p, seat) => {
       const incoming = (p.stash || []).splice(0);
       p.hand = p.hand || [];
       incoming.forEach((c) => p.hand.push(c));
@@ -982,9 +995,7 @@
         if (!c) break;
         p.hand.push(c);
       }
-      while (p.hand.length > HAND_SIZE) {
-        state.discard.push(p.hand.pop());
-      }
+      tuckHandOverflow(state, seat);
       p._buildStash = [];
       p._buildDiscard = [];
       p._buildStashDone = false;
@@ -1376,7 +1387,7 @@
     }
     if (p.hand.length !== HAND_SIZE) return { ok: false, error: 'Need exactly 5 cards.' };
     p.stash = (p._buildStash || []).slice(0, buildStashCap(state, seat));
-    while (p.hand.length > HAND_SIZE) state.discard.push(p.hand.pop());
+    tuckHandOverflow(state, seat);
     p._stashBonusNextBuild = 0;
     state._buildLocks[seat] = true;
     if (allBuildDone(state)) startCompetePhase(state);
