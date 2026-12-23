@@ -1788,7 +1788,13 @@
     const round = rev ? rev.round + 1 : (G.state.round || 0);
     const bouts = (rev && rev.bouts) || [];
     const rows = bouts.map((bout) => {
-      const roller = G.state.players[bout.winSeat].name.split(/\s+/)[0];
+      if (!bout || bout.skipped || bout.winSeat == null) {
+        const na = esc(G.state.players[bout?.a]?.name?.split(/\s+/)[0] || 'School');
+        const nb = esc(G.state.players[bout?.b]?.name?.split(/\s+/)[0] || 'School');
+        return `<li>${na} vs ${nb} — both sat out</li>`;
+      }
+      const pl = G.state.players[bout.winSeat];
+      const roller = pl ? pl.name.split(/\s+/)[0] : '—';
       const done = !!bout.scored;
       const pending = E.needsScoreRoll(G.state, bout.winSeat);
       const rolls = (bout.scoreRolls || []).join(', ');
