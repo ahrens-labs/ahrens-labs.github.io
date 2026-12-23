@@ -219,7 +219,7 @@
     },
     {
       title: 'Warrior borders',
-      body: 'After you march (or any board change), your border grows across empty hexes that are connected to your warriors or heralds (not fresh recruits) and have no rival warrior or structure on any of their six neighbors. Safe empty hexes can chain outward more than one step — for example two open plains above your front warrior both paint if neither hex touches an enemy piece. Warriors you muster this turn do not spread the border until your next Deeds phase. Empty territory that no longer connects to your movers through such safe hexes becomes neutral again. Several cards (such as Waystone or Border Mark) can claim one legal neighbor hex when played.',
+      body: 'A hex is painted in your color when it holds your warrior, herald, or structure, or when it is empty, connected to one of your pieces through other safe empty hexes, and none of its six neighbors has an enemy warrior or structure (enemy-painted empty hexes next door do not block). Fresh recruits still hold their hex but do not spread paint until your next Deeds phase. Each empty hex has at most one owner; neighboring hexes can belong to different players along a shared edge. Several cards (such as Waystone or Border Mark) can claim one legal neighbor hex when played.',
     },
     {
       title: 'Fighting',

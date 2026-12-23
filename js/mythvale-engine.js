@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 14;
+  const SAVE_V = 15;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
@@ -392,42 +392,79 @@
     });
   }
 
-  function canPaintEmptyTerritory(state, seat, tile) {
+  /** Structures and settled warriors/heralds spread paint; fresh recruits hold their hex only. */
+  function pieceSpreadsPaint(piece) {
+    if (!piece) return false;
+    if (piece.kind === 'structure') return true;
+    return isMover(piece) && !piece.fresh;
+  }
+
+  function canClaimEmptyTerritory(state, seat, tile) {
     if (!tile || tile.terrain === 'water' || !emptyHex(tile)) return false;
-    if (tile.owner != null && tile.owner !== seat) return false;
     if (hexHasAdjacentOpponentPiece(state, tile, seat)) return false;
     return true;
   }
 
-  /** Paint empty hexes reachable from non-fresh warriors/heralds while no rival piece touches that hex. */
+  function adjacentFriendlyPieces(state, seat, tile) {
+    return neighbors(tile).filter((n) => {
+      const a = tileAt(state, n.q, n.r);
+      return a?.piece && a.piece.seat === seat;
+    }).length;
+  }
+
+  /** Empty hex is yours when chained from your pieces and no rival piece touches that hex (rival paint alone is OK). */
   function recomputeTerritoryClaims(state) {
+    const candidates = state.tiles.map(() => new Set());
     state.tiles.forEach((t) => {
-      if (emptyHex(t)) t.owner = null;
+      if (t.piece && t.piece.seat != null) setOwner(t, t.piece.seat);
+      else if (emptyHex(t)) t.owner = null;
     });
+
     state.players.forEach((_, seat) => {
       const queue = [];
       const seen = new Set();
       state.tiles.forEach((wt) => {
-        if (!wt.piece || wt.piece.seat !== seat || !isMover(wt.piece) || wt.piece.fresh) return;
-        setOwner(wt, seat);
+        if (!wt.piece || wt.piece.seat !== seat || !pieceSpreadsPaint(wt.piece)) return;
         neighbors(wt).forEach((n) => {
           const adj = tileAt(state, n.q, n.r);
-          if (!adj || seen.has(adj.id) || !canPaintEmptyTerritory(state, seat, adj)) return;
+          if (!adj || seen.has(adj.id) || !canClaimEmptyTerritory(state, seat, adj)) return;
           seen.add(adj.id);
           queue.push(adj.id);
         });
       });
       while (queue.length) {
-        const tile = state.tiles[queue.shift()];
-        if (!tile || !canPaintEmptyTerritory(state, seat, tile)) continue;
-        setOwner(tile, seat);
+        const id = queue.shift();
+        const tile = state.tiles[id];
+        if (!tile || !canClaimEmptyTerritory(state, seat, tile)) continue;
+        candidates[id].add(seat);
         neighbors(tile).forEach((n) => {
           const adj = tileAt(state, n.q, n.r);
-          if (!adj || seen.has(adj.id) || !canPaintEmptyTerritory(state, seat, adj)) return;
+          if (!adj || seen.has(adj.id) || !canClaimEmptyTerritory(state, seat, adj)) return;
           seen.add(adj.id);
           queue.push(adj.id);
         });
       }
+    });
+
+    state.tiles.forEach((t) => {
+      if (!emptyHex(t)) return;
+      const seats = [...candidates[t.id]];
+      if (!seats.length) return;
+      if (seats.length === 1) {
+        setOwner(t, seats[0]);
+        return;
+      }
+      let pick = seats[0];
+      let best = adjacentFriendlyPieces(state, pick, t);
+      for (let i = 1; i < seats.length; i++) {
+        const seat = seats[i];
+        const score = adjacentFriendlyPieces(state, seat, t);
+        if (score > best || (score === best && seat < pick)) {
+          best = score;
+          pick = seat;
+        }
+      }
+      setOwner(t, pick);
     });
   }
 
