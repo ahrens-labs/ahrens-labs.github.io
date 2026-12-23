@@ -8,7 +8,8 @@
   const PLURAL = { wood: 'Wood', stone: 'Stone', gold: 'Gold' };
 
   const START = { wood: 2, stone: 1, gold: 1 };
-  const OMEN_GAIN = { wood: 1, stone: 1, gold: 1 };
+  /** Resources come mainly from Deeds gather actions on the map. */
+  const OMEN_GAIN = { wood: 0, stone: 0, gold: 0 };
   const BUILD_COST = { wood: 1, stone: 1, gold: 1 };
 
   const EMPTY = () => ({ wood: 0, stone: 0, gold: 0 });

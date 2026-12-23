@@ -234,6 +234,8 @@ body {
 }
 .mv-vale-text { font-size: 0.68rem; line-height: 1.25; opacity: 0.92; }
 .mv-piece-img { pointer-events: none; }
+.mv-piece-img.herald { filter: drop-shadow(0 0 4px rgba(255, 248, 232, 0.95)); }
+.mv-herald-ring { pointer-events: none; }
 .mv-gem-count, .mv-shield-count {
   font-family: "Lilita One", var(--ahrens-ui-font), sans-serif;
   font-size: 11px; fill: #1a0f2e; pointer-events: none;

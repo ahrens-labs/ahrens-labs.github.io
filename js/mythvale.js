@@ -415,9 +415,12 @@
     const x = (cx - sz / 2).toFixed(1);
     const y = (cy - sz / 2 + 2).toFixed(1);
     const sw = sz.toFixed(1);
-    if (p.kind === 'warrior') {
+    if (p.kind === 'warrior' || p.kind === 'herald') {
       const href = P.warriorUrl(fid);
-      return `<image class="mv-piece-img" href="${href}" xlink:href="${href}" x="${x}" y="${y}" width="${sw}" height="${sw}"/>`;
+      const crown = p.kind === 'herald'
+        ? `<circle class="mv-herald-ring" cx="${cx}" cy="${cy}" r="${(HEX_R * 0.55).toFixed(1)}" fill="none" stroke="#fff8e8" stroke-width="2.5"/>`
+        : '';
+      return `${crown}<image class="mv-piece-img${p.kind === 'herald' ? ' herald' : ''}" href="${href}" xlink:href="${href}" x="${x}" y="${y}" width="${sw}" height="${sw}"/>`;
     }
     if (p.kind === 'structure') {
       const href = P.structureUrl(fid);
@@ -581,6 +584,20 @@
         });
       }
     }
+    if (ui.tool === 'gather_wood') {
+      state.tiles.forEach((t) => { if (E.canGatherWood(state, seat, t)) hl.add(t.id); });
+    }
+    if (ui.tool === 'gather_stone') {
+      state.tiles.forEach((t) => { if (E.canGatherStone(state, seat, t)) hl.add(t.id); });
+    }
+    if (ui.tool === 'gather_gold') {
+      state.tiles.forEach((t) => { if (E.canGatherGold(state, seat, t)) hl.add(t.id); });
+    }
+    if (ui.tool === 'crown_herald') {
+      state.tiles.forEach((t) => {
+        if (E.legal(state, seat, { t: 'crown_herald', tileId: t.id })) hl.add(t.id);
+      });
+    }
     const tileSpecials = ['bless_grove', 'sparkle', 'tentacle', 'kindle', 'bulwark', 'raid'];
     if (tileSpecials.includes(ui.tool)) {
       state.tiles.forEach((t) => {
@@ -703,6 +720,7 @@
     if (fid === 'unicorn') {
       btns.push({ tool: 'bless_grove', label: `Bless forest ${apTag(1)}` });
       btns.push({ tool: 'gleam_rush', label: `Gleam rush ${apTag(2)}` });
+      btns.push({ tool: 'crown_herald', label: 'Crown Herald (2 AP + 1W 1G)' });
     }
     if (fid === 'fairy') {
       btns.push({ tool: 'sparkle', label: `Sparkle meadow ${apTag(1)}` });
@@ -736,7 +754,14 @@
     const p = G.state.players[seat];
     const fac = F.byId[p.factionId];
     if (!fac) return '';
-    const extra = p.factionId === 'sphinx' ? `<p class="hint">Riddle tokens: ${p.factionState.riddles || 0}</p>` : '';
+    let extra = p.factionId === 'sphinx' ? `<p class="hint">Riddle tokens: ${p.factionState.riddles || 0}</p>` : '';
+    if (p.factionId === 'unicorn' && E.heraldAlive?.(G.state, seat)) {
+      extra += '<p class="hint">Herald is on the map — keep them on <b>blessed forest you own</b> for +4 Ledger Glory.</p>';
+    }
+    if (R) {
+      const a = R.amounts(p);
+      extra += `<p class="hint">Stock: ${a.wood} Wood · ${a.stone} Stone · ${a.gold} Gold</p>`;
+    }
     return factionRulesDetailHtml(fac, {
       gloryNow: p.glory,
       gloryTarget: E.gloryTarget(seat, G.state),
@@ -776,6 +801,10 @@
         : 'Tap a highlighted hex — 1 AP on plains/forest, 2 on mountain/wild unless a people’s rule waives it.';
     }
     if (ui.tool === 'build') return 'Build <b>(2 AP + 1 Wood, Stone, Gold each)</b>: empty owned hex next to your forces, right terrain. See Rules.';
+    if (ui.tool === 'gather_wood') return 'Chop <b>(1 AP)</b>: tap your warrior on <b>forest you own</b> (Goblins: wild). Elves +1 Wood; Unicorns +2 on blessed forest.';
+    if (ui.tool === 'gather_stone') return 'Quarry <b>(1 AP)</b>: your warrior on <b>mountain you own</b>. Trolls +1 on passes; Dragons +1 Gold beside a Hoard.';
+    if (ui.tool === 'gather_gold') return 'Prospect <b>(1 AP)</b>: warrior on plains, coast, sparkle, pass, summit, Phoenix ash, or beside Dragon Hoard — bonuses vary by people.';
+    if (ui.tool === 'crown_herald') return 'Crown Herald <b>(2 AP + 1 Wood + 1 Gold)</b>: convert your warrior on <b>blessed forest you own</b>. +4 Glory each Ledger if they stay there.';
     if (ui.tool === 'gleam_rush') {
       return ui.fromId == null
         ? 'Gleam rush <b>(2 AP)</b>: tap your warrior in forest, then destination up to 3 forest steps away.'
@@ -925,9 +954,18 @@
       return;
     }
 
+    if (['gather_wood', 'gather_stone', 'gather_gold'].includes(ui.tool)) {
+      act({ t: ui.tool, tileId });
+      return;
+    }
+    if (ui.tool === 'crown_herald') {
+      act({ t: 'crown_herald', tileId });
+      return;
+    }
+
     if (ui.tool === 'march') {
       if (ui.fromId == null) {
-        if (tile.piece && tile.piece.kind === 'warrior' && tile.piece.seat === seat) ui.fromId = tileId;
+        if (tile.piece && E.isMover(tile.piece) && tile.piece.seat === seat) ui.fromId = tileId;
         else toast('Select one of your warriors first.');
         render();
         return;
@@ -1009,6 +1047,9 @@
     const toolRow = s.phase === 'over' ? '' : `<div class="mv-actions">
       <button type="button" class="btn sm${ui.tool === 'march' ? ' on' : ''}" data-tool="march">March (1+ AP)</button>
       <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster">Muster (1+ AP)</button>
+      <button type="button" class="btn sm${ui.tool === 'gather_wood' ? ' on' : ''}" data-tool="gather_wood">Chop wood (1 AP)</button>
+      <button type="button" class="btn sm${ui.tool === 'gather_stone' ? ' on' : ''}" data-tool="gather_stone">Quarry stone (1 AP)</button>
+      <button type="button" class="btn sm${ui.tool === 'gather_gold' ? ' on' : ''}" data-tool="gather_gold">Prospect gold (1 AP)</button>
       ${E.STRUCTURE_BY_FACTION[p?.factionId] ? (() => {
         const br = R ? R.formatCost(R.buildCost(), true) : '1W1S1G';
         return `<button type="button" class="btn sm${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build (2 AP + ${br})</button>`;

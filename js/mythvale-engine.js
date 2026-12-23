@@ -5,7 +5,7 @@
   const Factions = root.MythvaleFactions;
   const Cards = root.MythvaleCards;
   const Res = root.MythvaleResources;
-  const SAVE_V = 8;
+  const SAVE_V = 9;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
@@ -40,6 +40,10 @@
     prophesy: 1,
     bulwark: 1,
     raid: 1,
+    gather_wood: 1,
+    gather_stone: 1,
+    gather_gold: 1,
+    crown_herald: 2,
   };
   const STRUCTURE_BY_FACTION = {
     dragon: 'hoard',
@@ -153,8 +157,78 @@
     return tile && !tile.piece;
   }
 
+  function isMover(piece) {
+    return piece && (piece.kind === 'warrior' || piece.kind === 'herald');
+  }
+
   function warriorCount(state, seat) {
-    return state.tiles.filter((t) => t.piece && t.piece.kind === 'warrior' && t.piece.seat === seat).length;
+    return state.tiles.filter((t) => t.piece && isMover(t.piece) && t.piece.seat === seat).length;
+  }
+
+  function heraldAlive(state, seat) {
+    return state.tiles.some((t) => t.piece?.kind === 'herald' && t.piece.seat === seat);
+  }
+
+  function hoardAdjacent(state, seat, tile) {
+    return neighbors(tile).some((n) => {
+      const t = tileAt(state, n.q, n.r);
+      return t && t.piece?.kind === 'structure' && t.piece.subtype === 'hoard' && t.piece.seat === seat;
+    });
+  }
+
+  function canGatherWood(state, seat, tile) {
+    if (!tile?.piece || !isMover(tile.piece) || tile.piece.seat !== seat) return false;
+    const fid = state.players[seat].factionId;
+    if (tile.terrain === 'forest' && tile.owner === seat) return true;
+    if (fid === 'goblin' && tile.terrain === 'wild' && tile.owner === seat) return true;
+    return false;
+  }
+
+  function canGatherStone(state, seat, tile) {
+    if (!tile?.piece || !isMover(tile.piece) || tile.piece.seat !== seat) return false;
+    return tile.terrain === 'mountain' && tile.owner === seat;
+  }
+
+  function canGatherGold(state, seat, tile) {
+    if (!tile?.piece || !isMover(tile.piece) || tile.piece.seat !== seat) return false;
+    const fid = state.players[seat].factionId;
+    if (tile.terrain === 'plains' && tile.owner === seat) return true;
+    if (tile.markers?.sparkle && tile.owner === seat) return true;
+    if (tile.markers?.pass && tile.owner === seat) return true;
+    if (tile.summit && tile.owner === seat) return true;
+    if (tile.markers?.ash && tile.owner === seat && fid === 'phoenix') return true;
+    if (coastal(tile, state)) return true;
+    if (fid === 'dragon' && hoardAdjacent(state, seat, tile)) return true;
+    return false;
+  }
+
+  function yieldGatherWood(state, seat, tile) {
+    const fid = state.players[seat].factionId;
+    let wood = 1;
+    if (fid === 'elf') wood += 1;
+    if (fid === 'goblin' && tile.terrain === 'wild') wood += 1;
+    if (fid === 'unicorn' && tile.markers?.blessing) wood += 2;
+    return { wood, stone: 0, gold: 0 };
+  }
+
+  function yieldGatherStone(state, seat, tile) {
+    const fid = state.players[seat].factionId;
+    let stone = 1;
+    if (fid === 'troll' && tile.markers?.pass) stone += 1;
+    let gold = 0;
+    if (fid === 'dragon' && hoardAdjacent(state, seat, tile)) gold += 1;
+    return { wood: 0, stone, gold };
+  }
+
+  function yieldGatherGold(state, seat, tile) {
+    const fid = state.players[seat].factionId;
+    let gold = 1;
+    if (tile.markers?.sparkle) gold = 2;
+    else if (tile.markers?.pass) gold = 2;
+    else if (tile.summit && fid === 'griffin') gold = 2;
+    else if (tile.markers?.ash && fid === 'phoenix') gold = 2;
+    else if (coastal(tile, state) && fid === 'kraken') gold = 2;
+    return { wood: 0, stone: 0, gold };
   }
 
   function ownedAdjacent(state, seat, tile) {
@@ -167,7 +241,7 @@
   function forcesAdjacent(state, seat, tile) {
     return neighbors(tile).some((n) => {
       const t = tileAt(state, n.q, n.r);
-      return t && t.piece && t.piece.seat === seat;
+      return t && t.piece && isMover(t.piece) && t.piece.seat === seat;
     });
   }
 
@@ -287,7 +361,7 @@
   function spreadWarriorClaims(state) {
     state.players.forEach((pl, seat) => {
       state.tiles.forEach((wt) => {
-        if (wt.piece?.kind !== 'warrior' || wt.piece.seat !== seat) return;
+        if (!isMover(wt.piece) || wt.piece.seat !== seat) return;
         neighbors(wt).forEach((n) => {
           const adj = tileAt(state, n.q, n.r);
           if (!adj || adj.terrain === 'water') return;
@@ -325,7 +399,7 @@
 
   function battle(state, attackerSeat, fromTile, toTile) {
     const def = toTile.piece;
-    if (!def || def.kind !== 'warrior' || def.seat === attackerSeat) return { ok: true };
+    if (!def || !isMover(def) || def.seat === attackerSeat) return { ok: true };
     let aRoll = rollD6(state);
     let dRoll = rollD6(state);
     if (toTile.terrain === 'mountain') dRoll += 1;
@@ -353,7 +427,7 @@
   function canMarchTo(state, seat, fromId, toId) {
     const from = state.tiles[fromId];
     const to = state.tiles[toId];
-    if (!from || !to || !from.piece || from.piece.kind !== 'warrior' || from.piece.seat !== seat) return false;
+    if (!from || !to || !from.piece || !isMover(from.piece) || from.piece.seat !== seat) return false;
     if (from.markers?.snare) return false;
     if (!neighbors(from).some((n) => n.q === to.q && n.r === to.r)) return false;
     if (to.piece && to.piece.kind === 'structure') return false;
@@ -363,7 +437,7 @@
         if (!to.markers.tentacle) return false;
       } else return false;
     }
-    if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) return true;
+    if (to.piece && isMover(to.piece) && to.piece.seat !== seat) return true;
     return emptyHex(to);
   }
 
@@ -463,33 +537,50 @@
   function scoreFaction(state, seat) {
     const p = state.players[seat];
     const fid = p.factionId;
+    const wallet = Res ? Res.amounts(p) : { wood: 0, stone: 0, gold: 0 };
     let gain = 0;
     if (fid === 'unicorn') {
       gain = state.tiles.filter((t) => t.owner === seat && t.terrain === 'forest' && t.markers.blessing).length * 2;
+      const heraldTile = state.tiles.find((t) => t.piece?.kind === 'herald' && t.piece.seat === seat);
+      if (heraldTile && heraldTile.owner === seat && heraldTile.terrain === 'forest' && heraldTile.markers?.blessing) {
+        gain += 4;
+        log(state, seat, 'Herald safe in blessed wood — +4 Glory.');
+      } else if (heraldAlive(state, seat)) {
+        log(state, seat, 'Herald survives but earns no bonus (needs blessed forest you own).');
+      }
+      gain += Math.floor(wallet.wood / 8);
     } else if (fid === 'elf') {
-      gain = state.tiles.filter((t) => t.terrain === 'forest' && t.piece && t.piece.subtype === 'outpost' && t.piece.seat === seat).length;
+      gain = state.tiles.filter((t) => t.piece?.kind === 'structure' && t.piece.subtype === 'outpost' && t.piece.seat === seat).length;
+      gain += Math.floor(wallet.wood / 6);
     } else if (fid === 'goblin') {
-      gain = state.tiles.filter((t) => t.terrain === 'wild' && t.piece && t.piece.kind === 'warrior' && t.piece.seat === seat).length;
+      gain = state.tiles.filter((t) => t.terrain === 'wild' && t.piece && isMover(t.piece) && t.piece.seat === seat).length;
+      if (wallet.wood >= 4) gain += 1;
     } else if (fid === 'phoenix') {
       const ashes = state.tiles.filter((t) => t.markers.ash).length;
-      gain = Math.floor(ashes / 2);
+      gain = Math.floor(ashes / 2) + Math.floor(wallet.gold / 3);
     } else if (fid === 'griffin') {
-      gain = state.tiles.filter((t) => t.summit && t.piece && t.piece.seat === seat && warriorCount(state, seat) === state.tiles.filter((x) => x.summit && x.piece && x.piece.seat === seat).length).length * 3;
       gain = state.tiles.filter((t) => {
         if (!t.summit || !t.piece || t.piece.seat !== seat) return false;
-        const others = state.tiles.filter((o) => o.summit && o.piece && o.piece.seat !== seat && o.id !== t.id);
-        return others.length === 0;
+        return !state.tiles.some((o) => o.summit && o.piece && o.piece.seat !== seat);
       }).length * 3;
+      gain += Math.floor(wallet.gold / 5);
     } else if (fid === 'kraken') {
       gain = state.tiles.filter((t) => t.terrain === 'water' && t.markers.tentacle && t.owner === seat).length;
+      gain += Math.floor(wallet.stone / 5);
     } else if (fid === 'fairy') {
       gain = state.tiles.filter((t) => t.terrain === 'plains' && t.markers.sparkle && t.owner === seat).length;
+      gain += Math.min(2, Math.floor(wallet.gold / 4));
     } else if (fid === 'troll') {
-      gain = state.tiles.filter((t) => t.terrain === 'mountain' && t.markers.pass && t.owner === seat).length * 2;
+      gain = state.tiles.filter((t) => t.markers.pass && t.owner === seat).length * 2;
+      gain += Math.floor(wallet.stone / 6);
+    } else if (fid === 'dragon') {
+      gain += Math.floor((wallet.wood + wallet.stone + wallet.gold) / 5);
+    } else if (fid === 'sphinx') {
+      gain += Math.min(3, Math.floor(wallet.gold / 4));
     }
     if (gain > 0) {
       p.glory += gain;
-      log(state, seat, `Scored +${gain} Glory.`);
+      log(state, seat, `Ledger scored +${gain} Glory.`);
     }
   }
 
@@ -1009,8 +1100,9 @@
           const b = battle(state, seat, from, to);
           if (!b.ok) return b;
         }
+        const mover = from.piece;
         from.piece = null;
-        to.piece = { kind: 'warrior', seat };
+        to.piece = { kind: mover.kind, seat };
         setOwner(to, seat);
         log(state, seat, `Marched (${cost} AP).`);
         afterBoardChange(state);
@@ -1307,7 +1399,8 @@
       if (!dry) {
         spendAp(state, AP_COST.prophesy);
         p.factionState.supplies = (p.factionState.supplies || 0) + 1;
-        log(state, seat, 'Prophesy (1 AP): glimpsed the next omen (+1 supply).');
+        gainResources(state, seat, { wood: 0, stone: 0, gold: 1 });
+        log(state, seat, 'Prophesy (1 AP): +1 supply and +1 Gold.');
       }
       return dry ? true : { ok: true };
     }
@@ -1321,6 +1414,74 @@
         spendAp(state, AP_COST.bulwark);
         tile.piece.shield = (tile.piece.shield || 0) + 1;
         log(state, seat, 'Bulwark (1 AP): +1 shield on structure.');
+      }
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'gather_wood') {
+      const tile = state.tiles[action.tileId];
+      if (!canGatherWood(state, seat, tile)) return dry ? false : { ok: false, error: 'Stand on forest you own (Goblins: wild works too).' };
+      const afford = affordAp(state, AP_COST.gather_wood, dry, 'Need 1 AP.');
+      if (afford !== true) return afford;
+      if (!dry) {
+        spendAp(state, AP_COST.gather_wood);
+        const got = yieldGatherWood(state, seat, tile);
+        gainResources(state, seat, got);
+        log(state, seat, `Gathered +${got.wood} Wood.`);
+      }
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'gather_stone') {
+      const tile = state.tiles[action.tileId];
+      if (!canGatherStone(state, seat, tile)) return dry ? false : { ok: false, error: 'Stand on mountain you own.' };
+      const afford = affordAp(state, AP_COST.gather_stone, dry, 'Need 1 AP.');
+      if (afford !== true) return afford;
+      if (!dry) {
+        spendAp(state, AP_COST.gather_stone);
+        const got = yieldGatherStone(state, seat, tile);
+        gainResources(state, seat, got);
+        const bits = [`+${got.stone} Stone`];
+        if (got.gold) bits.push(`+${got.gold} Gold`);
+        log(state, seat, `Quarried ${bits.join(', ')}.`);
+      }
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'gather_gold') {
+      const tile = state.tiles[action.tileId];
+      if (!canGatherGold(state, seat, tile)) return dry ? false : { ok: false, error: 'Prospect on plains, coast, sparkle, pass, summit, ash (Phoenix), or beside Hoard (Dragon).' };
+      const afford = affordAp(state, AP_COST.gather_gold, dry, 'Need 1 AP.');
+      if (afford !== true) return afford;
+      if (!dry) {
+        spendAp(state, AP_COST.gather_gold);
+        const got = yieldGatherGold(state, seat, tile);
+        gainResources(state, seat, got);
+        log(state, seat, `Prospected +${got.gold} Gold.`);
+      }
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'crown_herald' && fid === 'unicorn') {
+      const tile = state.tiles[action.tileId];
+      if (!tile || tile.terrain !== 'forest' || tile.owner !== seat || !tile.markers?.blessing) {
+        return dry ? false : { ok: false, error: 'Need blessed forest you own.' };
+      }
+      if (!tile.piece || tile.piece.seat !== seat || tile.piece.kind !== 'warrior') {
+        return dry ? false : { ok: false, error: 'Crown one of your warriors there.' };
+      }
+      const others = state.tiles.some((t) => t.piece?.kind === 'herald' && t.piece.seat === seat && t.id !== tile.id);
+      if (others) return dry ? false : { ok: false, error: 'You already have a Herald.' };
+      const heraldCost = { wood: 1, stone: 0, gold: 1 };
+      const affordR = affordResources(state, seat, heraldCost, dry, 'Need 1 Wood and 1 Gold.');
+      if (affordR !== true) return affordR;
+      const afford = affordAp(state, AP_COST.crown_herald, dry, 'Need 2 AP.');
+      if (afford !== true) return afford;
+      if (!dry) {
+        spendResources(state, seat, heraldCost);
+        spendAp(state, AP_COST.crown_herald);
+        tile.piece = { kind: 'herald', seat };
+        log(state, seat, 'Crowned Herald — protect them in blessed wood for big Ledger Glory.');
       }
       return dry ? true : { ok: true };
     }
@@ -1460,6 +1621,19 @@
     const cardAct = aiTryPlayCard(state, seat);
     if (cardAct) return cardAct;
     if (state.apLeft > 0) {
+      const p = state.players[seat];
+      const w = Res ? Res.amounts(p) : { wood: 0, stone: 0, gold: 0 };
+      for (const tile of state.tiles) {
+        if (w.wood < 3 && canGatherWood(state, seat, tile) && legal(state, seat, { t: 'gather_wood', tileId: tile.id })) {
+          return { t: 'gather_wood', tileId: tile.id };
+        }
+        if (w.stone < 2 && canGatherStone(state, seat, tile) && legal(state, seat, { t: 'gather_stone', tileId: tile.id })) {
+          return { t: 'gather_stone', tileId: tile.id };
+        }
+        if (w.gold < 2 && canGatherGold(state, seat, tile) && legal(state, seat, { t: 'gather_gold', tileId: tile.id })) {
+          return { t: 'gather_gold', tileId: tile.id };
+        }
+      }
       for (const tile of state.tiles) {
         if (legal(state, seat, { t: 'muster', tileId: tile.id })) return { t: 'muster', tileId: tile.id };
       }
@@ -1516,6 +1690,11 @@
     gleamPathExists,
     forcesAdjacent,
     legalCard,
+    canGatherWood,
+    canGatherStone,
+    canGatherGold,
+    isMover,
+    heraldAlive,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.MythvaleEngine = api;
