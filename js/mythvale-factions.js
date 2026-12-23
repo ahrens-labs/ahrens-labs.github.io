@@ -9,7 +9,7 @@
       icon: '🐉',
       color: '#c0392b',
       tagline: 'Hoard gems on peaks and scorch rival works.',
-      scoring: 'Win at 20 Glory. Bank Hoard gems for Glory; +1 Ledger Glory per 5 Wood+Stone+Gold stocked. Quarry beside a Hoard also yields Gold.',
+      scoring: 'Win at 20 Glory. Bank Hoard gems for Glory at end of turn (main income). Quarry beside a Hoard also yields Gold.',
       turn: 'Refresh 2 gems on each Hoard · Spend 5 action points · Bank hoard · End.',
       actions: ['march', 'muster', 'build_hoard', 'flame_sweep', 'bank_hoard'],
       unique: [
@@ -25,7 +25,7 @@
       icon: '🦄',
       color: '#9b59b6',
       tagline: 'Bless the deep woods and outrun foes through the wildwood.',
-      scoring: 'Win at 20 Glory. +1 per blessed forest; +2 if your Herald survives on blessed forest you own; +1 per 10 Wood gathered.',
+      scoring: 'Win at 20 Glory. +1 per blessed forest; +2 if your Herald survives on blessed forest you own; at most +1 Ledger if you hold 15+ Wood.',
       turn: 'Refresh movement blessing · 5 action points · Score blessings · End.',
       actions: ['march', 'muster', 'bless_grove', 'gleam_rush', 'build_sanctum'],
       unique: [
@@ -43,7 +43,7 @@
       icon: '🏹',
       color: '#27ae60',
       tagline: 'Hold the tree-line with outposts and striking at range.',
-      scoring: 'Win at 17 Glory. +1 Glory per Outpost each Ledger; +1 per 6 Wood in stock.',
+      scoring: 'Win at 17 Glory. +1 Glory per Outpost each Ledger; at most +1 Ledger if you hold 12+ Wood.',
       turn: 'Refresh quiver · 5 action points + 1 free Arrow · End.',
       actions: ['march', 'muster', 'build_outpost', 'arrow_shot', 'fade_back'],
       unique: [
@@ -60,7 +60,7 @@
       icon: '👺',
       color: '#6c8d3b',
       tagline: 'Spill from warrens and overrun the wild hexes in a mob.',
-      scoring: 'Win at 16 Glory. +1 per wild hex you occupy; +1 Ledger if you hold 4+ Wood.',
+      scoring: 'Win at 16 Glory. +1 per wild hex you occupy with a warrior.',
       turn: 'Spawn 1 warrior at each Warren · 5 action points · End.',
       actions: ['march', 'muster', 'build_warren', 'mob_shift', 'raid'],
       unique: [
@@ -77,7 +77,7 @@
       icon: '🔥',
       color: '#e67e22',
       tagline: 'Fall to ash and rise again; the map remembers every flame.',
-      scoring: 'Win at 18 Glory. +1 per 2 Ash on the map; +1 Ledger per 3 Gold stocked. Prospect Gold on ash hexes (2 Gold).',
+      scoring: 'Win at 18 Glory. +1 per 2 Ash on the map; at most +1 Ledger if you hold 12+ Gold. Prospect Gold on ash hexes (2 Gold).',
       turn: 'Age ashes · 5 action points · Rebirth check · End.',
       actions: ['march', 'muster', 'build_pyre', 'kindle', 'rebirth'],
       unique: [
@@ -93,7 +93,7 @@
       icon: '🦅',
       color: '#2980b9',
       tagline: 'Strike from the sky and lock the high passes.',
-      scoring: 'Win at 17 Glory. +3 per summit you alone hold; +1 per 5 Gold. Prospect summits for 2 Gold.',
+      scoring: 'Win at 17 Glory. +3 per summit you alone hold; at most +1 Ledger if you hold 15+ Gold. Prospect summits for 2 Gold.',
       turn: 'Refresh talons · 5 action points · Summit score · End.',
       actions: ['march', 'muster', 'soar', 'build_aerie', 'talon_grab'],
       unique: [
@@ -109,7 +109,7 @@
       icon: '🦑',
       color: '#16a085',
       tagline: 'Crawl the shores and drag the land into the tide.',
-      scoring: 'Win at 19 Glory. +1 per tentacle hex; +1 per 5 Stone. Coastal prospecting yields 2 Gold.',
+      scoring: 'Win at 19 Glory. +1 per tentacle hex you own; at most +1 Ledger if you hold 15+ Stone. Coastal prospecting yields 2 Gold.',
       turn: 'Spread tentacle markers · 5 action points · Flood · End.',
       actions: ['march', 'muster', 'build_pool', 'tentacle', 'undertow'],
       unique: [
@@ -125,7 +125,7 @@
       icon: '🧚',
       color: '#e056fd',
       tagline: 'Paint the vale in your colors — wide borders bring Ledger Glory.',
-      scoring: 'Win at 16 Glory. +1 Ledger Glory per 4 hexes you own; +1 per Sparkle meadow; +1 per 4 Gold stocked (max 2). Sparkle hexes prospect for 2 Gold.',
+      scoring: 'Win at 16 Glory. +1 Ledger Glory per 4 hexes you own; +1 per Sparkle meadow; at most +1 Ledger if you hold 15+ Gold. Sparkle hexes prospect for 2 Gold.',
       turn: 'Refresh glamour · 5 action points · Sparkle score · End.',
       actions: ['march', 'muster', 'glamour_swap', 'sparkle', 'pixie_lift'],
       unique: [
@@ -141,7 +141,7 @@
       icon: '🧌',
       color: '#7f5539',
       tagline: 'Smash bridges and toll the mountain gates.',
-      scoring: 'Win at 18 Glory. +2 per Pass you own; +1 per 6 Stone. Quarry passes for +1 Stone and prospect 2 Gold.',
+      scoring: 'Win at 18 Glory. +2 per Pass you own; at most +1 Ledger if you hold 15+ Stone. Quarry passes for +1 Stone and prospect 2 Gold.',
       turn: 'Repair bridges · 5 action points + 1 free Smash · End.',
       actions: ['march', 'muster', 'build_bridge', 'smash', 'bulwark'],
       unique: [
@@ -157,7 +157,7 @@
       icon: '🦁',
       color: '#d4ac0d',
       tagline: 'Hoard riddles won from battle and prophesy the next clash.',
-      scoring: 'Win at 15 Glory. Trade 3 Riddles for 2 Glory; +1 Ledger per 4 Gold (max 3). Prophesy grants +1 Gold.',
+      scoring: 'Win at 15 Glory. Trade 3 Riddles for 2 Glory; at most +1 Ledger if you hold 15+ Gold. Prophesy grants +1 supply.',
       turn: 'Prophesy peek · 5 action points · Exchange riddles · End.',
       actions: ['march', 'muster', 'build_obelisk', 'prophesy', 'riddle_payout'],
       unique: [
@@ -211,7 +211,7 @@
     },
     {
       title: 'Wood, Stone, and Gold (spending)',
-      body: 'All players use Wood, Stone, and Gold (icon meters at the top of play). Builds and many cards cost specific types shown with the same icons on each card. Ledger scoring for several peoples rewards stockpiles or special workers protected on the map.',
+      body: 'All players use Wood, Stone, and Gold (icon meters at the top of play). Builds and many cards cost specific types shown with the same icons on each card. Most Glory comes from map goals (structures, territory, ash, summits, etc.); a few peoples may earn at most +1 Ledger per turn from a large resource stockpile — see your people’s scoring.',
     },
     {
       title: 'Vale & Wayfarer cards',

@@ -1269,7 +1269,7 @@
       summary: 'Five action points — stretch Outpost lines through the forest.',
       steps: [
         { key: 'act', title: 'Forest vigil (5 AP)', lead: 'Free Arrow once; cheap marches from Outposts into woods.' },
-        { key: 'ledger', title: 'Outpost tally', lead: 'End turn for Glory per Outpost and stocked Wood.' },
+        { key: 'ledger', title: 'Outpost tally', lead: 'End turn for Glory per Outpost on the map.' },
       ],
     },
     goblin: {
@@ -1285,7 +1285,7 @@
       steps: [
         { key: 'omen', title: 'Ember breath', lead: 'Draw cards; kindle from ash when ready.' },
         { key: 'act', title: 'Ash & flame', lead: 'Place ash, flame sweep, prospect on ash for Gold.' },
-        { key: 'ledger', title: 'Ash pairs', lead: 'Glory from paired ash markers and Gold stock.' },
+        { key: 'ledger', title: 'Ash pairs', lead: 'Glory from paired ash markers on the map.' },
       ],
     },
     griffin: {

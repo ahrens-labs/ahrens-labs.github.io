@@ -932,6 +932,25 @@
     beginTurnDeedTrack(state, seat);
   }
 
+  /** At most +1 Ledger Glory per turn from stocking one resource (high threshold). */
+  const WALLET_LEDGER_RULES = {
+    unicorn: { pool: 'wood', step: 15, cap: 1 },
+    elf: { pool: 'wood', step: 12, cap: 1 },
+    phoenix: { pool: 'gold', step: 12, cap: 1 },
+    griffin: { pool: 'gold', step: 15, cap: 1 },
+    kraken: { pool: 'stone', step: 15, cap: 1 },
+    fairy: { pool: 'gold', step: 15, cap: 1 },
+    troll: { pool: 'stone', step: 15, cap: 1 },
+    sphinx: { pool: 'gold', step: 15, cap: 1 },
+  };
+
+  function walletLedgerGlory(fid, wallet) {
+    const rule = WALLET_LEDGER_RULES[fid];
+    if (!rule || !wallet) return 0;
+    const n = wallet[rule.pool] || 0;
+    return Math.min(rule.cap, Math.floor(n / rule.step));
+  }
+
   /** Expected Ledger Glory at end of turn (read-only; mirrors scoreFaction). */
   function ledgerGloryGain(state, seat) {
     const p = state.players[seat];
@@ -944,37 +963,34 @@
       if (heraldTile && heraldTile.owner === seat && heraldTile.terrain === 'forest' && heraldTile.markers?.blessing) {
         gain += 2;
       }
-      gain += Math.floor(wallet.wood / 10);
+      gain += walletLedgerGlory(fid, wallet);
     } else if (fid === 'elf') {
       gain = state.tiles.filter((t) => t.piece?.kind === 'structure' && t.piece.subtype === 'outpost' && t.piece.seat === seat).length;
-      gain += Math.floor(wallet.wood / 6);
+      gain += walletLedgerGlory(fid, wallet);
     } else if (fid === 'goblin') {
       gain = state.tiles.filter((t) => t.terrain === 'wild' && t.piece && isMover(t.piece) && t.piece.seat === seat).length;
-      if (wallet.wood >= 4) gain += 1;
     } else if (fid === 'phoenix') {
       const ashes = state.tiles.filter((t) => t.markers.ash).length;
-      gain = Math.floor(ashes / 2) + Math.floor(wallet.gold / 3);
+      gain = Math.floor(ashes / 2) + walletLedgerGlory(fid, wallet);
     } else if (fid === 'griffin') {
       gain = state.tiles.filter((t) => {
         if (!t.summit || !t.piece || t.piece.seat !== seat) return false;
         return !state.tiles.some((o) => o.summit && o.piece && o.piece.seat !== seat);
       }).length * 3;
-      gain += Math.floor(wallet.gold / 5);
+      gain += walletLedgerGlory(fid, wallet);
     } else if (fid === 'kraken') {
       gain = state.tiles.filter((t) => t.terrain === 'water' && t.markers.tentacle && t.owner === seat).length;
-      gain += Math.floor(wallet.stone / 5);
+      gain += walletLedgerGlory(fid, wallet);
     } else if (fid === 'fairy') {
       const owned = state.tiles.filter((t) => t.owner === seat).length;
       gain = Math.floor(owned / 4);
       gain += state.tiles.filter((t) => t.terrain === 'plains' && t.markers.sparkle && t.owner === seat).length;
-      gain += Math.min(2, Math.floor(wallet.gold / 4));
+      gain += walletLedgerGlory(fid, wallet);
     } else if (fid === 'troll') {
       gain = state.tiles.filter((t) => t.markers.pass && t.owner === seat).length * 2;
-      gain += Math.floor(wallet.stone / 6);
-    } else if (fid === 'dragon') {
-      gain += Math.floor((wallet.wood + wallet.stone + wallet.gold) / 5);
+      gain += walletLedgerGlory(fid, wallet);
     } else if (fid === 'sphinx') {
-      gain += Math.min(3, Math.floor(wallet.gold / 4));
+      gain += walletLedgerGlory(fid, wallet);
     }
     return gain;
   }
@@ -2348,18 +2364,7 @@
   }
 
   function aiWalletBonusGlory(fid, wallet) {
-    const w = wallet || { wood: 0, stone: 0, gold: 0 };
-    if (fid === 'unicorn') return Math.floor(w.wood / 10);
-    if (fid === 'elf') return Math.floor(w.wood / 6);
-    if (fid === 'goblin') return w.wood >= 4 ? 1 : 0;
-    if (fid === 'phoenix') return Math.floor(w.gold / 3);
-    if (fid === 'griffin') return Math.floor(w.gold / 5);
-    if (fid === 'kraken') return Math.floor(w.stone / 5);
-    if (fid === 'fairy') return Math.min(2, Math.floor(w.gold / 4));
-    if (fid === 'troll') return Math.floor(w.stone / 6);
-    if (fid === 'dragon') return Math.floor((w.wood + w.stone + w.gold) / 5);
-    if (fid === 'sphinx') return Math.min(3, Math.floor(w.gold / 4));
-    return 0;
+    return walletLedgerGlory(fid, wallet || { wood: 0, stone: 0, gold: 0 });
   }
 
   function aiMarginalResourceGlory(state, seat, got) {
@@ -2368,9 +2373,8 @@
     const w = Res() ? Res().amounts(state.players[seat]) : { wood: 0, stone: 0, gold: 0 };
     const after = { wood: w.wood + (got.wood || 0), stone: w.stone + (got.stone || 0), gold: w.gold + (got.gold || 0) };
     let delta = aiWalletBonusGlory(fid, after) - aiWalletBonusGlory(fid, w);
-    if (fid === 'goblin' && w.wood < 4 && after.wood >= 4) delta += 1;
     const press = aiGloryPressure(state, seat);
-    return delta * (4.8 * press) + (got.wood || 0) * 0.12 + (got.stone || 0) * 0.18 + (got.gold || 0) * 0.32;
+    return delta * (3.2 * press) + (got.wood || 0) * 0.06 + (got.stone || 0) * 0.08 + (got.gold || 0) * 0.1;
   }
 
   function aiLeaderSeat(state) {
@@ -2874,7 +2878,7 @@
     if (best.t !== 'endTurn' && aiFutilityPenalty(state, seat, best) <= -22 && endScore >= bestScore - 1.5) {
       return endAct;
     }
-    if (best.t !== 'endTurn' && bestScore < 1.2 && endScore > bestScore + 2 && ledgerGloryGain(state, seat) >= 3) {
+    if (best.t !== 'endTurn' && bestScore < 1.2 && endScore > bestScore + 2 && ledgerGloryGain(state, seat) >= 4) {
       return endAct;
     }
     return best;
