@@ -203,7 +203,7 @@
     },
     {
       title: 'Playing on the map',
-      body: 'Pick March or Muster above the map — your choice stays selected until you pick another tool or play a card. Legal targets pulse on the map (yellow dashed rings for marches, purple for muster sites, and cues for special powers). Chop wood, Quarry stone, and Prospect gold each cost 1 AP: your warrior must be standing on the resource hex (structures cannot gather). If several warriors qualify, select one with March first, then tap the gather button. Tap a Vale or Wayfarer card, pay its costs, then follow the highlights for its target.',
+      body: 'Pick March or Muster above the map — your choice stays selected until you pick another tool or play a card. Legal targets pulse on the map (yellow dashed rings for marches, purple for muster sites, and cues for special powers). Chop wood, Quarry stone, and Prospect gold each cost 1 AP: your warrior must be standing on the resource hex (structures cannot gather). Tap Chop / Quarry / Prospect — if several warriors qualify, the game picks one automatically. Tap a Vale or Wayfarer card, pay its costs, then follow the highlights for its target.',
     },
     {
       title: 'Gathering Wood, Stone, and Gold',

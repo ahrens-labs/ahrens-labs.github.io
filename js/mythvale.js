@@ -1816,6 +1816,17 @@
     return (y.wood || 0) + (y.stone || 0) + (y.gold || 0);
   }
 
+  function pickGatherTile(s, seat, tiles, gatherType) {
+    if (!tiles.length) return null;
+    return tiles.reduce((best, t) => {
+      if (!best) return t;
+      const sb = gatherYieldScore(s, seat, best, gatherType);
+      const st = gatherYieldScore(s, seat, t, gatherType);
+      if (st !== sb) return st > sb ? t : best;
+      return t.id < best.id ? t : best;
+    });
+  }
+
   function tryGatherImmediate(gatherType) {
     const seat = activeTurnSeat();
     const s = G.state;
