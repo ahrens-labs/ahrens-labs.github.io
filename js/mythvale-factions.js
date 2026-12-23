@@ -219,7 +219,7 @@
     },
     {
       title: 'Warrior borders',
-      body: 'Any hex with your warrior, herald, or structure is always yours. Empty hexes paint when chained from your spreading pieces and no enemy warrior or structure touches that hex (rival-painted empty neighbors do not block). Fresh recruits do not spread paint until your next Deeds phase. Only claimed hexes show a colored rim. Along a border between two owners, each side draws a full edge line on its half of the stroke — two parallel lines, one color closer to each hex. Open frontiers use a single full edge in the claimant’s color. Several cards (such as Waystone or Border Mark) can claim one legal neighbor hex when played.',
+      body: 'Any hex with your warrior, herald, or structure is always yours. Empty hexes paint when chained from your spreading pieces and no enemy warrior or structure touches that hex (rival-painted empty neighbors do not block). Fresh recruits do not spread paint until your next Deeds phase. Each claimed hex shows a full colored ring; where rivals meet, both rings are visible. Several cards (such as Waystone or Border Mark) can claim one legal neighbor hex when played.',
     },
     {
       title: 'Fighting',

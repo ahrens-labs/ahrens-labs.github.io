@@ -308,15 +308,11 @@ body {
 .mv-cue-dot.card { background: #7ee0ff; }
 .mv-cue-dot.action { background: #ff9f68; }
 .mv-hex.sel { stroke: #fff !important; stroke-width: 4 !important; }
-.mv-territory-edges { pointer-events: none; }
-.mv-territory-edge.split { paint-order: stroke; }
-.mv-territory-edge.mine.split { filter: drop-shadow(0 0 1px rgba(255, 248, 232, 0.65)); }
-.mv-territory-edge.mine.frontier { filter: drop-shadow(0 0 1px rgba(255, 248, 232, 0.75)); }
+.mv-territory-layer { pointer-events: none; }
+.mv-territory-border { pointer-events: none; stroke-linejoin: round; stroke-linecap: round; }
+.mv-territory-border.mine { filter: drop-shadow(0 0 2px rgba(255, 248, 232, 0.45)); }
 .mv-hex.neutral { stroke-dasharray: 6 4; stroke-linecap: round; opacity: 0.92; }
 .mv-hex.owned { paint-order: stroke fill; }
-.mv-territory-border { pointer-events: none; stroke-linejoin: round; }
-.mv-territory-border.mine { filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.35)); }
-.mv-territory-halo { pointer-events: none; stroke-linejoin: round; }
 .mv-owner-badge {
   font-size: 11px; font-weight: 700; pointer-events: none; user-select: none;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.75));

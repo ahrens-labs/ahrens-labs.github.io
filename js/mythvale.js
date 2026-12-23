@@ -844,15 +844,6 @@
     return pts.join(' ');
   }
 
-  function hexEdgePoints(cx, cy, rad, edgeIndex) {
-    const i = edgeIndex % 6;
-    const a0 = (Math.PI / 180) * (60 * i - 30);
-    const a1 = (Math.PI / 180) * (60 * ((i + 1) % 6) - 30);
-    const p1 = { x: cx + rad * Math.cos(a0), y: cy + rad * Math.sin(a0) };
-    const p2 = { x: cx + rad * Math.cos(a1), y: cy + rad * Math.sin(a1) };
-    return { p1, p2, mid: { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 } };
-  }
-
   /** Paint owner for UI: piece hex → occupant; empty hex → engine owner only. */
   function territoryClaimSeat(tile) {
     if (!tile) return null;
@@ -861,52 +852,12 @@
     return tile.owner != null ? tile.owner : null;
   }
 
-  function edgeLineTowardCenter(cx, cy, p1, p2, inwardPx) {
-    const mx = (p1.x + p2.x) / 2;
-    const my = (p1.y + p2.y) / 2;
-    let nx = cx - mx;
-    let ny = cy - my;
-    const len = Math.hypot(nx, ny) || 1;
-    nx /= len;
-    ny /= len;
-    return {
-      x1: p1.x + nx * inwardPx,
-      y1: p1.y + ny * inwardPx,
-      x2: p2.x + nx * inwardPx,
-      y2: p2.y + ny * inwardPx,
-    };
-  }
+  /** Slight per-seat inset so two rivals both show a full hex ring where they touch. */
+  const TERRITORY_RING_INSET = [0.28, 0.4, 0.52, 0.64];
 
-  function territoryEdgesHtml(state, tile, cx, cy, viewer) {
-    const seat = territoryClaimSeat(tile);
-    if (seat == null) return '';
-    const fac = F.byId[state.players[seat]?.factionId];
-    if (!fac) return '';
-    const rad = HEX_R - 0.35;
-    const isMine = seat === viewer;
-    const lane = isMine ? 2.4 : 2;
-    const swFull = isMine ? 4 : 3.2;
-    const swLane = isMine ? 2.05 : 1.65;
-    const cls = `mv-territory-edge${isMine ? ' mine' : ' rival'}`;
-    const stroke = fac.color;
-    const lines = [];
-    for (let edge = 0; edge < 6; edge++) {
-      const nt = E.neighborTile(state, tile, edge);
-      const nSeat = territoryClaimSeat(nt);
-      if (nSeat === seat) continue;
-      const { p1, p2 } = hexEdgePoints(cx, cy, rad, edge);
-      if (nSeat != null && nSeat !== seat) {
-        const off = edgeLineTowardCenter(cx, cy, p1, p2, lane);
-        lines.push(
-          `<line class="${cls} split" x1="${off.x1.toFixed(2)}" y1="${off.y1.toFixed(2)}" x2="${off.x2.toFixed(2)}" y2="${off.y2.toFixed(2)}" stroke="${stroke}" stroke-width="${swLane}" stroke-linecap="round" pointer-events="none"/>`,
-        );
-      } else if (nSeat == null) {
-        lines.push(
-          `<line class="${cls} frontier" x1="${p1.x.toFixed(2)}" y1="${p1.y.toFixed(2)}" x2="${p2.x.toFixed(2)}" y2="${p2.y.toFixed(2)}" stroke="${stroke}" stroke-width="${swFull}" stroke-linecap="round" pointer-events="none"/>`,
-        );
-      }
-    }
-    return lines.length ? `<g class="mv-territory-edges" aria-hidden="true">${lines.join('')}</g>` : '';
+  function territoryRingRadius(seat) {
+    const idx = ((seat % 4) + 4) % 4;
+    return HEX_R - TERRITORY_RING_INSET[idx];
   }
 
   const DEFAULT_TURN_GUIDE = {
@@ -1568,6 +1519,7 @@
     const ox = -minX + pad;
     const oy = -minY + pad;
 
+    const territoryRings = [];
     const marchDestOverlays = [];
     const battleDestOverlays = [];
     const warriorSelOverlays = [];
@@ -1631,13 +1583,19 @@
       const mk = markerText(tile);
       const gid = TERRAIN_GLYPH[tile.terrain] || 'mv-plains';
       const gsz = HEX_R * 1.15;
-      const ownBorder = isOwned && fac && !isMarchDest && !isBattleDest && !isMarchSource
-        ? territoryEdgesHtml(state, tile, cx, cy, viewer)
-        : '';
+      if (isOwned && fac && !isMarchDest && !isBattleDest && !isMarchSource) {
+        territoryRings.push({
+          cx,
+          cy,
+          seat: claim,
+          color: fac.color,
+          isMine: isMine,
+          sort: isMine ? 20 : claim,
+        });
+      }
       return `<g class="hex-g" data-tile="${tile.id}">
         <title>${esc(terrLabel)} · ${esc(ownerLabel)}</title>
         <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainFill(tile.terrain)}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linejoin="round"/>
-        ${ownBorder}
         <use class="mv-terrain-glyph" href="${GLYPH_HREF}#${gid}" xlink:href="${GLYPH_HREF}#${gid}" x="${(cx - gsz / 2).toFixed(1)}" y="${(cy - gsz / 2).toFixed(1)}" width="${gsz.toFixed(1)}" height="${gsz.toFixed(1)}"/>
         ${pieceImg}
         ${mk ? `<text class="mv-marker" x="${cx}" y="${cy - 10}" text-anchor="middle">${mk}</text>` : ''}
@@ -1657,8 +1615,17 @@
     const targetLayer = targetOverlays.length
       ? `<g class="mv-target-layer" aria-hidden="true">${targetOverlays.join('')}</g>`
       : '';
+    territoryRings.sort((a, b) => a.sort - b.sort || a.seat - b.seat);
+    const territoryLayer = territoryRings.length
+      ? `<g class="mv-territory-layer" aria-hidden="true">${territoryRings.map((r) => {
+        const sw = r.isMine ? 4 : 3.25;
+        const rad = territoryRingRadius(r.seat);
+        return `<polygon class="mv-territory-border${r.isMine ? ' mine' : ' rival'}" data-seat="${r.seat}" points="${hexCorners(r.cx, r.cy, rad)}" fill="none" stroke="${r.color}" stroke-width="${sw}" stroke-linejoin="round" pointer-events="none"/>`;
+      }).join('')}</g>`
+      : '';
     return `<svg class="mv-board" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%" style="max-width:${dispW}px;height:auto;min-height:${Math.min(dispH, 520)}px" role="img" aria-label="Mythvale map" overflow="visible">
       ${hexes}
+      ${territoryLayer}
       ${targetLayer}
       ${marchLayer}
       ${battleLayer}
