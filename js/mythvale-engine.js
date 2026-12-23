@@ -667,6 +667,7 @@
     state.turn += 1;
     let next = (seat + 1) % state.players.length;
     state.turnSeat = next;
+    state.turn = state.turnSeat;
     refreshTurn(state, next);
   }
 
@@ -994,19 +995,28 @@
 
   function newGame(cfg) {
     const seed = (cfg && cfg.seed) || (Date.now() & 0x7fffffff);
-    const roster = (cfg && cfg.players && cfg.players.length >= 2) ? cfg.players.slice(0, 4) : null;
+    const factionPicks = Array.isArray(cfg && cfg.factions) ? cfg.factions.filter(Boolean).slice() : [];
+    const aiCfg = (cfg && cfg.ai) || [];
+    const isAiSeat = (i) => (Array.isArray(aiCfg) && aiCfg.length && typeof aiCfg[0] === 'boolean' ? !!aiCfg[i] : aiCfg.includes(i));
+    const names = (cfg && cfg.names) || [];
+    let roster = (cfg && cfg.players && cfg.players.length >= 2) ? cfg.players.slice(0, 4) : null;
+    if (!roster && names.length >= 2) {
+      roster = names.slice(0, 4).map((name, i) => ({
+        name: String(name || `Player ${i + 1}`).slice(0, 18),
+        ai: isAiSeat(i),
+        factionId: factionPicks[i],
+      }));
+    }
     const count = roster
       ? roster.length
       : Math.min(4, Math.max(2, (cfg && cfg.humans) || 2));
-    const names = (cfg && cfg.names) || [];
-    const factionPicks = [];
-    const aiSeats = (cfg && cfg.ai) || [];
+    const firstSeat = Number.isInteger(cfg && cfg.first) ? cfg.first : 0;
     const state = {
       v: SAVE_V,
       seed,
       phase: 'play',
       turn: 1,
-      turnSeat: 0,
+      turnSeat: firstSeat,
       subPhase: 'actions',
       apLeft: DEFAULT_AP,
       tiles: [],
@@ -1029,7 +1039,7 @@
       const p = {
         seat: i,
         name: (roster && roster[i].name) || names[i] || `Player ${i + 1}`,
-        ai: roster ? !!roster[i].ai : aiSeats.includes(i),
+        ai: roster ? !!roster[i].ai : isAiSeat(i),
         factionId,
         glory: 0,
         factionState: { riddles: 0, supplies: 2 },
@@ -1079,6 +1089,7 @@
       });
     }
     refreshTurn(state, 0);
+    state.turn = state.turnSeat;
     return state;
   }
 
@@ -1710,6 +1721,12 @@
     return { t: 'endTurn' };
   }
 
+  function winner(state) {
+    if (!state || state.phase !== 'over') return -1;
+    if (Number.isInteger(state.winner) && state.winner >= 0) return state.winner;
+    return -1;
+  }
+
   function runComputers(state, maxSteps = 80) {
     for (let k = 0; k < maxSteps && state.phase !== 'over'; k++) {
       const w = waitingOn(state);
@@ -1731,6 +1748,7 @@
     STRUCTURE_BY_FACTION,
     newGame,
     normalizeState,
+    winner,
     legal,
     apply,
     waitingOn,

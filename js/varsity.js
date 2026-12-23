@@ -814,7 +814,11 @@
     });
   }
   function save() {
-    if (!G || G.mode !== 'local') return;
+    if (!G || G.mode === 'online') {
+      if (G?.mode === 'online') Online?.rememberOnline();
+      return;
+    }
+    if (G.mode !== 'local') return;
     G.gid = G.gid || newId();
     const data = { mode: 'local', state: G.state, gid: G.gid, moved: G.moved !== false };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* ignore */ }
@@ -934,6 +938,7 @@
   }
 
   function humanSeat() {
+    if (G?.mode === 'online' && G.me != null) return G.me;
     const i = G.state.players.findIndex((p) => !p.ai);
     return i >= 0 ? i : 0;
   }
@@ -1196,7 +1201,7 @@
   }
 
   function tick() {
-    E.runComputers(G.state);
+    if (G.mode !== 'online') E.runComputers(G.state);
     save();
     render();
   }
@@ -1214,6 +1219,17 @@
   }
 
   function act(a, seat) {
+  if (G.mode === 'online') {
+    if (G.status !== 'active') return;
+    const wait = E.waitingOn(G.state);
+    if (!wait.includes(G.me)) {
+      toast('Not your turn.');
+      return;
+    }
+    Online.send(a);
+    playUi = { main: null, gear: null };
+    return;
+  }
     const who = seat != null ? seat : uiSeat();
     const r = E.apply(G.state, who, a);
     if (!r.ok) { toast(esc(r.error || 'Not allowed.')); return; }
@@ -2048,7 +2064,7 @@
   }
 
   function startGame() {
-    if (setup.mode === 'online') { toast('Online coming soon.'); return; }
+    if (setup.mode === 'online') return;
     G = { mode: 'local', gid: newId(), state: E.newGame({ players: buildPlayersFromSetup() }), moved: false };
     tick();
   }
@@ -2100,6 +2116,7 @@
           })}
         </div>
         <div class="seats local-only">${seatRows(localRows)}</div>
+        <div class="online-only field" id="online-box"></div>
         <button type="button" class="btn big offline-only" id="start">Deal in »</button>
         <div class="gh-links"><button type="button" class="btn ghost sm" data-game-rules-open="${GAME_ID}">📖 Rules</button><a class="btn ghost sm" href="/">Lobby</a></div>
       </div></div>`;
@@ -2117,7 +2134,59 @@
     $('#start').onclick = startGame;
     const resume = $('#resume');
     if (resume) resume.onclick = () => startFrom(saved);
+    if (Online && mode === 'online') Online.showLobby();
+    else if (Online) Online.disconnect();
   }
+
+  let olPrefs = {};
+  try { olPrefs = JSON.parse(read('varsity.olprefs') || '{}') || {}; } catch { olPrefs = {}; }
+  const Online = window.BoardOnline ? window.BoardOnline.attach({
+    apiPrefix: '/api/varsity',
+    title: 'Varsity Cup',
+    onlineKey: 'varsity.online',
+    maxPlayers: 4,
+    esc,
+    toast: (m) => toast(m),
+    sessionId: session,
+    prefs: () => olPrefs,
+    savePrefs: (p) => {
+      olPrefs = p;
+      try { localStorage.setItem('varsity.olprefs', JSON.stringify(p)); } catch { /* ignore */ }
+    },
+    blurb: 'Invite rivals for a full Varsity Cup card season (2 or 4 schools). Quick games use a 2-minute turn clock on your build and contest moves.',
+    roundText: (g) => (g.round ? `week ${g.round}` : ''),
+    getG: () => G,
+    isMyTurn: () => !!G && G.mode === 'online' && G.status === 'active' && E.waitingOn(G.state).includes(G.me),
+    showSetup: () => showSetup(),
+    enterOnline: (v) => {
+      G = {
+        mode: 'online',
+        id: v.id,
+        me: v.me,
+        version: v.version,
+        status: v.status,
+        result: v.result,
+        deadline: v.deadline || null,
+        gmode: v.mode,
+        skew: v.now ? v.now - Date.now() : 0,
+        state: v.state,
+        moved: true,
+      };
+      resetBuildUiWeek(G.state.week);
+      tick();
+      if (G.status === 'active' && G.gmode === 'quick') Online.tickClock();
+    },
+    applyView: (v) => {
+      if (!G || G.mode !== 'online') return;
+      Object.assign(G, { version: v.version, status: v.status, result: v.result, deadline: v.deadline || null });
+      if (v.now) G.skew = v.now - Date.now();
+      if (v.state) G.state = v.state;
+      playUi = { main: null, gear: null };
+      resetBuildUiWeek(G.state.week);
+      render();
+      if (G.gmode === 'quick' && G.status === 'active') Online.tickClock();
+    },
+  }) : null;
 
   if (!Cards || !E) {
     gate('<p>Game failed to load — refresh the page.</p>');
@@ -2126,6 +2195,12 @@
 
   function boot() {
     const params = new URLSearchParams(location.search);
+    const gameId = params.get('game');
+    if (gameId && Online) {
+      showSetup();
+      Online.openOnline(gameId);
+      return;
+    }
     const localId = params.get('local');
     if (localId && /^[a-z0-9]{4,40}$/i.test(localId)) {
       const here = loadSave();

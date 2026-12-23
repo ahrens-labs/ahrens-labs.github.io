@@ -1126,6 +1126,12 @@
   function newGame(opts) {
     if (!Cards) throw new Error('VarsityCards missing');
     let roster = (opts.players || []).slice();
+    if (!roster.length && opts && opts.names && opts.names.length) {
+      roster = opts.names.map((name, i) => ({
+        name: String(name || '').slice(0, 22),
+        ai: Array.isArray(opts.ai) ? !!opts.ai[i] : false,
+      }));
+    }
     const n = normalizeLeagueSize(roster.length);
     roster = roster.slice(0, n);
     while (roster.length < n) {
@@ -1522,6 +1528,12 @@
     return { ok: false };
   }
 
+  function winner(state) {
+    if (!state || state.phase !== 'over' || !state.result?.ranked?.length) return -1;
+    const top = state.result.ranked[0];
+    return Number.isInteger(top.seat) ? top.seat : 0;
+  }
+
   function waitingOn(state) {
     if (state.phase === 'over') return [];
     if (state.phase === 'build') {
@@ -1796,6 +1808,7 @@
     SCHOOL_NAMES,
     SCHOOL_COLORS,
     newGame,
+    winner,
     migrateState,
     normalizeBuildFlags,
     healCompeteState,

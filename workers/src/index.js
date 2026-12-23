@@ -334,6 +334,18 @@ export default {
           notifyChallenge: (notice) => sendLabChallengeEmail(env, notice),
         });
         return online || new Response(JSON.stringify({ error: 'Not found' }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      } else if (path.startsWith('/api/mythvale/')) {
+        const online = await handleLabOnlineRequest(request, env, corsHeaders, path, 'mythvale', {
+          executionCtx,
+          notifyChallenge: (notice) => sendLabChallengeEmail(env, notice),
+        });
+        return online || new Response(JSON.stringify({ error: 'Not found' }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      } else if (path.startsWith('/api/varsity/')) {
+        const online = await handleLabOnlineRequest(request, env, corsHeaders, path, 'varsity', {
+          executionCtx,
+          notifyChallenge: (notice) => sendLabChallengeEmail(env, notice),
+        });
+        return online || new Response(JSON.stringify({ error: 'Not found' }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       } else if (path.startsWith('/api/cauldron/')) {
         return handleCauldronRequest(request, env, corsHeaders, path, {
           executionCtx,

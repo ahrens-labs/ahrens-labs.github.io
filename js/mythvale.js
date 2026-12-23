@@ -28,6 +28,7 @@
   const read = (k) => {
     try { return localStorage.getItem(k); } catch { return null; }
   };
+  const sessionId = () => read('ahrenslabs_sessionId') || '';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const $ = (sel, r = document) => r.querySelector(sel);
   const GAME_ID = 'mythvale';
@@ -48,7 +49,7 @@
   }
 
   function syncGameUrl() {
-    if (!history.replaceState || nav()?.isRulesPath(GAME_ID)) return;
+    if (G?.mode === 'online' || !history.replaceState || nav()?.isRulesPath(GAME_ID)) return;
     if (G && G.gid) {
       const q = `?local=${encodeURIComponent(G.gid)}`;
       if (location.search !== q) history.replaceState(null, '', location.pathname + q);
@@ -208,9 +209,14 @@
   /** Seat whose hand, stock, and “your territory” the UI represents. */
   function viewerSeat() {
     if (!G?.state?.players) return 0;
+    if (G.mode === 'online' && G.me != null) return G.me;
     const humans = G.state.players.map((p, i) => (p && !p.ai ? i : -1)).filter((i) => i >= 0);
     if (humans.length === 1) return humans[0];
     return G.state.turnSeat;
+  }
+
+  function isMyOnlineTurn() {
+    return !!G && G.mode === 'online' && G.status === 'active' && G.me === activeTurnSeat();
   }
 
   function runAiTurns() {
@@ -244,6 +250,16 @@
   }
 
   function act(a) {
+    if (G.mode === 'online') {
+      if (G.state.phase === 'over' || G.status !== 'active') return false;
+      if (!isMyOnlineTurn()) {
+        toast('Not your turn.');
+        return false;
+      }
+      Online.send(a);
+      ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: ui.rulesOpen, setupPreviewSeat: ui.setupPreviewSeat };
+      return true;
+    }
     const seat = activeTurnSeat();
     const pl = G.state.players[seat];
     if (G.state.phase === 'over' || !pl) return false;
@@ -1061,9 +1077,12 @@
   }
 
   function onHexClick(tileId) {
-    const seat = activeTurnSeat();
+    const seat = G.mode === 'online' ? G.me : activeTurnSeat();
     const p = G.state.players[seat];
-    if (G.state.phase === 'over' || !p || p.ai) return;
+    if (G.state.phase === 'over' || !p) return;
+    if (G.mode === 'online') {
+      if (!isMyOnlineTurn()) return;
+    } else if (p.ai) return;
     const tile = G.state.tiles[tileId];
 
     if (ui.tool === 'playCard' && ui.cardId && C) {
@@ -1247,7 +1266,8 @@
     const vp = s.players[viewer];
     const turnFac = F.byId[tp?.factionId];
     const viewFac = F.byId[vp?.factionId];
-    const waitAi = tp && tp.ai && s.phase !== 'over';
+    const myTurn = G.mode !== 'online' || isMyOnlineTurn();
+    const waitAi = s.phase !== 'over' && ((tp && tp.ai && G.mode !== 'online') || (G.mode === 'online' && !myTurn));
     const specials = s.phase === 'over' ? [] : specialButtons(turn, s);
     if (['gather_wood', 'gather_stone', 'gather_gold'].includes(ui.tool) && !E.anyLegalGather(s, turn, ui.tool)) {
       ui.tool = 'march';
@@ -1459,7 +1479,12 @@
     const home = app.querySelector('[data-act="home"]');
     if (home) {
       home.onclick = async () => {
-        if (await askLeaveSetup()) showSetup();
+        if (!(await askLeaveSetup())) return;
+        if (G.mode === 'online' && Online) {
+          Online.forgetOnline();
+          try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ }
+        }
+        showSetup();
       };
     }
     const again = app.querySelector('[data-act="again"]');
@@ -1487,11 +1512,12 @@
 
   function render() {
     if (!G) return showSetup();
-    runAiTurns();
+    if (G.mode !== 'online') runAiTurns();
     syncGameUrl();
     app.innerHTML = renderPlay();
     bindPlay();
-    save();
+    if (G.mode === 'online') Online?.rememberOnline();
+    else save();
   }
 
   function activeSeatCount() {
@@ -1539,10 +1565,7 @@
   }
 
   function startGame() {
-    if (setup.mode === 'online') {
-      toast('Online play is coming soon — use Computer or Same device.');
-      return;
-    }
+    if (setup.mode === 'online') return;
     const players = buildPlayersFromSetup();
     const ids = players.map((p) => p.factionId);
     if (new Set(ids).size !== ids.length) {
@@ -1636,7 +1659,7 @@
         <h3>People’s rules — ${esc(previewLabel)}</h3>
         ${factionRulesDetailHtml(previewFac)}
         </div>
-        <div class="online-only field"><p class="gh-online-note">Online duels are not wired up yet.</p></div>
+        <div class="online-only field" id="online-box"></div>
         <button type="button" class="btn big offline-only" id="start">Enter Mythvale <span class="gh-arrow" aria-hidden="true">»</span></button>
         <div class="gh-links"><button type="button" class="btn ghost sm" data-game-rules-open="${GAME_ID}">📖 Rules</button><a class="btn ghost sm" href="/"><span class="gh-arrow" aria-hidden="true">«</span> Game lobby</a></div>
       </div>
@@ -1668,12 +1691,75 @@
     $('#start').onclick = startGame;
     const resume = $('#resume');
     if (resume) resume.onclick = () => startFrom(saved);
+    if (Online && mode === 'online') Online.showLobby();
+    else if (Online) Online.disconnect();
   }
+
+  let olPrefs = {};
+  try { olPrefs = JSON.parse(read('mythvale.olprefs') || '{}') || {}; } catch { olPrefs = {}; }
+  const Online = window.BoardOnline ? window.BoardOnline.attach({
+    apiPrefix: '/api/mythvale',
+    title: 'Mythvale',
+    onlineKey: 'mythvale.online',
+    maxPlayers: 4,
+    esc,
+    toast: (m) => toast(m),
+    sessionId,
+    prefs: () => olPrefs,
+    savePrefs: (p) => {
+      olPrefs = p;
+      try { localStorage.setItem('mythvale.olprefs', JSON.stringify(p)); } catch { /* ignore */ }
+    },
+    blurb: 'Invite up to three rivals for Mythvale — pick quick turns (2 minutes) or play long. Empty seats can be computer mythical peoples.',
+    roundText: (g) => (g.round ? `turn ${g.round}` : ''),
+    getG: () => G,
+    isMyTurn: isMyOnlineTurn,
+    showSetup: () => showSetup(),
+    challengeExtra: () => ({ opts: { factions: setup.seats.map((s) => s.factionId) } }),
+    enterOnline: (v) => {
+      G = {
+        mode: 'online',
+        id: v.id,
+        me: v.me,
+        version: v.version,
+        status: v.status,
+        result: v.result,
+        deadline: v.deadline || null,
+        gmode: v.mode,
+        skew: v.now ? v.now - Date.now() : 0,
+        state: v.state,
+        moved: true,
+      };
+      ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0 };
+      render();
+      if (G.status === 'active' && G.gmode === 'quick') Online.tickClock();
+    },
+    applyView: (v) => {
+      if (!G || G.mode !== 'online') return;
+      Object.assign(G, {
+        version: v.version,
+        status: v.status,
+        result: v.result,
+        deadline: v.deadline || null,
+      });
+      if (v.now) G.skew = v.now - Date.now();
+      if (v.state) G.state = v.state;
+      ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: ui.rulesOpen, setupPreviewSeat: ui.setupPreviewSeat };
+      render();
+      if (G.gmode === 'quick' && G.status === 'active') Online.tickClock();
+    },
+  }) : null;
 
   function boot() {
     const params = new URLSearchParams(location.search);
     if (params.has('home')) {
       try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ }
+    }
+    const gameId = params.get('game');
+    if (gameId && Online) {
+      showSetup();
+      Online.openOnline(gameId);
+      return;
     }
     const localId = params.get('local');
     if (localId && /^[a-z0-9]{4,40}$/i.test(localId)) {

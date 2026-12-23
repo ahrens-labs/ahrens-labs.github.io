@@ -8,6 +8,12 @@ import Cauldron from '../../js/cauldron-engine.js';
 import Heroes from '../../js/heroes-engine.js';
 import Masquerade from '../../js/masquerade-engine.js';
 import Whiteout from '../../js/whiteout-engine.js';
+import '../../js/mythvale-factions.js';
+import '../../js/mythvale-resources.js';
+import '../../js/mythvale-cards.js';
+import Mythvale from '../../js/mythvale-engine.js';
+import '../../js/varsity-cards.js';
+import Varsity from '../../js/varsity-engine.js';
 
 // Quick challenges are for people who are both online now — expire fast so stale invites don't linger.
 const PENDING_TTL_MS = { quick: 90 * 1000, long: 7 * 24 * 60 * 60 * 1000 };
@@ -224,6 +230,165 @@ GAMES.whiteout = {
   historyCats: (E, state) => state.players.map(() => ({ total: state.installed + state.verified, rescued: state.result && state.result.win ? 1 : 0 })),
   cleanAction: cleanWhiteout,
   publicState: (state, me) => Whiteout.publicState(state, me),
+};
+
+const MV_FACTIONS = new Set(['dragon', 'unicorn', 'elf', 'goblin', 'fairy', 'griffin', 'kraken', 'phoenix', 'sphinx', 'troll']);
+const MV_T = new Set([
+  'endTurn', 'muster', 'march', 'build', 'bless_grove', 'sparkle', 'tentacle', 'kindle', 'flame_sweep', 'smash',
+  'gleam_rush', 'riddle_payout', 'soar', 'pixie_lift', 'undertow', 'glamour_swap', 'mob_shift', 'raid', 'prophesy',
+  'bulwark', 'gather_wood', 'gather_stone', 'gather_gold', 'crown_herald', 'playCard', 'arrow_shot',
+]);
+function cleanMythvale(a) {
+  if (!a || typeof a !== 'object' || !MV_T.has(a.t)) return null;
+  const out = { t: a.t };
+  const tid = (v) => (Number.isInteger(v) && v >= 0 && v < 200 ? v : null);
+  const dir = (v) => (Number.isInteger(v) && v >= 0 && v < 6 ? v : null);
+  if (a.t === 'endTurn' || a.t === 'prophesy' || a.t === 'riddle_payout') return out;
+  if (a.t === 'playCard') {
+    if (!isStr(a.cardId, 48)) return null;
+    out.cardId = a.cardId;
+    const f = tid(a.fromId);
+    const to = tid(a.toId);
+    const tile = tid(a.tileId);
+    const swap = tid(a.swapA);
+    if (f != null) out.fromId = f;
+    if (to != null) out.toId = to;
+    if (tile != null) out.tileId = tile;
+    if (swap != null) out.swapA = swap;
+    return out;
+  }
+  if (a.t === 'march' || a.t === 'smash' || a.t === 'soar' || a.t === 'gleam_rush' || a.t === 'pixie_lift' || a.t === 'undertow' || a.t === 'arrow_shot') {
+    out.fromId = tid(a.fromId);
+    out.toId = tid(a.toId);
+    if (out.fromId == null || out.toId == null) return null;
+    return out;
+  }
+  if (a.t === 'mob_shift') {
+    out.tileId = tid(a.tileId);
+    out.dir = dir(a.dir);
+    if (out.tileId == null || out.dir == null) return null;
+    return out;
+  }
+  if (a.t === 'glamour_swap') {
+    out.tileId = tid(a.tileId);
+    const swap = tid(a.swapA);
+    if (out.tileId == null) return null;
+    if (swap != null) out.swapA = swap;
+    return out;
+  }
+  out.tileId = tid(a.tileId);
+  if (out.tileId == null) return null;
+  return out;
+}
+
+GAMES.mythvale = {
+  key: 'mythvale',
+  E: Mythvale,
+  idPrefix: 'mv',
+  idRe: /^mv[0-9a-f]{18}$/,
+  page: 'mythvale',
+  title: 'Mythvale',
+  maxPlayers: 4,
+  botNames: ['Oracle of Ash', 'Sable Warren', 'Starlit Grove', 'Iron Peak', 'Deep Tide', 'Sun Griffin'],
+  cleanOpts: (o) => {
+    if (!o || !Array.isArray(o.factions)) return {};
+    const factions = o.factions.slice(0, 4).map((f) => (MV_FACTIONS.has(f) ? f : null)).filter(Boolean);
+    return factions.length ? { factions } : {};
+  },
+  roundOf: (s) => (s ? s.turn : 0),
+  logEntry: (s, text, who) => ({ turn: s.turn, text, who }),
+  rounds: () => 99,
+  turnOf: (s) => (s && s.phase !== 'over' ? s.turnSeat : null),
+  waitingOn: (s) => (s ? Mythvale.waitingOn(s) : []),
+  offTurnOk: () => false,
+  legalOk: (E, state, me, a) => (E.legal(state, me, a) ? null : 'That isn’t allowed right now.'),
+  afterApply: () => {},
+  scoreTotal: (E, state, p) => p.glory || 0,
+  historyCats: (E, state) => state.players.map((p) => ({ glory: p.glory || 0, total: p.glory || 0 })),
+  cleanAction: cleanMythvale,
+  publicState: null,
+};
+
+const VC_T = new Set([
+  'stash', 'discardDraw', 'reopenDiscard', 'reopenStash', 'confirmBuild', 'ackReveal', 'ackWeekResult', 'ackBoutResult',
+  'rollD6', 'rollScore', 'skipPlay', 'play',
+]);
+function cleanVarsity(a) {
+  if (!a || typeof a !== 'object' || !VC_T.has(a.t)) return null;
+  const out = { t: a.t };
+  const uid = (u) => (typeof u === 'string' && /^c\d{1,6}$/.test(u) ? u : null);
+  const draw = (dr) => {
+    if (!dr || typeof dr !== 'object') return null;
+    if (dr.source === 'deck') return { source: 'deck' };
+    if (dr.source === 'market' && Number.isInteger(dr.slot) && dr.slot >= 0 && dr.slot < 8) return { source: 'market', slot: dr.slot };
+    return null;
+  };
+  if (a.t === 'confirmBuild' || a.t === 'reopenDiscard' || a.t === 'reopenStash' || a.t === 'ackReveal' || a.t === 'ackWeekResult' || a.t === 'ackBoutResult' || a.t === 'skipPlay') return out;
+  if (a.t === 'rollD6') {
+    if (a.value != null) {
+      if (!Number.isInteger(a.value) || a.value < 1 || a.value > 6) return null;
+      out.value = a.value;
+    }
+    return out;
+  }
+  if (a.t === 'rollScore') return out;
+  if (a.t === 'play') {
+    out.mainUid = uid(a.mainUid);
+    if (!out.mainUid) return null;
+    if (a.gearUid != null) {
+      out.gearUid = uid(a.gearUid);
+      if (!out.gearUid) return null;
+    }
+    return out;
+  }
+  if (a.t === 'stash') {
+    const uids = Array.isArray(a.uids) ? a.uids.map(uid).filter(Boolean).slice(0, 8) : [];
+    const draws = Array.isArray(a.draws) ? a.draws.map(draw).filter(Boolean).slice(0, 8) : [];
+    if (draws.length && draws.some((d) => !d)) return null;
+    out.uids = uids;
+    out.draws = draws;
+    return out;
+  }
+  if (a.t === 'discardDraw') {
+    const discardUids = Array.isArray(a.discardUids) ? a.discardUids.map(uid).filter(Boolean).slice(0, 4) : [];
+    const draws = Array.isArray(a.draws) ? a.draws.map(draw).filter(Boolean).slice(0, 4) : [];
+    if (draws.length && draws.some((d) => !d)) return null;
+    out.discardUids = discardUids;
+    out.draws = draws;
+    return out;
+  }
+  return null;
+}
+
+GAMES.varsity = {
+  key: 'varsity',
+  E: Varsity,
+  idPrefix: 'vc',
+  idRe: /^vc[0-9a-f]{18}$/,
+  page: 'varsity',
+  title: 'Varsity Cup',
+  maxPlayers: 4,
+  botNames: ['Northlake High', 'Riverside Academy', 'Summit Prep', 'Valley Tech'],
+  roundOf: (s) => (s ? s.week : 0),
+  logEntry: (s, text, who) => ({ week: s.week, text, who }),
+  rounds: () => 8,
+  turnOf: (s) => (s && s.phase !== 'over' ? (Varsity.waitingOn(s)[0] ?? null) : null),
+  waitingOn: (s) => (s ? Varsity.waitingOn(s) : []),
+  allAtOnce: (s) => {
+    if (!s || s.phase === 'over') return false;
+    if (s.phase === 'build') return true;
+    if (s.phase !== 'compete') return false;
+    if (s.competeSub === 'reveal' || s.competeSub === 'weekResult' || s.competeSub === 'boutResult') return true;
+    if (s.competeSub === 'play') return s.players.some((p) => !p._ready);
+    return false;
+  },
+  offTurnOk: () => false,
+  legalOk: (E, state, me, a) => (E.legal(state, me, a) ? null : 'That isn’t allowed right now.'),
+  afterApply: () => {},
+  scoreTotal: (E, state, p) => (p.wins || 0) * 100 - (p.losses || 0),
+  historyCats: (E, state) => state.players.map((p) => ({ wins: p.wins || 0, losses: p.losses || 0, total: (p.wins || 0) * 100 - (p.losses || 0) })),
+  cleanAction: cleanVarsity,
+  publicState: null,
 };
 
 function sameMove(a, b) {

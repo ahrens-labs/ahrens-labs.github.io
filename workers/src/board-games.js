@@ -130,6 +130,8 @@ const HISTORY_SOURCES = [
   { game: 'heroes', binding: 'HEARTHHOLD_LOBBY', name: (u) => `heroes:${u}`, path: '/history' },
   { game: 'masquerade', binding: 'HEARTHHOLD_LOBBY', name: (u) => `masquerade:${u}`, path: '/history' },
   { game: 'whiteout', binding: 'HEARTHHOLD_LOBBY', name: (u) => `whiteout:${u}`, path: '/history' },
+  { game: 'mythvale', binding: 'HEARTHHOLD_LOBBY', name: (u) => `mythvale:${u}`, path: '/history' },
+  { game: 'varsity', binding: 'HEARTHHOLD_LOBBY', name: (u) => `varsity:${u}`, path: '/history' },
 ];
 const HISTORY_RETURN = 1700;
 const KINDS = new Set(['ai', 'local', 'online']);
