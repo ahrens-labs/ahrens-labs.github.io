@@ -694,6 +694,67 @@
     });
   }
 
+  /** Per-warrior march memory this Deeds phase (stops AI yo-yo shuffles). */
+  function beginTurnDeedTrack(state, seat) {
+    const units = [];
+    state.tiles.forEach((t) => {
+      if (t.piece && t.piece.kind === 'warrior' && t.piece.seat === seat) {
+        units.push({ startId: t.id, curId: t.id, visited: new Set([t.id]), edges: [] });
+      }
+    });
+    state.turnDeedTrack = { seat, units };
+  }
+
+  function trackMoverStep(state, seat, fromId, toId) {
+    const tr = state.turnDeedTrack;
+    if (!tr || tr.seat !== seat || fromId == null || toId == null || fromId === toId) return;
+    const u = tr.units.find((x) => x.curId === fromId);
+    if (!u) return;
+    u.edges.push({ fromId, toId });
+    u.curId = toId;
+    u.visited.add(toId);
+  }
+
+  function moverStepFromAction(action) {
+    if (!action) return null;
+    const t = action.t;
+    const moverTypes = ['march', 'gleam_rush', 'soar', 'pixie_lift', 'mob_shift'];
+    if (moverTypes.includes(t) && action.fromId != null && action.toId != null) {
+      return { fromId: action.fromId, toId: action.toId };
+    }
+    if (t === 'playCard' && action.fromId != null && action.toId != null) {
+      return { fromId: action.fromId, toId: action.toId };
+    }
+    return null;
+  }
+
+  function aiFutilityPenalty(state, seat, action) {
+    const step = moverStepFromAction(action);
+    if (!step) return 0;
+    const tr = state.turnDeedTrack;
+    if (!tr || tr.seat !== seat) return 0;
+    const u = tr.units.find((x) => x.curId === step.fromId);
+    if (!u) return 0;
+    let pen = 0;
+    const { fromId, toId } = step;
+    if (u.edges.some((e) => e.fromId === toId && e.toId === fromId)) pen -= 32;
+    if (toId === u.startId && fromId !== u.startId) pen -= 14;
+    if (u.visited.has(toId)) pen -= 18;
+    const to = state.tiles[toId];
+    const from = state.tiles[fromId];
+    if (to && from && emptyHex(to) && to.owner === seat && emptyHex(from) && from.owner === seat && u.visited.has(toId)) {
+      pen -= 6;
+    }
+    return pen;
+  }
+
+  function aiActionTieBreak(state, action) {
+    const s = JSON.stringify(action);
+    let h = state.seed | 0;
+    for (let i = 0; i < s.length; i++) h = Math.imul(31, h) + s.charCodeAt(i) | 0;
+    return (h >>> 0) / 4294967296 * 0.015;
+  }
+
   function refreshTurn(state, seat) {
     const p = state.players[seat];
     const fid = p.factionId;
@@ -774,6 +835,7 @@
       if (t.markers?.snare && t.piece && t.piece.seat === seat) delete t.markers.snare;
       if (t.markers?.elfVeil && t.piece && t.piece.seat === seat) delete t.markers.elfVeil;
     });
+    beginTurnDeedTrack(state, seat);
   }
 
   /** Expected Ledger Glory at end of turn (read-only; mirrors scoreFaction). */
@@ -957,6 +1019,9 @@
     }
     if (state.v < SAVE_V) afterBoardChange(state);
     state.v = SAVE_V;
+    if (state.phase === 'play' && Number.isInteger(state.turnSeat) && !state.turnDeedTrack) {
+      beginTurnDeedTrack(state, state.turnSeat);
+    }
     return state;
   }
 
@@ -1188,10 +1253,12 @@
         if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
           const b = battle(state, seat, from, to);
           if (!b.ok) return b;
+          trackMoverStep(state, seat, from.id, to.id);
         } else {
           from.piece = null;
           to.piece = { kind: 'warrior', seat };
           setOwner(to, seat);
+          trackMoverStep(state, seat, from.id, to.id);
         }
       }
       return true;
@@ -1205,10 +1272,12 @@
         if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
           const b = battle(state, seat, from, to);
           if (!b.ok) return b;
+          trackMoverStep(state, seat, from.id, to.id);
         } else {
           from.piece = null;
           to.piece = { kind: 'warrior', seat };
           setOwner(to, seat);
+          trackMoverStep(state, seat, from.id, to.id);
         }
       }
       return true;
@@ -1443,6 +1512,7 @@
         to.piece = { kind: mover.kind, seat };
         setOwner(to, seat);
         log(state, seat, `Marched (${cost} AP).`);
+        trackMoverStep(state, seat, action.fromId, action.toId);
         afterBoardChange(state);
       }
       return dry ? true : { ok: true };
@@ -1589,6 +1659,7 @@
         end.piece = { kind: 'warrior', seat };
         setOwner(end, seat);
         log(state, seat, 'Gleam rush (2 AP) through the wildwood.');
+        trackMoverStep(state, seat, fromId, toId);
         afterBoardChange(state);
       }
       return dry ? true : { ok: true };
@@ -1625,6 +1696,7 @@
         to.piece = { kind: 'warrior', seat };
         setOwner(to, seat);
         log(state, seat, 'Soared to the peaks (1 AP).');
+        trackMoverStep(state, seat, action.fromId, action.toId);
         afterBoardChange(state);
       }
       return dry ? true : { ok: true };
@@ -1648,6 +1720,7 @@
         to.piece = { kind: 'warrior', seat };
         setOwner(to, seat);
         log(state, seat, 'Pixie lift (1 AP).');
+        trackMoverStep(state, seat, action.fromId, action.toId);
         afterBoardChange(state);
       }
       return dry ? true : { ok: true };
@@ -1716,6 +1789,7 @@
         dest.piece = { kind: 'warrior', seat };
         setOwner(dest, seat);
         log(state, seat, 'Mob shift (2 AP).');
+        trackMoverStep(state, seat, hub.id, dest.id);
         afterBoardChange(state);
       }
       return dry ? true : { ok: true };
@@ -2283,6 +2357,7 @@
     if (t === 'battle_resolve' && action.advance && score > -90) {
       score += aiOpponentDenyScore(state, seat, { t: 'march', fromId: state.pendingBattle?.fromId, toId: state.pendingBattle?.toId });
     }
+    if (score > -90 && t !== 'endTurn') score += aiFutilityPenalty(state, seat, action);
     return score;
   }
 
@@ -2440,16 +2515,22 @@
 
   function aiChoose(state, seat) {
     const acts = aiCollectActions(state, seat);
-    let best = acts[0] || { t: 'endTurn' };
-    let bestScore = -Infinity;
+    const endAct = acts.find((a) => a.t === 'endTurn') || { t: 'endTurn' };
+    const endScore = aiScoreAction(state, seat, endAct);
+    let best = endAct;
+    let bestScore = endScore;
     acts.forEach((a) => {
+      if (a.t === 'endTurn') return;
       let score = aiScoreAction(state, seat, a);
-      score += rnd(state) * 0.08;
+      score += aiActionTieBreak(state, a);
       if (score > bestScore) {
         bestScore = score;
         best = a;
       }
     });
+    if (best.t !== 'endTurn' && aiFutilityPenalty(state, seat, best) <= -22 && endScore >= bestScore - 1.5) {
+      return endAct;
+    }
     return best;
   }
 
