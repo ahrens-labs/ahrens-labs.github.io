@@ -75,6 +75,39 @@
     troll: 'bridge',
     sphinx: 'obelisk',
   };
+  /** AP + Wood/Stone/Gold per structure type (not all peoples pay the same). */
+  const BUILD_BY_SUBTYPE = {
+    pyre: { ap: 1, wood: 1, stone: 0, gold: 0 },
+    obelisk: { ap: 2, wood: 1, stone: 0, gold: 1 },
+    outpost: { ap: 2, wood: 1, stone: 1, gold: 0 },
+    sanctum: { ap: 2, wood: 2, stone: 0, gold: 1 },
+    aerie: { ap: 2, wood: 1, stone: 1, gold: 1 },
+    bridge: { ap: 2, wood: 2, stone: 1, gold: 0 },
+    warren: { ap: 2, wood: 2, stone: 0, gold: 1 },
+    pool: { ap: 2, wood: 1, stone: 2, gold: 0 },
+    hoard: { ap: 3, wood: 1, stone: 2, gold: 2 },
+  };
+
+  function buildSpec(subtype) {
+    const s = BUILD_BY_SUBTYPE[subtype];
+    if (s) return { ap: s.ap, wood: s.wood || 0, stone: s.stone || 0, gold: s.gold || 0 };
+    return { ap: AP_COST.build, wood: 1, stone: 1, gold: 1 };
+  }
+
+  function buildApCost(subtype) {
+    return buildSpec(subtype).ap;
+  }
+
+  function buildResourceCost(subtype) {
+    const s = buildSpec(subtype);
+    return { wood: s.wood, stone: s.stone, gold: s.gold };
+  }
+
+  function buildCostForFaction(factionId) {
+    const subtype = STRUCTURE_BY_FACTION[factionId];
+    if (!subtype) return null;
+    return buildSpec(subtype);
+  }
   const UNICORN_GLEAM_MAX_STEPS = 2;
 
   const GLORY_TARGET = {
@@ -1637,14 +1670,15 @@
       if (!tile || !emptyHex(tile) || !territoryOwnedBy(state, seat, tile)) return dry ? false : { ok: false, error: 'Need empty owned hex.' };
       if (!terrainAllowsStructure(fid, tile.terrain, subtype)) return dry ? false : { ok: false, error: 'Wrong terrain for this build.' };
       if (!ownedAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to your forces.' };
-      const buildRes = Res() ? Res().buildCost() : { wood: 1, stone: 1, gold: 1 };
+      const buildAp = buildApCost(subtype);
+      const buildRes = buildResourceCost(subtype);
       const affordR = affordResources(state, seat, buildRes, dry, Res() ? `Need ${Res().formatCost(buildRes, 'glyph')} to build.` : '');
       if (affordR !== true) return affordR;
-      const afford = affordAp(state, AP_COST.build, dry, 'Need 2 AP.');
+      const afford = affordAp(state, buildAp, dry, `Need ${buildAp} AP.`);
       if (afford !== true) return afford;
       if (!dry) {
         spendResources(state, seat, buildRes);
-        spendAp(state, AP_COST.build);
+        spendAp(state, buildAp);
         tile.piece = { kind: 'structure', seat, subtype, gems: 0, shield: 0 };
         if (subtype === 'pool') tile.markers.tentacle = true;
         log(state, seat, `Built ${subtype}.`);
@@ -2601,10 +2635,12 @@
       if (fid === 'elf') v += 3;
       if (fid === 'dragon') v += 3.5;
       if (fid === 'kraken') v += 3.5;
-      score = v - AP_COST.build * 0.4;
+      const buildAp = buildApCost(STRUCTURE_BY_FACTION[fid]);
+      score = v - buildAp * 0.4;
     } else if (t === 'bless_grove') {
       const tile = state.tiles[action.tileId];
-      score = (tile?.markers?.blessing ? 0.5 : 5.5 + aiLedgerBumpFromAction(state, seat, action) * 2) - 0.3;
+      score = (tile?.markers?.blessing ? 0.5 : 5.5 + aiLedgerBumpFromAction(state, seat, action) * 2)
+        - AP_COST.bless_grove * 0.35;
     } else if (t === 'sparkle') {
       const tile = state.tiles[action.tileId];
       score = (tile?.markers?.sparkle ? 0.5 : 6 + aiLedgerBumpFromAction(state, seat, action) * 2) - 0.2;
@@ -2873,6 +2909,11 @@
     GLORY_TARGET,
     unicornGleamMaxSteps: UNICORN_GLEAM_MAX_STEPS,
     STRUCTURE_BY_FACTION,
+    BUILD_BY_SUBTYPE,
+    buildSpec,
+    buildApCost,
+    buildResourceCost,
+    buildCostForFaction,
     newGame,
     afterBoardChange,
     normalizeState,

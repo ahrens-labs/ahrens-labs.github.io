@@ -10,7 +10,7 @@
       color: '#c0392b',
       tagline: 'Hoard gems on peaks and scorch rival works.',
       scoring: 'Win at 20 Glory. Bank Hoard gems for Glory; +1 Ledger Glory per 5 Wood+Stone+Gold stocked. Quarry beside a Hoard also yields Gold.',
-      turn: 'Refresh 2 gems on each Hoard · Spend 4 action points · Bank hoard · End.',
+      turn: 'Refresh 2 gems on each Hoard · Spend 5 action points · Bank hoard · End.',
       actions: ['march', 'muster', 'build_hoard', 'flame_sweep', 'bank_hoard'],
       unique: [
         'Build Hoard only on mountain hexes you own.',
@@ -26,7 +26,7 @@
       color: '#9b59b6',
       tagline: 'Bless the deep woods and outrun foes through the wildwood.',
       scoring: 'Win at 20 Glory. +1 per blessed forest; +2 if your Herald survives on blessed forest you own; +1 per 10 Wood gathered.',
-      turn: 'Refresh movement blessing · 4 action points · Score blessings · End.',
+      turn: 'Refresh movement blessing · 5 action points · Score blessings · End.',
       actions: ['march', 'muster', 'bless_grove', 'gleam_rush', 'build_sanctum'],
       unique: [
         'Gleam Rush (2 AP): move one warrior up to 2 forest hexes (no battle mid-path).',
@@ -44,7 +44,7 @@
       color: '#27ae60',
       tagline: 'Hold the tree-line with outposts and striking at range.',
       scoring: 'Win at 17 Glory. +1 Glory per Outpost each Ledger; +1 per 6 Wood in stock.',
-      turn: 'Refresh quiver · 3 action points + 1 free Arrow · End.',
+      turn: 'Refresh quiver · 5 action points + 1 free Arrow · End.',
       actions: ['march', 'muster', 'build_outpost', 'arrow_shot', 'fade_back'],
       unique: [
         'Arrow Shot (1 AP): remove a lone enemy warrior 2 hexes away (no structure there).',
@@ -78,7 +78,7 @@
       color: '#e67e22',
       tagline: 'Fall to ash and rise again; the map remembers every flame.',
       scoring: 'Win at 18 Glory. +1 per 2 Ash on the map; +1 Ledger per 3 Gold stocked. Prospect Gold on ash hexes (2 Gold).',
-      turn: 'Age ashes · 4 action points · Rebirth check · End.',
+      turn: 'Age ashes · 5 action points · Rebirth check · End.',
       actions: ['march', 'muster', 'build_pyre', 'kindle', 'rebirth'],
       unique: [
         'When your warrior is removed, place Ash on that hex instead.',
@@ -94,7 +94,7 @@
       color: '#2980b9',
       tagline: 'Strike from the sky and lock the high passes.',
       scoring: 'Win at 17 Glory. +3 per summit you alone hold; +1 per 5 Gold. Prospect summits for 2 Gold.',
-      turn: 'Refresh talons · 4 action points · Summit score · End.',
+      turn: 'Refresh talons · 5 action points · Summit score · End.',
       actions: ['march', 'muster', 'soar', 'build_aerie', 'talon_grab'],
       unique: [
         'Soar (1 AP): move warrior to any mountain within 3 hexes ignoring blockers.',
@@ -110,7 +110,7 @@
       color: '#16a085',
       tagline: 'Crawl the shores and drag the land into the tide.',
       scoring: 'Win at 19 Glory. +1 per tentacle hex; +1 per 5 Stone. Coastal prospecting yields 2 Gold.',
-      turn: 'Spread tentacle markers · 4 action points · Flood · End.',
+      turn: 'Spread tentacle markers · 5 action points · Flood · End.',
       actions: ['march', 'muster', 'build_pool', 'tentacle', 'undertow'],
       unique: [
         'Warriors may enter water only along marked Tentacle chains from your Pool.',
@@ -126,7 +126,7 @@
       color: '#e056fd',
       tagline: 'Paint the vale in your colors — wide borders bring Ledger Glory.',
       scoring: 'Win at 16 Glory. +1 Ledger Glory per 4 hexes you own; +1 per Sparkle meadow; +1 per 4 Gold stocked (max 2). Sparkle hexes prospect for 2 Gold.',
-      turn: 'Refresh glamour · 4 action points · Sparkle score · End.',
+      turn: 'Refresh glamour · 5 action points · Sparkle score · End.',
       actions: ['march', 'muster', 'glamour_swap', 'sparkle', 'pixie_lift'],
       unique: [
         'Glamour Swap (2 AP): exchange positions of two warriors on adjacent hexes (any owners).',
@@ -142,7 +142,7 @@
       color: '#7f5539',
       tagline: 'Smash bridges and toll the mountain gates.',
       scoring: 'Win at 18 Glory. +2 per Pass you own; +1 per 6 Stone. Quarry passes for +1 Stone and prospect 2 Gold.',
-      turn: 'Repair bridges · 3 action points + 1 free Smash · End.',
+      turn: 'Repair bridges · 5 action points + 1 free Smash · End.',
       actions: ['march', 'muster', 'build_bridge', 'smash', 'bulwark'],
       unique: [
         'Bridge (structure) connects two non-water hexes across water (custom link).',
@@ -158,7 +158,7 @@
       color: '#d4ac0d',
       tagline: 'Hoard riddles won from battle and prophesy the next clash.',
       scoring: 'Win at 15 Glory. Trade 3 Riddles for 2 Glory; +1 Ledger per 4 Gold (max 3). Prophesy grants +1 Gold.',
-      turn: 'Prophesy peek · 4 action points · Exchange riddles · End.',
+      turn: 'Prophesy peek · 5 action points · Exchange riddles · End.',
       actions: ['march', 'muster', 'build_obelisk', 'prophesy', 'riddle_payout'],
       unique: [
         'When you remove an enemy warrior in battle, gain 1 Riddle token.',
@@ -199,7 +199,7 @@
     },
     {
       title: 'Your long turn',
-      body: 'Turn ladder under the map: Omen (powers refresh; draw one Vale card and one Wayfarer card — no free resources), Deeds (spend AP to march, muster, gather, build, people powers, and play cards), Ledger (End turn to score Glory). Build costs 2 AP plus 1 Wood, 1 Stone, and 1 Gold. A banner flashes whose turn it is when play passes; computer rivals take visible steps between actions.',
+      body: 'Turn ladder under the map: Omen (powers refresh; draw one Vale card and one Wayfarer card — no free resources), Deeds (spend AP to march, muster, gather, build, people powers, and play cards), Ledger (End turn to score Glory). Each people’s structure has its own build price (AP plus Wood, Stone, and/or Gold) — light works like a Phoenix Pyre cost less than a Dragon Hoard or Goblin Warren. The Build button shows your exact cost. A banner flashes whose turn it is when play passes; computer rivals take visible steps between actions.',
     },
     {
       title: 'Playing on the map',

@@ -29,6 +29,12 @@
     if (plus) return `(${n}+ AP)`;
     return `(${n} AP)`;
   };
+  const buildCostCue = (factionId) => {
+    const c = E?.buildCostForFaction?.(factionId);
+    if (!c) return '2 AP + materials';
+    const mat = R ? R.formatCost({ wood: c.wood, stone: c.stone, gold: c.gold }, 'glyph') : '';
+    return mat ? `${c.ap} AP + ${mat}` : `${c.ap} AP`;
+  };
   const read = (k) => {
     try { return localStorage.getItem(k); } catch { return null; }
   };
@@ -1236,7 +1242,7 @@
     summary: 'Vale cards dealt at dawn. Act on the map, then end turn to score Glory.',
     steps: [
       { key: 'omen', title: 'Dawn', lead: 'Powers refreshed; cards drawn.' },
-      { key: 'act', title: 'On the map', lead: 'March/Muster (sticky tools, map rings); Chop / Quarry / Prospect gather instantly; play Vale & Wayfarer cards.' },
+      { key: 'act', title: 'On the map', lead: 'Spend 5 AP — march/muster (sticky tools, map rings); Chop / Quarry / Prospect gather instantly; play Vale & Wayfarer cards.' },
       { key: 'ledger', title: 'End turn', lead: 'Tally Glory for your people.' },
     ],
   };
@@ -1259,7 +1265,7 @@
       ],
     },
     elf: {
-      summary: 'Three action points — stretch Outpost lines through the forest.',
+      summary: 'Five action points — stretch Outpost lines through the forest.',
       steps: [
         { key: 'act', title: 'Forest vigil (5 AP)', lead: 'Free Arrow once; cheap marches from Outposts into woods.' },
         { key: 'ledger', title: 'Outpost tally', lead: 'End turn for Glory per Outpost and stocked Wood.' },
@@ -1305,7 +1311,7 @@
       ],
     },
     troll: {
-      summary: 'Three AP and a free Smash — hold mountain passes when you close.',
+      summary: 'Five AP and a free Smash — hold mountain passes when you close.',
       steps: [
         { key: 'omen', title: 'Bulwark ready', lead: 'Free Smash charged; bridges toll passes.' },
         { key: 'act', title: 'Smash & quarry (5 AP)', lead: 'Smash foes, quarry passes, bulwark structures.' },
@@ -1445,11 +1451,13 @@
     const tgt = opts.gloryTarget != null ? opts.gloryTarget : (E.GLORY_TARGET[fac.id] || 18);
     const now = opts.gloryNow;
     const extra = opts.extra || '';
+    const buildLine = E.buildCostForFaction(fac.id) ? buildCostCue(fac.id) : '';
     return `<div class="mv-rules-block" style="--fc:${fac.color}">
       <p class="mv-rules-lead">${fac.icon} <b>${esc(fac.name)}</b> — ${esc(fac.tagline)}</p>
       <dl class="mv-rules-dl">
         <dt>Goal</dt><dd>Reach <b>${tgt} Glory</b> before anyone else.</dd>
         <dt>Each turn</dt><dd>${esc(fac.turn)}</dd>
+        ${buildLine ? `<dt>Build</dt><dd>${esc(buildLine)}</dd>` : ''}
         <dt>How you score</dt><dd>${esc(fac.scoring)}</dd>
         <dt>Only your people</dt><dd><ul class="mv-rules-ul">${fac.unique.map((u) => `<li>${esc(u)}</li>`).join('')}</ul></dd>
       </dl>
@@ -1890,8 +1898,9 @@
         : '<p class="mv-map-cue warn"><span class="mv-cue-dot march-pick"></span>No legal battle — need 1 AP and a foe beside a warrior.</p>';
     }
     if (t === 'build') {
+      const bc = buildCostCue(s.players[seat]?.factionId);
       return n
-        ? `<p class="mv-map-cue"><span class="mv-cue-dot build"></span>Tap an <b>amber ring</b> — valid terrain for your people (${n}) — <span class="muted">2 AP + materials to place</span>.</p>`
+        ? `<p class="mv-map-cue"><span class="mv-cue-dot build"></span>Tap an <b>amber ring</b> — valid terrain for your people (${n}) — <span class="muted">${esc(bc)} to place</span>.</p>`
         : '<p class="mv-map-cue warn"><span class="mv-cue-dot build"></span>No build hex for your terrain rules — march onto owned ground first.</p>';
     }
     if (t === 'glamour_swap') {
@@ -2164,7 +2173,10 @@
       return '<b>Battle</b>: <b>purple rings</b> = your warriors that can fight — tap one (white ring), then a <b>red dashed</b> foe.';
     }
     if (ui.tool === 'muster') return 'Muster <b>(2+ AP)</b>: recruit on a highlighted <b>owned</b> hex beside your warriors. Safe empty neighbors get your border immediately. +1 AP on mountain or wild.';
-    if (ui.tool === 'build') return 'Build: <b>amber rings</b> = hexes your people may build on (terrain rules). Placing costs <b>2 AP + materials</b>. See Rules.';
+    if (ui.tool === 'build') {
+      const bc = buildCostCue(s.players[seat]?.factionId);
+      return `Build: <b>amber rings</b> = hexes your people may build on (terrain rules). Your structure costs <b>${bc}</b>. See Rules.`;
+    }
     if (ui.tool === 'crown_herald') return 'Crown Herald <b>(2 AP + 1 Wood + 1 Gold)</b>: convert your warrior on <b>blessed forest you own</b>. +2 Glory each Ledger if they stay there.';
     if (ui.tool === 'gleam_rush') {
       return ui.fromId == null
@@ -2485,8 +2497,11 @@
           <button type="button" class="btn sm${ui.tool === 'battle' ? ' on' : ''}" data-tool="battle" title="Fight adjacent enemy warrior or assault structure ${apTag(E.AP_COST.battle)}">Battle ${apTag(E.AP_COST.battle)}</button>
           <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster" title="Recruit on owned hex ${apTag(E.AP_COST.muster, false, true)}; safe neighbors claim border right away">Muster ${apTag(E.AP_COST.muster, false, true)}</button>
           ${E.STRUCTURE_BY_FACTION[tp?.factionId] ? (() => {
-        const br = R ? R.costHtml(R.buildCost(), R.amounts(tp)) : '';
-        return `<button type="button" class="btn sm mv-build-btn${ui.tool === 'build' ? ' on' : ''}" data-tool="build" title="Empty owned hex ${apTag(E.AP_COST.build)} + materials">Build ${apTag(E.AP_COST.build)}${br ? ` ${br}` : ''}</button>`;
+        const bc = E.buildCostForFaction(tp.factionId);
+        const res = bc ? { wood: bc.wood, stone: bc.stone, gold: bc.gold } : (R ? R.buildCost() : null);
+        const br = res && R ? R.costHtml(res, R.amounts(tp)) : '';
+        const ap = bc?.ap ?? E.AP_COST.build;
+        return `<button type="button" class="btn sm mv-build-btn${ui.tool === 'build' ? ' on' : ''}" data-tool="build" title="Empty owned hex ${apTag(ap)}${res && R.formatCost(res, 'glyph') ? ` + ${R.formatCost(res, 'glyph')}` : ' + materials'}">Build ${apTag(ap)}${br ? ` ${br}` : ''}</button>`;
       })() : ''}
           ${specials.map((b) => (b.tool
         ? `<button type="button" class="btn sm${ui.tool === b.tool ? ' on' : ''}" data-tool="${b.tool}">${esc(b.label)}</button>`
