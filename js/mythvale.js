@@ -677,14 +677,16 @@
     return { p1, p2, mid: { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 } };
   }
 
-  function claimSeat(tile) {
+  /** Paint owner for UI: piece hex → occupant; empty hex → engine owner only. */
+  function territoryClaimSeat(tile) {
     if (!tile) return null;
     if (tile.piece && tile.piece.seat != null) return tile.piece.seat;
+    if (tile.piece) return null;
     return tile.owner != null ? tile.owner : null;
   }
 
   function territoryEdgesHtml(state, tile, cx, cy, viewer) {
-    const seat = claimSeat(tile);
+    const seat = territoryClaimSeat(tile);
     if (seat == null) return '';
     const fac = F.byId[state.players[seat]?.factionId];
     if (!fac) return '';
@@ -695,12 +697,14 @@
     const lines = [];
     for (let edge = 0; edge < 6; edge++) {
       const nt = E.neighborTile(state, tile, edge);
-      const nSeat = claimSeat(nt);
+      const nSeat = territoryClaimSeat(nt);
       if (nSeat === seat) continue;
       const { p1, p2, mid } = hexEdgePoints(cx, cy, rad, edge);
       if (nSeat != null && nSeat !== seat) {
+        const fromP1 = nt == null || tile.id < nt.id;
+        const from = fromP1 ? p1 : p2;
         lines.push(
-          `<line class="${cls}" x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${mid.x.toFixed(1)}" y2="${mid.y.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" pointer-events="none"/>`,
+          `<line class="${cls}" x1="${from.x.toFixed(1)}" y1="${from.y.toFixed(1)}" x2="${mid.x.toFixed(1)}" y2="${mid.y.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" pointer-events="none"/>`,
         );
       } else {
         lines.push(
@@ -1351,7 +1355,7 @@
       const { x, y } = coords[i];
       const cx = x + ox;
       const cy = y + oy;
-      const claim = claimSeat(tile);
+      const claim = territoryClaimSeat(tile);
       const isOwned = claim != null;
       const isMine = isOwned && claim === viewer;
       const fac = isOwned ? F.byId[state.players[claim]?.factionId] : null;
