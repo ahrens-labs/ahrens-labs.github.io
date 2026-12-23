@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 11;
+  const SAVE_V = 12;
   const BOARD_RADIUS = 5;
   const GLORY_MAX = 25;
   const DEFAULT_AP = 4;
@@ -392,36 +392,36 @@
     });
   }
 
-  function spreadWarriorClaims(state) {
-    let changed = false;
-    state.players.forEach((pl, seat) => {
-      const queue = [];
-      const seen = new Set();
-      state.tiles.forEach((wt) => {
-        if (!isMover(wt.piece) || wt.piece.seat !== seat) return;
-        queue.push(wt);
-        seen.add(wt.id);
+  /** Empty owned hexes only stay painted when touching your warrior or herald (not through empty chains). */
+  function trimDistantClaims(state) {
+    state.tiles.forEach((t) => {
+      if (!emptyHex(t) || t.owner == null) return;
+      const seat = t.owner;
+      const touchesMover = neighbors(t).some((n) => {
+        const a = tileAt(state, n.q, n.r);
+        return a?.piece && a.piece.seat === seat && isMover(a.piece);
       });
-      for (let qi = 0; qi < queue.length; qi += 1) {
-        const cur = queue[qi];
-        neighbors(cur).forEach((n) => {
+      if (!touchesMover) t.owner = null;
+    });
+  }
+
+  function spreadWarriorClaims(state) {
+    state.players.forEach((pl, seat) => {
+      state.tiles.forEach((wt) => {
+        if (!wt.piece || wt.piece.seat !== seat || !isMover(wt.piece)) return;
+        neighbors(wt).forEach((n) => {
           const adj = tileAt(state, n.q, n.r);
-          if (!adj || adj.terrain === 'water' || seen.has(adj.id)) return;
-          if (!emptyHex(adj)) return;
+          if (!adj || adj.terrain === 'water' || !emptyHex(adj)) return;
           if (adj.owner != null && adj.owner !== seat) return;
           if (hexHasAdjacentOpponentPiece(state, adj, seat)) return;
-          if (adj.owner !== seat) {
-            setOwner(adj, seat);
-            changed = true;
-          }
-          seen.add(adj.id);
-          queue.push(adj);
+          if (adj.owner !== seat) setOwner(adj, seat);
         });
-      }
+      });
     });
   }
 
   function afterBoardChange(state) {
+    trimDistantClaims(state);
     spreadWarriorClaims(state);
   }
 

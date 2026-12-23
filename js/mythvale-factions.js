@@ -211,7 +211,7 @@
     },
     {
       title: 'Warrior borders',
-      body: 'After you march or muster, empty hexes connected to your warriors or heralds spread your border — including along strips of territory you already own — as long as the hex is not adjacent to any rival piece (warrior or structure). Wayfarer Waystone can claim one valid neighbor hex when played.',
+      body: 'After you march or muster, each empty hex directly beside one of your warriors or heralds becomes yours if it is not adjacent to any rival piece (warrior or structure). Borders do not leap across empty hexes you already own — only hexes touching your movers paint. Wayfarer Waystone can claim one valid neighbor hex when played.',
     },
     {
       title: 'Fighting',
