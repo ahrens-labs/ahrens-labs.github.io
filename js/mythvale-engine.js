@@ -87,6 +87,8 @@
     pool: { ap: 2, wood: 1, stone: 2, gold: 0 },
     hoard: { ap: 2, wood: 1, stone: 1, gold: 1 },
   };
+  /** Minimum assault threshold for any structure (before adjacent enemies and shields). */
+  const STRUCTURE_BASE_DEFENSE = 2;
 
   function buildSpec(subtype) {
     const s = BUILD_BY_SUBTYPE[subtype];
@@ -661,12 +663,12 @@
   }
 
   function structureDefenseParts(state, toTile, defSeat) {
-    const lines = [];
+    const lines = [{ label: 'Structure base', value: STRUCTURE_BASE_DEFENSE }];
     const sup = adjacentEnemyWarriors(state, toTile, defSeat);
     if (sup > 0) lines.push({ label: 'Adjacent enemy warriors', value: sup });
     const sh = (toTile.piece && toTile.piece.shield) || 0;
     if (sh > 0) lines.push({ label: 'Structure shields', value: sh });
-    const total = sup + sh;
+    const total = STRUCTURE_BASE_DEFENSE + sup + sh;
     return { total, lines };
   }
 
