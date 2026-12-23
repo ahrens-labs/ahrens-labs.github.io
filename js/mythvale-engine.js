@@ -193,7 +193,6 @@
   function canGatherGold(state, seat, tile) {
     if (!tile?.piece || !isMover(tile.piece) || tile.piece.seat !== seat) return false;
     const fid = state.players[seat].factionId;
-    if (tile.terrain === 'plains' && tile.owner === seat) return true;
     if (tile.markers?.sparkle && tile.owner === seat) return true;
     if (tile.markers?.pass && tile.owner === seat) return true;
     if (tile.summit && tile.owner === seat) return true;
@@ -319,7 +318,7 @@
     const p = state.players[seat];
     if (!Res().canAfford(p, c)) {
       const have = Res().amounts(p);
-      const msg = needMsg || `Need ${Res().formatCost(c)} (you have W${have.wood} S${have.stone} G${have.gold}).`;
+      const msg = needMsg || `Need ${Res().formatCost(c, 'glyph')} (you have ${Res().formatCost(have, 'glyph')}).`;
       return dry ? false : { ok: false, error: msg };
     }
     return true;
@@ -1451,7 +1450,7 @@
 
     if (t === 'gather_gold') {
       const tile = state.tiles[action.tileId];
-      if (!canGatherGold(state, seat, tile)) return dry ? false : { ok: false, error: 'Prospect on plains, coast, sparkle, pass, summit, ash (Phoenix), or beside Hoard (Dragon).' };
+      if (!canGatherGold(state, seat, tile)) return dry ? false : { ok: false, error: 'Stand with your warrior on sparkle, coast, pass, summit, ash (Phoenix), or beside Hoard (Dragon).' };
       const afford = affordAp(state, AP_COST.gather_gold, dry, 'Need 1 AP.');
       if (afford !== true) return afford;
       if (!dry) {

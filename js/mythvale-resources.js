@@ -6,6 +6,8 @@
 
   const LABEL = { wood: 'Wood', stone: 'Stone', gold: 'Gold' };
   const PLURAL = { wood: 'Wood', stone: 'Stone', gold: 'Gold' };
+  const GLYPH_ID = { wood: 'mv-res-wood', stone: 'mv-res-stone', gold: 'mv-res-gold' };
+  const GLYPH_HREF = '/img/mythvale/resource-glyphs.svg';
 
   const START = { wood: 2, stone: 1, gold: 1 };
   /** Resources come mainly from Deeds gather actions on the map. */
@@ -78,13 +80,47 @@
     return out;
   }
 
-  function formatCost(cost, short) {
-    const parts = TYPES.filter((t) => cost[t] > 0).map((t) => {
-      const n = cost[t];
+  function costEntries(cost) {
+    return TYPES.filter((t) => (cost[t] || 0) > 0).map((t) => ({ type: t, n: cost[t] }));
+  }
+
+  /** @param {'short'|'long'|'glyph'} mode */
+  function formatCost(cost, mode) {
+    const short = mode === true || mode === 'short';
+    const glyph = mode === 'glyph';
+    const parts = costEntries(cost).map(({ type: t, n }) => {
+      if (glyph) {
+        const sym = { wood: '🪵', stone: '🪨', gold: '🪙' }[t];
+        return `${n}×${sym}`;
+      }
       const name = short ? t[0].toUpperCase() : (n === 1 ? LABEL[t] : PLURAL[t]);
       return short ? `${n}${name}` : `${n} ${name}`;
     });
-    return parts.length ? parts.join(', ') : '';
+    return parts.length ? parts.join(short && !glyph ? '' : ', ').replace(/,,/g, ',') : '';
+  }
+
+  function glyphUseHtml(type, size) {
+    const id = GLYPH_ID[type];
+    if (!id) return '';
+    const sz = size || 16;
+    const href = `${GLYPH_HREF}#${id}`;
+    return `<svg class="mv-res-glyph" width="${sz}" height="${sz}" aria-hidden="true"><use href="${href}" xlink:href="${href}"/></svg>`;
+  }
+
+  function costHtml(cost, wallet) {
+    const items = costEntries(cost);
+    if (!items.length) return '';
+    return items.map(({ type: t, n }) => {
+      const short = wallet != null && (wallet[t] || 0) < n;
+      return `<span class="mv-res-cost-item${short ? ' short' : ''}" title="${LABEL[t]}"><span class="mv-res-need">${n}×</span>${glyphUseHtml(t, 15)}</span>`;
+    }).join('');
+  }
+
+  function walletHtml(wallet, size) {
+    return TYPES.map((t) => {
+      const n = wallet[t] ?? 0;
+      return `<span class="mv-res-wallet-item" title="${LABEL[t]}">${glyphUseHtml(t, size || 18)}<b>${n}</b></span>`;
+    }).join('');
   }
 
   /** @deprecated single-number API */
@@ -115,7 +151,13 @@
     buildCost,
     zero,
     add,
+    GLYPH_ID,
+    GLYPH_HREF,
+    costEntries,
     formatCost,
+    glyphUseHtml,
+    costHtml,
+    walletHtml,
     amount,
     label,
     def,

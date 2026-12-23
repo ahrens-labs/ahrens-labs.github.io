@@ -803,7 +803,7 @@
     if (ui.tool === 'build') return 'Build <b>(2 AP + 1 Wood, Stone, Gold each)</b>: empty owned hex next to your forces, right terrain. See Rules.';
     if (ui.tool === 'gather_wood') return 'Chop <b>(1 AP)</b>: tap your warrior on <b>forest you own</b> (Goblins: wild). Elves +1 Wood; Unicorns +2 on blessed forest.';
     if (ui.tool === 'gather_stone') return 'Quarry <b>(1 AP)</b>: your warrior on <b>mountain you own</b>. Trolls +1 on passes; Dragons +1 Gold beside a Hoard.';
-    if (ui.tool === 'gather_gold') return 'Prospect <b>(1 AP)</b>: warrior on plains, coast, sparkle, pass, summit, Phoenix ash, or beside Dragon Hoard — bonuses vary by people.';
+    if (ui.tool === 'gather_gold') return 'Prospect <b>(1 AP)</b>: your warrior on sparkle, coast, pass, summit, Phoenix ash, or beside Dragon Hoard — not bare plains.';
     if (ui.tool === 'crown_herald') return 'Crown Herald <b>(2 AP + 1 Wood + 1 Gold)</b>: convert your warrior on <b>blessed forest you own</b>. +4 Glory each Ledger if they stay there.';
     if (ui.tool === 'gleam_rush') {
       return ui.fromId == null
@@ -848,14 +848,12 @@
     return `${R.PLURAL}: ${R.amount(p)}`;
   }
 
-  function cardCostLabel(card) {
-    const bits = [];
-    if (card.cost) bits.push(`${card.cost} AP`);
-    if (C?.resourceCost && R) {
-      const rc = R.formatCost(C.resourceCost(card), true);
-      if (rc) bits.push(rc);
-    }
-    return bits.length ? bits.join(' + ') : 'free';
+  function valeCostBanner(card, seat, s) {
+    const ap = card.cost ? `<span class="mv-vale-ap">${card.cost} AP</span>` : '';
+    const wallet = R?.amounts(s.players[seat]);
+    const res = C?.resourceCost && R ? R.costHtml(C.resourceCost(card), wallet) : '';
+    if (!ap && !res) return '<span class="mv-vale-ap free">Free</span>';
+    return `${ap}${res}`;
   }
 
   function valeHandHtml(seat, s) {
@@ -865,8 +863,9 @@
     const hand = pile.hand || [];
     const deckN = (pile.factionDeck?.length || 0) + (pile.commonDeck?.length || 0);
     const discN = (pile.factionDiscard?.length || 0) + (pile.commonDiscard?.length || 0);
+    const walletBar = R ? `<div class="mv-wallet-strip" aria-label="Materials you hold"><span class="mv-wallet-label">You have</span>${R.walletHtml(R.amounts(s.players[seat]), 18)}</div>` : '';
     if (!hand.length) {
-      return `<section class="mv-hand panel" aria-label="Vale cards"><p class="mv-hand-kicker">Vale cards</p><p class="hint">Hand empty · ${deckN} in deck · ${discN} discarded</p></section>`;
+      return `<section class="mv-hand panel" aria-label="Vale cards"><p class="mv-hand-kicker">Vale cards</p>${walletBar}<p class="hint">Hand empty · ${deckN} in deck · ${discN} discarded</p></section>`;
     }
     const cards = hand.map((cid) => {
       const card = C.byId[cid];
@@ -877,14 +876,18 @@
       const afford = affordAp && affordRes;
       const tag = card.factionId === 'common' ? 'Wayfarer' : 'Vale';
       return `<button type="button" class="mv-vale-card${on ? ' on' : ''}${afford ? '' : ' broke'}" data-vale-card="${esc(cid)}" ${afford ? '' : 'disabled'}>
-        <img class="mv-vale-art" src="${C.artUrl(card)}" alt="" loading="lazy" width="132" height="184">
-        <span class="mv-vale-meta"><b>${esc(card.name)}</b><span class="mv-vale-tag">${tag}</span><span class="mv-vale-cost">${esc(cardCostLabel(card))}</span></span>
+        <div class="mv-vale-art-wrap">
+          <img class="mv-vale-art" src="${C.artUrl(card)}" alt="" loading="lazy" width="132" height="184">
+          <div class="mv-vale-cost-banner">${valeCostBanner(card, seat, s)}</div>
+        </div>
+        <span class="mv-vale-meta"><b>${esc(card.name)}</b><span class="mv-vale-tag">${tag}</span></span>
         <span class="mv-vale-text">${esc(card.text)}</span>
         ${card.target === 'none' ? `<span class="mv-vale-play-cta">Play card</span>` : ''}
       </button>`;
     }).join('');
     return `<section class="mv-hand panel" aria-label="Vale cards">
       <p class="mv-hand-kicker">Your hand <span class="hint">· Omen: +1 Vale & +1 Wayfarer · max ${C.HAND_MAX} · ${deckN} in decks</span></p>
+      ${walletBar}
       <div class="mv-hand-row">${cards}</div>
     </section>`;
   }
@@ -1051,8 +1054,8 @@
       <button type="button" class="btn sm${ui.tool === 'gather_stone' ? ' on' : ''}" data-tool="gather_stone">Quarry stone (1 AP)</button>
       <button type="button" class="btn sm${ui.tool === 'gather_gold' ? ' on' : ''}" data-tool="gather_gold">Prospect gold (1 AP)</button>
       ${E.STRUCTURE_BY_FACTION[p?.factionId] ? (() => {
-        const br = R ? R.formatCost(R.buildCost(), true) : '1W1S1G';
-        return `<button type="button" class="btn sm${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build (2 AP + ${br})</button>`;
+        const br = R ? R.costHtml(R.buildCost(), R.amounts(p)) : '';
+        return `<button type="button" class="btn sm mv-build-btn${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build <span class="mv-build-cost">2 AP ${br}</span></button>`;
       })() : ''}
       ${specials.map((b) => (b.tool
         ? `<button type="button" class="btn sm${ui.tool === b.tool ? ' on' : ''}" data-tool="${b.tool}">${esc(b.label)}</button>`
@@ -1094,9 +1097,7 @@
       <div class="meter"><b>Your people</b><span>${fac ? `${fac.icon} ${esc(fac.name)}` : '—'}</span></div>
       <div class="meter" title="Hexes with your colored border"><b>Your territory</b><span>${yourTiles}</span></div>
       <div class="meter"><b>Action points</b><span>${s.apLeft}</span></div>
-      <div class="meter" title="Wood — builds and cards"><b>Wood</b><span>${R ? R.amounts(p).wood : 0}</span></div>
-      <div class="meter" title="Stone — builds and cards"><b>Stone</b><span>${R ? R.amounts(p).stone : 0}</span></div>
-      <div class="meter" title="Gold — builds and cards"><b>Gold</b><span>${R ? R.amounts(p).gold : 0}</span></div>
+      ${R ? `<div class="meter mv-res-meter" title="Wood, Stone, and Gold"><b>Stock</b><span class="mv-res-meter-items">${R.walletHtml(R.amounts(p), 16)}</span></div>` : ''}
       <div class="meter"><b>Glory</b><span>${p.glory} / ${E.gloryTarget(seat, s)}</span></div>
     </div>
     <div class="mv-play">

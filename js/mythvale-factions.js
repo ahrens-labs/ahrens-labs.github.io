@@ -199,11 +199,11 @@
     },
     {
       title: 'Gathering Wood, Stone, and Gold',
-      body: 'During Deeds, use Chop wood / Quarry stone / Prospect gold (1 AP each) on a hex where your warrior or Herald stands. Wood: forest you own (Goblins may chop wild). Stone: mountain you own. Gold: plains you own, coastal shores, Sparkle meadows, mountain passes, summits, Phoenix ash, or beside a Dragon Hoard — each people may get bonuses (see Your powers). You start with a small stash; most income comes from these actions.',
+      body: 'During Deeds, use Chop wood / Quarry stone / Prospect gold (1 AP each) only on the hex where your warrior or Herald is standing. Wood: forest you own (Goblins may chop wild). Stone: mountain you own. Gold: not from bare plains — prospect on Sparkle meadows, coastal shores, mountain passes, summits, Phoenix ash, or while standing beside a Dragon Hoard (bonuses vary by people). Quarrying beside a Hoard can yield Gold for Dragons. You start with a small stash; most income comes from these map actions.',
     },
     {
       title: 'Wood, Stone, and Gold (spending)',
-      body: 'All players use the same three resources (meters W / S / G). Builds and many cards cost specific types (e.g. 1 Wood + 1 Stone). Ledger scoring for several peoples rewards stockpiles or special workers protected on the map.',
+      body: 'All players use Wood, Stone, and Gold (icon meters at the top of play). Builds and many cards cost specific types shown with the same icons on each card. Ledger scoring for several peoples rewards stockpiles or special workers protected on the map.',
     },
     {
       title: 'Vale & Wayfarer cards',

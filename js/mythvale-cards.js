@@ -206,7 +206,7 @@
       discardFromHand(state, seat, cardId);
       const bits = [`Played ${card.factionId === 'common' ? 'Wayfarer' : 'Vale'} card: ${card.name}`];
       if (apCost) bits.push(`${apCost} AP`);
-      const rTxt = root.MythvaleResources?.formatCost(resCost);
+      const rTxt = root.MythvaleResources?.formatCost(resCost, 'glyph');
       if (rTxt) bits.push(rTxt);
       ctx.log(state, seat, bits.join(' · ') + '.');
       if (ctx.afterBoardChange) ctx.afterBoardChange(state);

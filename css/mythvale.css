@@ -213,25 +213,65 @@ body {
   display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; justify-content: flex-start;
 }
 .mv-vale-card {
-  display: flex; flex-direction: column; align-items: stretch; width: min(148px, 42vw);
-  padding: 0.35rem; border-radius: 12px; cursor: pointer; text-align: left;
+  display: flex; flex-direction: column; align-items: stretch; width: min(160px, 44vw);
+  padding: 0.4rem; border-radius: 12px; cursor: pointer; text-align: left;
   background: linear-gradient(165deg, #fff8e8 0%, #f3e8ff 100%);
   box-shadow: inset 0 0 0 2px rgba(74, 47, 110, 0.22), 0 4px 14px rgba(26, 15, 46, 0.12);
   border: none; font: inherit; color: inherit;
 }
 .mv-vale-card.on { box-shadow: inset 0 0 0 3px var(--mv-accent), 0 6px 18px rgba(201, 162, 39, 0.35); }
 .mv-vale-card.broke, .mv-vale-card:disabled { opacity: 0.55; cursor: not-allowed; }
+.mv-vale-art-wrap { position: relative; border-radius: 8px; overflow: hidden; }
 .mv-vale-art {
-  width: 100%; aspect-ratio: 33 / 46; object-fit: cover; border-radius: 8px;
-  background: #1a0f2e;
+  display: block; width: 100%; aspect-ratio: 33 / 46; object-fit: cover;
+  background: #2a2040;
+  opacity: 0.78;
+  filter: saturate(0.72) brightness(1.06) contrast(0.95);
 }
+.mv-vale-cost-banner {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding: 0.35rem 0.4rem;
+  background: linear-gradient(180deg, transparent 0%, rgba(18, 10, 32, 0.88) 28%);
+  pointer-events: none;
+}
+.mv-vale-ap {
+  font-family: "Lilita One", var(--ahrens-ui-font), sans-serif;
+  font-size: 0.82rem; color: #ffe9a8; text-shadow: 0 1px 2px rgba(0,0,0,0.65);
+  padding: 0.1rem 0.35rem; border-radius: 6px;
+  background: rgba(74, 47, 110, 0.55);
+}
+.mv-vale-ap.free { background: rgba(40, 90, 50, 0.65); }
+.mv-res-cost-item {
+  display: inline-flex; align-items: center; gap: 2px;
+  font-family: "Lilita One", var(--ahrens-ui-font), sans-serif;
+  font-size: 0.78rem; color: #fff8e8; text-shadow: 0 1px 2px rgba(0,0,0,0.7);
+  padding: 0.08rem 0.3rem; border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.mv-res-cost-item.short { color: #ffb4b4; background: rgba(90, 20, 20, 0.55); }
+.mv-res-need { margin-right: 1px; }
+.mv-res-glyph { display: block; flex-shrink: 0; }
+.mv-wallet-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin: 0 0 0.5rem; padding: 0.35rem 0.45rem; border-radius: 8px;
+  background: rgba(74, 47, 110, 0.08); font-size: 0.82rem;
+}
+.mv-wallet-label { font-weight: 700; color: #3d2066; margin-right: 4px; }
+.mv-res-wallet-item {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-family: "Lilita One", var(--ahrens-ui-font), sans-serif;
+  font-size: 0.95rem;
+}
+.mv-res-wallet-item b { font-weight: 400; min-width: 1.1em; text-align: left; }
+.mv-res-meter { min-width: 0; }
+.mv-res-meter-items { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mv-build-btn .mv-build-cost { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; }
+.mv-build-btn .mv-res-cost-item { font-size: 0.72rem; padding: 0; background: none; text-shadow: none; color: inherit; }
+.mv-build-btn .mv-res-cost-item.short { color: #b33; }
 .mv-vale-meta {
   display: flex; justify-content: space-between; align-items: baseline; gap: 6px;
   margin: 0.35rem 0 0.15rem; font-size: 0.78rem;
-}
-.mv-vale-cost {
-  font-family: "Lilita One", var(--ahrens-ui-font), sans-serif;
-  color: var(--mv-accent); font-size: 0.85rem;
 }
 .mv-vale-text { font-size: 0.68rem; line-height: 1.25; opacity: 0.92; }
 .mv-piece-img { pointer-events: none; }
