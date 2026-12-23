@@ -1345,8 +1345,9 @@
           afterBoardChange(state);
           return b.battle ? { ok: true, battle: b.battle } : true;
         }
+        const mover = from.piece;
         from.piece = null;
-        to.piece = { kind: 'warrior', seat };
+        to.piece = copyMoverForSeat(mover, seat);
         setOwner(to, seat);
         trackMoverStep(state, seat, from.id, to.id);
         afterBoardChange(state);
@@ -1366,8 +1367,9 @@
           afterBoardChange(state);
           return b.battle ? { ok: true, battle: b.battle } : true;
         }
+        const mover = from.piece;
         from.piece = null;
-        to.piece = { kind: 'warrior', seat };
+        to.piece = copyMoverForSeat(mover, seat);
         setOwner(to, seat);
         trackMoverStep(state, seat, from.id, to.id);
         afterBoardChange(state);
@@ -1514,6 +1516,18 @@
 
   function legal(state, seat, action) {
     return apply(state, seat, action, true);
+  }
+
+  /** Build placement by faction terrain / ownership / adjacency (ignores AP and stock). */
+  function legalBuildPlacement(state, seat, tileId) {
+    const fid = state.players[seat]?.factionId;
+    const subtype = STRUCTURE_BY_FACTION[fid];
+    if (!subtype) return false;
+    const tile = state.tiles[tileId];
+    if (!tile || !emptyHex(tile) || !territoryOwnedBy(state, seat, tile)) return false;
+    if (!terrainAllowsStructure(fid, tile.terrain, subtype)) return false;
+    if (!ownedAdjacent(state, seat, tile)) return false;
+    return true;
   }
 
   function legalCard(state, seat, cardId, payload) {
@@ -1879,12 +1893,13 @@
       if (afford !== true) return afford;
       if (!dry) {
         spendAp(state, AP_COST.mob_shift);
+        const mover = hub.piece;
         if (dest.piece && dest.piece.kind === 'warrior' && dest.piece.seat !== seat) {
           const b = battle(state, seat, hub, dest);
           if (!b.ok) return b;
         }
         hub.piece = null;
-        dest.piece = { kind: 'warrior', seat };
+        dest.piece = copyMoverForSeat(mover, seat);
         setOwner(dest, seat);
         log(state, seat, 'Mob shift (2 AP).');
         trackMoverStep(state, seat, hub.id, dest.id);
@@ -2857,6 +2872,7 @@
     normalizeState,
     winner,
     legal,
+    legalBuildPlacement,
     apply,
     waitingOn,
     actionsFor,

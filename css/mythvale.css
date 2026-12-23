@@ -235,6 +235,9 @@ body {
 .mv-target-fill.kind-muster,
 .mv-target-ring.kind-muster { stroke: #c77dff; fill: rgba(160, 90, 220, 0.35); }
 .mv-target-ring.kind-muster { fill: none; filter: drop-shadow(0 0 4px rgba(199, 125, 255, 0.85)); }
+.mv-target-fill.kind-march-pick,
+.mv-target-ring.kind-march-pick { stroke: #c77dff; fill: rgba(160, 90, 220, 0.35); }
+.mv-target-ring.kind-march-pick { fill: none; filter: drop-shadow(0 0 4px rgba(199, 125, 255, 0.85)); }
 .mv-target-fill.kind-build,
 .mv-target-ring.kind-build { stroke: #e8b923; fill: rgba(232, 185, 35, 0.32); }
 .mv-target-ring.kind-build { fill: none; filter: drop-shadow(0 0 4px rgba(232, 185, 35, 0.85)); }
@@ -338,6 +341,7 @@ body {
   background: var(--mv-accent);
 }
 .mv-cue-dot.march { background: #ffe566; }
+.mv-cue-dot.march-pick { background: #c77dff; }
 .mv-cue-dot.muster { background: #c77dff; }
 .mv-cue-dot.build { background: #e8b923; }
 .mv-cue-dot.card { background: #7ee0ff; }
