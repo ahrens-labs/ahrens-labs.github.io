@@ -3,7 +3,7 @@
   'use strict';
 
   const ART_BASE = '/img/mythvale/cards';
-  const ART_V = 2;
+  const ART_V = 3;
 
   /** @type {Array<{id:string,factionId:string,name:string,cost:number,res?:number,text:string,target:string,effect:string,amount?:number}>} */
   const FACTION_CARDS = [

@@ -256,8 +256,8 @@ body {
 .mv-vale-art {
   display: block; width: 100%; aspect-ratio: 33 / 46; object-fit: cover;
   background: #2a2040;
-  opacity: 0.78;
-  filter: saturate(0.72) brightness(1.06) contrast(0.95);
+  opacity: 0.92;
+  filter: saturate(0.88) brightness(1.02);
 }
 .mv-vale-cost-banner {
   position: absolute; left: 0; right: 0; bottom: 0;
@@ -282,7 +282,7 @@ body {
 }
 .mv-res-cost-item.short { color: #ffb4b4; background: rgba(90, 20, 20, 0.55); }
 .mv-res-need { margin-right: 1px; }
-.mv-res-glyph { display: block; flex-shrink: 0; }
+.mv-res-icon { display: block; flex-shrink: 0; object-fit: contain; border-radius: 4px; }
 .mv-wallet-strip {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
   margin: 0 0 0.5rem; padding: 0.35rem 0.45rem; border-radius: 8px;

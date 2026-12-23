@@ -1,0 +1,6 @@
+# Mythvale — visual assets
+
+- **Generate illustrated images** (via image generation + `scripts/mythvale-ingest-card-art.py`) for Vale cards, resources, and new art — do **not** add SVG shape placeholders unless the user asks.
+- **Card style:** soft bright whimsical fantasy matching `img/mythvale/cover.webp`, calm scenes, portrait **3:4**, no text on art.
+- **Naming:** Cursor assets `mythvale-card-{card_id}.jpg` → `img/mythvale/cards/{card_id}.webp`; resources `mythvale-res-{wood|stone|gold}.jpg` → `img/mythvale/resources/*.webp`.
+- Bump `ART_V` in `js/mythvale-cards.js` and `RES_ICON_V` in `js/mythvale-resources.js` when replacing art.

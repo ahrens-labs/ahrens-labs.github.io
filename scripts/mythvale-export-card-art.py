@@ -35,6 +35,9 @@ def main(argv: list[str]) -> None:
             "fairy_glitter_dust", "fairy_mischief_swap", "fairy_pollen_store",
             "troll_boulder_toss", "troll_timber_mend", "troll_pass_toll",
             "sphinx_riddle_snare", "sphinx_prophecy_scroll", "sphinx_sand_lash",
+            "common_waystone", "common_forager", "common_war_drums", "common_scout_map",
+            "common_muster_tent", "common_rations", "common_barricade", "common_net_snare",
+            "common_trade_cache", "common_heroic_stand",
         ]
         base = default_assets if default_assets.is_dir() else assets
         if not base.is_dir():

@@ -6,8 +6,12 @@
 
   const LABEL = { wood: 'Wood', stone: 'Stone', gold: 'Gold' };
   const PLURAL = { wood: 'Wood', stone: 'Stone', gold: 'Gold' };
-  const GLYPH_ID = { wood: 'mv-res-wood', stone: 'mv-res-stone', gold: 'mv-res-gold' };
-  const GLYPH_HREF = '/img/mythvale/resource-glyphs.svg';
+  const RES_ICON_V = 1;
+  const ICON_URL = {
+    wood: `/img/mythvale/resources/wood.webp?v=${RES_ICON_V}`,
+    stone: `/img/mythvale/resources/stone.webp?v=${RES_ICON_V}`,
+    gold: `/img/mythvale/resources/gold.webp?v=${RES_ICON_V}`,
+  };
 
   const START = { wood: 2, stone: 1, gold: 1 };
   /** Resources come mainly from Deeds gather actions on the map. */
@@ -89,10 +93,7 @@
     const short = mode === true || mode === 'short';
     const glyph = mode === 'glyph';
     const parts = costEntries(cost).map(({ type: t, n }) => {
-      if (glyph) {
-        const sym = { wood: '🪵', stone: '🪨', gold: '🪙' }[t];
-        return `${n}×${sym}`;
-      }
+      if (glyph) return `${n} ${LABEL[t]}`;
       const name = short ? t[0].toUpperCase() : (n === 1 ? LABEL[t] : PLURAL[t]);
       return short ? `${n}${name}` : `${n} ${name}`;
     });
@@ -100,11 +101,11 @@
   }
 
   function glyphUseHtml(type, size) {
-    const id = GLYPH_ID[type];
-    if (!id) return '';
+    const href = ICON_URL[type];
+    if (!href) return '';
     const sz = size || 16;
-    const href = `${GLYPH_HREF}#${id}`;
-    return `<svg class="mv-res-glyph" width="${sz}" height="${sz}" aria-hidden="true"><use href="${href}" xlink:href="${href}"/></svg>`;
+    const alt = LABEL[type] || type;
+    return `<img class="mv-res-icon" src="${href}" width="${sz}" height="${sz}" alt="" title="${alt}" loading="lazy" decoding="async"/>`;
   }
 
   function costHtml(cost, wallet) {
@@ -151,8 +152,8 @@
     buildCost,
     zero,
     add,
-    GLYPH_ID,
-    GLYPH_HREF,
+    RES_ICON_V,
+    ICON_URL,
     costEntries,
     formatCost,
     glyphUseHtml,
