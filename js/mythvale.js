@@ -24,7 +24,11 @@
     wild: 'mv-wild',
   };
   const GLYPH_HREF = '/img/mythvale/terrain-glyphs.svg';
-  const apTag = (n, free) => (free ? '(free)' : `(${n} AP)`);
+  const apTag = (n, free, plus) => {
+    if (free) return '(free)';
+    if (plus) return `(${n}+ AP)`;
+    return `(${n} AP)`;
+  };
   const read = (k) => {
     try { return localStorage.getItem(k); } catch { return null; }
   };
@@ -1640,7 +1644,7 @@
     if (fid === 'unicorn') {
       btns.push({ tool: 'bless_grove', label: `Bless forest ${apTag(1)}` });
       btns.push({ tool: 'gleam_rush', label: `Gleam rush ${apTag(2)}` });
-      btns.push({ tool: 'crown_herald', label: 'Crown Herald (2 AP + 1W 1G)' });
+      btns.push({ tool: 'crown_herald', label: `Crown Herald ${apTag(E.AP_COST.crown_herald)} + 1W 1G` });
     }
     if (fid === 'fairy') {
       btns.push({ tool: 'sparkle', label: `Sparkle meadow ${apTag(1)}` });
@@ -1665,7 +1669,7 @@
     }
     if (fid === 'sphinx') {
       btns.push({ act: { t: 'prophesy' }, label: `Prophesy ${apTag(1)}` });
-      if ((p.factionState.riddles || 0) >= 3) btns.push({ act: { t: 'riddle_payout' }, label: 'Trade 3 riddles → 2 Glory (free)' });
+      if ((p.factionState.riddles || 0) >= 3) btns.push({ act: { t: 'riddle_payout' }, label: `Trade 3 riddles → 2 Glory ${apTag(0, true)}` });
     }
     return btns;
   }
@@ -1744,14 +1748,14 @@
     if (ui.tool === 'playCard' && ui.cardId && C) {
       const card = C.byId[ui.cardId];
       if (!card) return 'Select a Vale card below.';
-      if (card.target === 'none') return `Play <b>${esc(card.name)}</b> (${card.cost} AP) — press <b>Play card</b> on the card.`;
+      if (card.target === 'none') return `Play <b>${esc(card.name)}</b> ${apTag(card.cost || 0, !card.cost)} — press <b>Play card</b> on the card.`;
       if (card.target === 'glamour_swap') {
         return ui.swapA == null
           ? `<b>${esc(card.name)}</b>: tap the first warrior.`
           : 'Tap the adjacent warrior to swap.';
       }
       const needsFrom = ['gleam_two', 'march_wild', 'undertow', 'smash', 'arrow_two', 'adj_enemy_warrior', 'adj_enemy_structure'].includes(card.target);
-      if (needsFrom && ui.fromId == null) return `<b>${esc(card.name)}</b> (${card.cost} AP): tap one of your highlighted warriors.`;
+      if (needsFrom && ui.fromId == null) return `<b>${esc(card.name)}</b> ${apTag(card.cost || 0, !card.cost)}: tap one of your highlighted warriors.`;
       return `<b>${esc(card.name)}</b> — tap a highlighted hex.`;
     }
     if (ui.tool) return `Using <b>${esc(ui.tool.replace(/_/g, ' '))}</b> — tap a highlighted hex.`;
@@ -1765,10 +1769,9 @@
   }
 
   function valeCostBanner(card, seat, s) {
-    const ap = card.cost ? `<span class="mv-vale-ap">${card.cost} AP</span>` : '';
+    const ap = `<span class="mv-vale-ap">${card.cost ? apTag(card.cost) : apTag(0, true)}</span>`;
     const wallet = R?.amounts(s.players[seat]);
     const res = C?.resourceCost && R ? R.costHtml(C.resourceCost(card), wallet) : '';
-    if (!ap && !res) return '<span class="mv-vale-ap free">Free</span>';
     return `${ap}${res}`;
   }
 
@@ -2002,8 +2005,8 @@
     const btns = defs.filter((d) => E.anyLegalGather(s, seat, d.t)).map((d) => {
       const sample = s.tiles.find((tile) => E.legal(s, seat, { t: d.t, tileId: tile.id }));
       const yieldTxt = sample ? E.formatGatherYieldBrief(E.previewGatherYield(s, seat, sample, d.t)) : '';
-      return `<button type="button" class="btn sm mv-gather-btn" data-gather="${d.t}" title="${esc(d.hint)}${yieldTxt ? ` (${yieldTxt})` : ''}">
-        ${R.glyphUseHtml(d.res, 17)}<span class="mv-gather-label">${d.verb}</span><span class="mv-gather-yield">${esc(yieldTxt)}</span><span class="mv-gather-ap">1 AP</span>
+      return `<button type="button" class="btn sm mv-gather-btn" data-gather="${d.t}" title="${esc(d.hint)}${yieldTxt ? ` · ${yieldTxt}` : ''} · ${apTag(1)}">
+        ${R.glyphUseHtml(d.res, 17)}<span class="mv-gather-label">${d.verb} ${apTag(1)}</span><span class="mv-gather-yield">${esc(yieldTxt)}</span>
       </button>`;
     });
     if (!btns.length) return '';
@@ -2035,20 +2038,20 @@
       ${gatherBar}
       <div class="mv-map-toolbar-row">
         <div class="mv-actions">
-          <button type="button" class="btn sm${ui.tool === 'march' ? ' on' : ''}" data-tool="march" title="Select warrior, then yellow hexes to march">March</button>
-          <button type="button" class="btn sm${ui.tool === 'battle' ? ' on' : ''}" data-tool="battle" title="1 AP: fight adjacent enemy warrior or assault structure">Battle</button>
-          <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster" title="Recruit on owned hex (2+ AP); recruits paint borders next turn">Muster</button>
+          <button type="button" class="btn sm${ui.tool === 'march' ? ' on' : ''}" data-tool="march" title="Select warrior, then a destination ${apTag(1, false, true)} (more on mountain/wild)">March ${apTag(1, false, true)}</button>
+          <button type="button" class="btn sm${ui.tool === 'battle' ? ' on' : ''}" data-tool="battle" title="Fight adjacent enemy warrior or assault structure ${apTag(E.AP_COST.battle)}">Battle ${apTag(E.AP_COST.battle)}</button>
+          <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster" title="Recruit on owned hex ${apTag(E.AP_COST.muster, false, true)}; recruits paint borders next turn">Muster ${apTag(E.AP_COST.muster, false, true)}</button>
           ${E.STRUCTURE_BY_FACTION[tp?.factionId] ? (() => {
         const br = R ? R.costHtml(R.buildCost(), R.amounts(tp)) : '';
-        return `<button type="button" class="btn sm mv-build-btn${ui.tool === 'build' ? ' on' : ''}" data-tool="build">Build <span class="mv-build-cost">2 AP ${br}</span></button>`;
+        return `<button type="button" class="btn sm mv-build-btn${ui.tool === 'build' ? ' on' : ''}" data-tool="build" title="Empty owned hex ${apTag(E.AP_COST.build)} + materials">Build ${apTag(E.AP_COST.build)}${br ? ` ${br}` : ''}</button>`;
       })() : ''}
           ${specials.map((b) => (b.tool
         ? `<button type="button" class="btn sm${ui.tool === b.tool ? ' on' : ''}" data-tool="${b.tool}">${esc(b.label)}</button>`
         : `<button type="button" class="btn sm" data-act-key="${b.act?.t === 'prophesy' ? 'prophesy' : 'riddle'}">${esc(b.label)}</button>`
       )).join('')}
-          <button type="button" class="btn sm ghost" data-tool="">Clear</button>
+          <button type="button" class="btn sm ghost" data-tool="" title="Deselect map tool ${apTag(0, true)}">Clear ${apTag(0, true)}</button>
         </div>
-        <button type="button" class="btn mv-end-turn" data-act-key="end">End turn</button>
+        <button type="button" class="btn mv-end-turn" data-act-key="end" title="Finish Deeds ${apTag(0, true)}">End turn ${apTag(0, true)}</button>
       </div>
       ${mobDirs}
     </div>`;
