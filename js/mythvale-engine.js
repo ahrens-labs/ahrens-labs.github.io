@@ -361,6 +361,14 @@
     if (cost > 0) state.apLeft -= cost;
   }
 
+  function grantActionPoints(state, amount) {
+    const n = amount | 0;
+    if (n <= 0) return;
+    if (state.apMax == null) state.apMax = state.apLeft ?? DEFAULT_AP;
+    state.apLeft += n;
+    state.apMax += n;
+  }
+
   function log(state, seat, msg) {
     state.log = state.log || [];
     state.log.push({ seat, msg, turn: state.turn });
@@ -799,10 +807,7 @@
     }
     if (fid === 'griffin') {
       state.tiles.forEach((t) => {
-        if (t.summit && t.piece && t.piece.seat === seat) {
-          state.apLeft += 1;
-          state.apMax += 1;
-        }
+        if (t.summit && t.piece && t.piece.seat === seat) grantActionPoints(state, 1);
       });
     }
     if (fid === 'kraken') {
@@ -822,9 +827,10 @@
       }
     }
     if (p.factionState.nextTurnApBonus) {
-      state.apLeft += p.factionState.nextTurnApBonus;
-      state.apMax += p.factionState.nextTurnApBonus;
+      const bonus = p.factionState.nextTurnApBonus;
+      grantActionPoints(state, bonus);
       p.factionState.nextTurnApBonus = 0;
+      log(state, seat, `Omen: +${bonus} AP from a Vale or Wayfarer card.`);
     }
     p.factionState.battleBuff = false;
     if (Res()) Res().omenRefresh(state, seat);
@@ -1085,13 +1091,7 @@
       }
       return true;
     }
-    if (eff === 'gain_ap') {
-      if (!dry) {
-        state.apLeft += card.amount || 1;
-        state.apMax += card.amount || 1;
-      }
-      return true;
-    }
+    if (eff === 'gain_ap') return true;
     if (eff === 'draw') {
       if (!dry && Cards()) Cards().drawFactionOnly(state, seat, card.amount || 1);
       return true;
@@ -1150,7 +1150,11 @@
       return true;
     }
     if (eff === 'next_turn_ap') {
-      if (!dry) p.factionState.nextTurnApBonus = (p.factionState.nextTurnApBonus || 0) + (card.amount || 1);
+      const n = card.amount || 1;
+      if (!dry) {
+        p.factionState.nextTurnApBonus = (p.factionState.nextTurnApBonus || 0) + n;
+        log(state, seat, `+${n} AP at your next Omen (${state.apLeft} AP now).`);
+      }
       return true;
     }
     if (eff === 'battle_buff') {
@@ -1436,7 +1440,7 @@
   function legalCard(state, seat, cardId, payload) {
     if (!Cards()) return false;
     const r = Cards().execute(state, seat, cardId, payload || { cardId }, true, {
-      affordAp, spendAp, affordResources, spendResources, log, runCardEffect, afterBoardChange,
+      affordAp, spendAp, grantActionPoints, affordResources, spendResources, log, runCardEffect, afterBoardChange,
     });
     return r === true;
   }
@@ -1920,7 +1924,7 @@
     if (t === 'playCard') {
       if (!Cards()) return dry ? false : { ok: false, error: 'Cards unavailable.' };
       return Cards().execute(state, seat, action.cardId, action, dry, {
-        affordAp, spendAp, affordResources, spendResources, log, runCardEffect, afterBoardChange,
+        affordAp, spendAp, grantActionPoints, affordResources, spendResources, log, runCardEffect, afterBoardChange,
       });
     }
 

@@ -1002,7 +1002,12 @@
     if (r.battle && openBattleModalIfViewer(r.battle, r, () => afterBattleUiDone(() => finishAct()))) {
       return true;
     }
-    if (a.t === 'playCard') maybeShowBattleFromState(prevBattle);
+    if (a.t === 'playCard') {
+      const card = C?.byId[a.cardId];
+      if (card?.effect === 'gain_ap') toast(`+${card.amount || 1} AP · ${G.state.apLeft} left`);
+      else if (card?.effect === 'next_turn_ap') toast(`+${card.amount || 1} AP at your next Omen`);
+      maybeShowBattleFromState(prevBattle);
+    }
     finishAct();
     return true;
   }

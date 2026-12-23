@@ -54,7 +54,7 @@
     { id: 'phoenix_dawn_chorus', factionId: 'phoenix', name: 'Dawn Chorus', cost: 0, target: 'none', text: '+1 AP this turn.', effect: 'gain_ap', amount: 1 },
     { id: 'griffin_windfall', factionId: 'griffin', name: 'Windfall', cost: 0, res: 1, target: 'none', text: 'Draw 1 Wayfarer card.', effect: 'draw_common', amount: 1 },
     { id: 'griffin_high_perch', factionId: 'griffin', name: 'High Perch', cost: 1, res: 1, target: 'mountain_enemy', text: 'Remove enemy on mountain.', effect: 'remove_warrior' },
-    { id: 'griffin_ridge_stand', factionId: 'griffin', name: 'Ridge Stand', cost: 1, res: 1, target: 'none', text: '+1 AP next Omen.', effect: 'next_turn_ap', amount: 1 },
+    { id: 'griffin_ridge_stand', factionId: 'griffin', name: 'Ridge Stand', cost: 0, res: 1, target: 'none', text: '+1 AP next Omen (1 Material).', effect: 'next_turn_ap', amount: 1 },
     { id: 'kraken_salt_sigil', factionId: 'kraken', name: 'Salt Sigil', cost: 0, res: 1, target: 'none', text: 'Next battle +1 roll.', effect: 'battle_buff' },
     { id: 'kraken_brine_lash', factionId: 'kraken', name: 'Brine Lash', cost: 1, target: 'water_empty', text: 'Place tentacle on open water.', effect: 'tentacle' },
     { id: 'kraken_drag_below', factionId: 'kraken', name: 'Drag Below', cost: 2, res: 1, target: 'undertow', text: 'Undertow a coastal enemy.', effect: 'undertow' },
@@ -255,11 +255,15 @@
     if (!dry) {
       if (apCost) ctx.spendAp(state, apCost);
       ctx.spendResources(state, seat, resCost);
+      if (card.effect === 'gain_ap' && ctx.grantActionPoints) {
+        ctx.grantActionPoints(state, card.amount || 1);
+      }
       discardFromHand(state, seat, cardId);
       const bits = [`Played ${card.factionId === 'common' ? 'Wayfarer' : 'Vale'} card: ${card.name}`];
       if (apCost) bits.push(`${apCost} AP`);
       const rTxt = root.MythvaleResources?.formatCost(resCost, 'glyph');
       if (rTxt) bits.push(rTxt);
+      if (card.effect === 'gain_ap') bits.push(`+${card.amount || 1} AP (${state.apLeft} left)`);
       ctx.log(state, seat, bits.join(' · ') + '.');
       if (ctx.afterBoardChange) ctx.afterBoardChange(state);
     }
