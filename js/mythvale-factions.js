@@ -191,11 +191,11 @@
     },
     {
       title: 'March costs (why 1+ AP)',
-      body: 'March spends AP to move one warrior one hex into an empty legal hex. Base cost is 1 AP, +1 more for mountain or wild destination. Goblins ignore wild surcharge; Elves marching from beside their Outpost into forest ignore the forest +1. Water is impassable except Kraken tentacles. Fighting is separate: use Battle (1 AP) from a hex adjacent to an enemy warrior or structure.',
+      body: 'March spends AP to move one warrior one hex into an empty legal hex. Base cost is 1 AP, plus 1 more AP when the destination is mountain or wild (2 AP total). Goblins ignore the wild surcharge on march, muster, and most moves. Water is impassable except Kraken tentacles. Fighting is separate: use Battle (1 AP) from a hex adjacent to an enemy warrior or structure.',
     },
     {
       title: 'Muster costs (why 2+ AP)',
-      body: 'Muster recruits a warrior on an empty hex you already own, next to your warriors (not water). Base cost is 2 AP — marching the front line is cheaper than raising troops. +1 AP on mountain or wild (Goblins ignore wild). New warriors immediately claim safe empty neighbors — hexes with no rival warriors or structures touching them. Further border growth follows the warrior-border rules below.',
+      body: 'Muster recruits a warrior on an empty hex you already own, next to your warriors (not water). Base cost is 2 AP — marching the front line is cheaper than raising troops. +1 AP more on mountain or wild hexes (3 AP total; Goblins ignore wild). New warriors immediately claim safe empty neighbors — hexes with no rival warriors or structures touching them. Further border growth follows the warrior-border rules below.',
     },
     {
       title: 'Your long turn',

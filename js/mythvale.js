@@ -1211,6 +1211,12 @@
     if (a.t === 'playCard') {
       cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
       maybeShowBattleFromState(prevBattle);
+    } else if (a.t === 'march' && a.fromId != null && a.toId != null) {
+      const c = E.marchApCost(G.state, seat, a.fromId, a.toId);
+      toast(`Marched · ${c} AP spent · ${G.state.apLeft} left`);
+    } else if (a.t === 'muster' && a.tileId != null) {
+      const c = E.musterApCost(G.state, seat, a.tileId);
+      toast(`Mustered · ${c} AP spent · ${G.state.apLeft} left`);
     }
     finishAct();
     return true;
@@ -1885,9 +1891,18 @@
     if (t === 'march') {
       if (ui.fromId != null) {
         const dest = Math.max(0, n - 1);
+        let apNote = '';
+        if (dest > 0 && hl && hl.size) {
+          const costs = [...hl].filter((id) => id !== ui.fromId).map((id) => E.marchApCost(s, seat, ui.fromId, id));
+          if (costs.length) {
+            const min = Math.min(...costs);
+            const max = Math.max(...costs);
+            apNote = min === max ? ` · <b>${min} AP</b> each` : ` · <b>${min}–${max} AP</b> (wild/mountain costs more)`;
+          }
+        }
         return dest
-          ? `<p class="mv-map-cue"><span class="mv-cue-dot march"></span>Tap a <b>yellow dashed</b> hex to march (${dest} destination${dest === 1 ? '' : 's'}).</p>`
-          : '<p class="mv-map-cue warn"><span class="mv-cue-dot march"></span>No march from this warrior — pick another or tap it again to deselect.</p>';
+          ? `<p class="mv-map-cue"><span class="mv-cue-dot march"></span>Tap a <b>yellow dashed</b> hex to march (${dest} destination${dest === 1 ? '' : 's'})${apNote}.</p>`
+          : '<p class="mv-map-cue warn"><span class="mv-cue-dot march"></span>No march from this warrior — pick another or tap it again to deselect (need enough AP; wild/mountain = 2 AP).</p>';
       }
       const w = warriorPickHl ? warriorPickHl.size : 0;
       return w
@@ -1895,8 +1910,17 @@
         : '<p class="mv-map-cue warn"><span class="mv-cue-dot march-pick"></span>No warriors can march — need AP or a legal step.</p>';
     }
     if (t === 'muster') {
+      let apNote = '';
+      if (n > 0 && hl && hl.size) {
+        const costs = [...hl].map((id) => E.musterApCost(s, seat, id));
+        if (costs.length) {
+          const min = Math.min(...costs);
+          const max = Math.max(...costs);
+          apNote = min === max ? ` · <b>${min} AP</b> each` : ` · <b>${min}–${max} AP</b> (wild/mountain = 3 AP)`;
+        }
+      }
       return n
-        ? `<p class="mv-map-cue"><span class="mv-cue-dot muster"></span>Tap a <b>purple ring</b> — empty owned hex beside your warriors (${n}).</p>`
+        ? `<p class="mv-map-cue"><span class="mv-cue-dot muster"></span>Tap a <b>purple ring</b> — empty owned hex beside your warriors (${n})${apNote}.</p>`
         : '<p class="mv-map-cue warn"><span class="mv-cue-dot muster"></span>No muster sites — march to secure owned ground first.</p>';
     }
     if (t === 'battle') {
@@ -2188,7 +2212,7 @@
       if (ui.fromId != null) return 'Dashed <b>red</b> rings = foes you can fight (1 AP). Tap one or tap your warrior again to deselect.';
       return '<b>Battle</b>: <b>purple rings</b> = your warriors that can fight — tap one (white ring), then a <b>red dashed</b> foe.';
     }
-    if (ui.tool === 'muster') return 'Muster <b>(2+ AP)</b>: recruit on a highlighted <b>owned</b> hex beside your warriors. Safe empty neighbors get your border immediately. +1 AP on mountain or wild.';
+    if (ui.tool === 'muster') return 'Muster <b>(2 AP, or 3 on mountain/wild)</b>: recruit on a highlighted <b>owned</b> hex beside your warriors. Goblins ignore the wild +1. Safe empty neighbors claim border right away.';
     if (ui.tool === 'build') {
       const bc = buildCostCue(s.players[seat]?.factionId);
       return `Build: <b>amber rings</b> = hexes your people may build on (terrain rules). Your structure costs <b>${bc}</b>. See Rules.`;

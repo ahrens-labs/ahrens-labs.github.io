@@ -351,14 +351,28 @@
     });
   }
 
-  function terrainExtraMarch(state, seat, toTile, fromTile) {
+  /** +AP for entering wild/mountain (Goblins ignore wild; Elves ignore forest from Outpost on march only). */
+  function moveDestinationExtra(state, seat, toTile, fromTile, { forMuster = false } = {}) {
+    if (!toTile || toTile.terrain === 'water') return 0;
     const tr = TERRAIN_RULES[toTile.terrain];
-    if (!tr || tr.marchExtra == null) return null;
-    let extra = tr.marchExtra || 0;
+    const pool = forMuster ? 'musterExtra' : 'marchExtra';
+    if (!tr || tr[pool] == null) return 0;
+    let extra = tr[pool] || 0;
     const fid = state.players[seat].factionId;
-    if (fid === 'elf' && toTile.terrain === 'forest' && fromTile && outpostAdjacent(state, seat, fromTile)) extra = 0;
+    if (!forMuster && fid === 'elf' && toTile.terrain === 'forest' && fromTile && outpostAdjacent(state, seat, fromTile)) {
+      extra = 0;
+    }
     if (fid === 'goblin' && toTile.terrain === 'wild') extra = 0;
     return extra;
+  }
+
+  function terrainExtraMarch(state, seat, toTile, fromTile) {
+    if (!toTile || toTile.terrain === 'water') return null;
+    return moveDestinationExtra(state, seat, toTile, fromTile, { forMuster: false });
+  }
+
+  function terrainMusterExtra(state, seat, tile) {
+    return moveDestinationExtra(state, seat, tile, null, { forMuster: true });
   }
 
   function marchApCost(state, seat, fromId, toId) {
@@ -377,10 +391,12 @@
 
   function musterApCost(state, seat, tile) {
     if (!tile || tile.terrain === 'water') return 99;
-    const tr = TERRAIN_RULES[tile.terrain];
-    let extra = (tr && tr.musterExtra) || 0;
-    if (state.players[seat].factionId === 'goblin' && tile.terrain === 'wild') extra = 0;
-    return AP_COST.muster + extra;
+    return AP_COST.muster + terrainMusterExtra(state, seat, tile);
+  }
+
+  function powerMoveApCost(state, seat, fromTile, toTile, baseAp) {
+    if (!toTile || toTile.terrain === 'water') return 99;
+    return baseAp + moveDestinationExtra(state, seat, toTile, fromTile, { forMuster: false });
   }
 
   function affordAp(state, cost, dry, needMsg) {
@@ -1172,9 +1188,16 @@
     if (eff === 'muster_free') {
       if (!tile || !emptyHex(tile) || tile.owner !== seat || tile.terrain === 'water') return dry ? false : { ok: false, error: 'Need empty owned hex.' };
       if (!forcesAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to warriors.' };
+      const terrainCost = terrainMusterExtra(state, seat, tile);
+      if (terrainCost > 0) {
+        const afford = affordAp(state, terrainCost, dry, `Need ${terrainCost} AP for ${TERRAIN_RULES[tile.terrain]?.label || tile.terrain}.`);
+        if (afford !== true) return afford;
+        if (!dry) spendAp(state, terrainCost);
+      }
       if (!dry) {
         placeWarrior(tile, seat, { fresh: true });
-        log(state, seat, `${card.name} mustered a warrior.`);
+        const terrainNote = terrainCost ? ` (+${terrainCost} AP ${tile.terrain})` : '';
+        log(state, seat, `${card.name} mustered a warrior${terrainNote}.`);
         afterBoardChange(state);
       }
       return true;
@@ -1874,10 +1897,11 @@
       if (!from || !to || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your warrior.' };
       if (!neighbors(from).some((n) => n.q === to.q && n.r === to.r)) return dry ? false : { ok: false, error: 'Adjacent hex only.' };
       if (to.terrain === 'water' || (to.piece && to.piece.kind === 'structure')) return dry ? false : { ok: false, error: 'Cannot pixie-lift there.' };
-      const afford = affordAp(state, AP_COST.pixie_lift, dry, 'Need 1 AP.');
+      const liftCost = powerMoveApCost(state, seat, from, to, AP_COST.pixie_lift);
+      const afford = affordAp(state, liftCost, dry, `Need ${liftCost} AP.`);
       if (afford !== true) return afford;
       if (!dry) {
-        spendAp(state, AP_COST.pixie_lift);
+        spendAp(state, liftCost);
         const mover = from.piece;
         if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
           const b = battle(state, seat, from, to);
@@ -1886,7 +1910,7 @@
         from.piece = null;
         to.piece = copyMoverForSeat(mover, seat);
         setOwner(to, seat);
-        log(state, seat, 'Pixie lift (1 AP).');
+        log(state, seat, `Pixie lift (${liftCost} AP).`);
         trackMoverStep(state, seat, action.fromId, action.toId);
         afterBoardChange(state);
       }
@@ -1944,10 +1968,11 @@
       const [dq, dr] = AXIAL[dir];
       const dest = tileAt(state, hub.q + dq, hub.r + dr);
       if (!dest || dest.terrain === 'water' || (dest.piece && dest.piece.kind === 'structure')) return dry ? false : { ok: false, error: 'Blocked that way.' };
-      const afford = affordAp(state, AP_COST.mob_shift, dry, 'Need 2 AP.');
+      const shiftCost = powerMoveApCost(state, seat, hub, dest, AP_COST.mob_shift);
+      const afford = affordAp(state, shiftCost, dry, `Need ${shiftCost} AP.`);
       if (afford !== true) return afford;
       if (!dry) {
-        spendAp(state, AP_COST.mob_shift);
+        spendAp(state, shiftCost);
         const mover = hub.piece;
         if (dest.piece && dest.piece.kind === 'warrior' && dest.piece.seat !== seat) {
           const b = battle(state, seat, hub, dest);
@@ -1956,7 +1981,7 @@
         hub.piece = null;
         dest.piece = copyMoverForSeat(mover, seat);
         setOwner(dest, seat);
-        log(state, seat, 'Mob shift (2 AP).');
+        log(state, seat, `Mob shift (${shiftCost} AP).`);
         trackMoverStep(state, seat, hub.id, dest.id);
         afterBoardChange(state);
       }
@@ -2938,6 +2963,8 @@
     emptyHex,
     marchApCost,
     musterApCost,
+    terrainMusterExtra,
+    powerMoveApCost,
     refreshLines,
     gleamPathExists,
     forcesAdjacent,
