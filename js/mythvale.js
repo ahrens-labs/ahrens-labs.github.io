@@ -205,7 +205,7 @@
     'bless_grove', 'sparkle', 'tentacle', 'kindle', 'bulwark', 'raid', 'prophesy',
     'riddle_payout', 'crown_herald', 'glamour_swap', 'mob_shift', 'flame_sweep',
     'smash', 'arrow_shot', 'soar', 'pixie_lift', 'gleam_rush', 'undertow',
-    'battle_resolve', 'endTurn', 'playCard',
+    'battle_resolve', 'endTurn', 'playCard', 'reinforce',
   ]);
   let setup = {
     mode: 'ai',
@@ -1251,7 +1251,9 @@
     }))) {
       return true;
     }
-    if (a.t === 'playCard') {
+    if (a.t === 'reinforce' && a.tileId != null) {
+      toast('Warrior placed — your Deeds phase begins.');
+    } else if (a.t === 'playCard') {
       cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
     } else if (a.t === 'march' && a.fromId != null && a.toId != null) {
       const c = E.marchApCost(G.state, seat, a.fromId, a.toId);
@@ -1749,6 +1751,12 @@
 
   function tileHighlights(state, seat) {
     const hl = new Set();
+    if (state.subPhase === 'reinforce' && state.reinforceSeat === seat) {
+      state.tiles.forEach((t) => {
+        if (E.legalReinforcePlacement(state, seat, t.id)) hl.add(t.id);
+      });
+      return hl;
+    }
     const sel = ui.fromId;
     if (ui.tool === 'playCard') {
       cardPlayHighlights(state, seat, hl);
@@ -1918,6 +1926,12 @@
 
   function mapActionCue(seat, s, hl, warriorPickHl) {
     if (s.phase === 'over' || !hl) return '';
+    if (s.subPhase === 'reinforce' && s.reinforceSeat === seat) {
+      const n = hl.size;
+      return n
+        ? `<p class="mv-map-cue"><span class="mv-cue-dot muster"></span><b>Return to the field</b> — tap a highlighted empty hex to place a warrior (free), then your Deeds phase.</p>`
+        : '<p class="mv-map-cue warn"><span class="mv-cue-dot"></span>No legal hex to return — contest territory with structures or cards.</p>';
+    }
     if (!ui.tool) {
       return '<p class="mv-map-cue"><span class="mv-cue-dot"></span>Choose an action above the map — <b>March</b>, <b>Battle</b>, <b>Muster</b>, build/gather, or a people power — or play a Vale card.</p>';
     }
@@ -2240,6 +2254,9 @@
 
   function phaseBlurb(seat) {
     const s = G.state;
+    if (s.subPhase === 'reinforce' && s.reinforceSeat === seat) {
+      return '<b>No warriors on the map.</b> Tap a highlighted hex to place one warrior for free — then you get your normal AP and Deeds phase.';
+    }
     if (s.phase === 'over') {
       const w = s.players[s.winner];
       const fac = F.byId[w.factionId];
@@ -2356,6 +2373,15 @@
       if (!isMyOnlineTurn()) return;
     } else if (p.ai) return;
     const tile = G.state.tiles[tileId];
+
+    if (G.state.subPhase === 'reinforce' && G.state.reinforceSeat === seat) {
+      if (E.legal(G.state, seat, { t: 'reinforce', tileId })) {
+        act({ t: 'reinforce', tileId });
+      } else {
+        toast('Tap a highlighted hex — your land, neutral ground, or beside your structure (Kraken: tentacle water).');
+      }
+      return;
+    }
 
     if (ui.tool === 'playCard' && ui.cardId && C) {
       const card = C.byId[ui.cardId];
@@ -2565,14 +2591,15 @@
     const viewFac = F.byId[vp?.factionId];
     const myTurn = G.mode !== 'online' || isMyOnlineTurn();
     const waitAi = s.phase !== 'over' && ((tp && tp.ai && G.mode !== 'online') || (G.mode === 'online' && !myTurn));
+    const reinforce = s.subPhase === 'reinforce' && s.reinforceSeat === turn && (G.mode !== 'online' || myTurn);
     const specials = s.phase === 'over' ? [] : specialButtons(turn, s);
     const mobDirs = (ui.tool === 'mob_shift' && ui.fromId != null && s.phase !== 'over' && !waitAi)
       ? `<div class="mv-mob-dirs"><span class="hint">Mob direction:</span>${[0, 1, 2, 3, 4, 5].map((d) =>
         `<button type="button" class="btn sm" data-mob-dir="${d}">→${d + 1}</button>`).join('')}</div>`
       : '';
 
-    const gatherBar = (s.phase === 'over' || waitAi) ? '' : gatherToolbarHtml(turn, s);
-    const mapToolbar = (s.phase === 'over' || waitAi) ? '' : `<div class="mv-map-toolbar panel">
+    const gatherBar = (s.phase === 'over' || waitAi || reinforce) ? '' : gatherToolbarHtml(turn, s);
+    const mapToolbar = (s.phase === 'over' || waitAi) ? (reinforce ? `<div class="mv-map-toolbar panel"><p class="hint mv-reinforce-banner"><b>Return</b> — tap the map to place your warrior before Deeds.</p></div>` : '') : reinforce ? `<div class="mv-map-toolbar panel"><p class="hint mv-reinforce-banner"><b>Return</b> — tap the map to place your warrior before Deeds.</p></div>` : `<div class="mv-map-toolbar panel">
       <p class="mv-map-toolbar-hint"><b>March</b> / <b>Battle</b> / <b>Muster</b> on the map · <b>Chop / Quarry / Prospect</b> gather from your warrior’s hex</p>
       ${gatherBar}
       <div class="mv-map-toolbar-row">
@@ -2605,20 +2632,21 @@
         : '';
 
     const turnBoard = (s.phase !== 'over' && !waitAi)
-      ? turnBoardHtml(turn, s, { blurbHtml: phaseBlurb(turn), handSeat: viewer })
+      ? turnBoardHtml(turn, s, { blurbHtml: phaseBlurb(turn), handSeat: reinforce ? turn : viewer })
       : '';
     const sideBody = s.phase === 'over' || waitAi ? body : '';
 
     const yourTiles = s.tiles.filter((t) => E.territorySeat(s, t) === viewer).length;
-    const actionHl = (s.phase !== 'over' && !waitAi) ? tileHighlights(s, turn) : new Set();
-    const warriorPickHl = (s.phase !== 'over' && !waitAi) ? warriorPickHighlights(s, turn) : new Set();
-    const mapCue = (s.phase !== 'over' && !waitAi) ? mapActionCue(turn, s, actionHl, warriorPickHl) : '';
+    const showMapPlay = s.phase !== 'over' && !waitAi;
+    const actionHl = showMapPlay ? tileHighlights(s, turn) : new Set();
+    const warriorPickHl = (showMapPlay && !reinforce) ? warriorPickHighlights(s, turn) : new Set();
+    const mapCue = showMapPlay ? mapActionCue(turn, s, actionHl, warriorPickHl) : '';
 
     return `${playTopbar()}<div class="mv-app"><div class="mv-meters">
       <div class="meter"><b>Players</b><span>${s.players.length}</span></div>
       <div class="meter"><b>Your people</b><span>${viewFac ? `${viewFac.icon} ${esc(viewFac.name)}` : '—'}</span></div>
       <div class="meter" title="Hexes with your colored border"><b>Your territory</b><span>${yourTiles}</span></div>
-      <div class="meter"><b>Action points</b><span>${waitAi ? '—' : s.apLeft}</span></div>
+      <div class="meter"><b>Action points</b><span>${waitAi || reinforce ? (reinforce ? 'after placement' : '—') : s.apLeft}</span></div>
       ${R ? `<div class="meter mv-res-meter" title="Wood, Stone, and Gold"><b>Stock</b><span class="mv-res-meter-items">${R.walletHtml(R.amounts(vp), 16)}</span></div>` : ''}
       <div class="meter"><b>Glory</b><span>${vp.glory} / ${E.gloryTarget(viewer, s)}</span></div>
     </div>

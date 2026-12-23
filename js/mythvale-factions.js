@@ -210,6 +210,10 @@
       body: 'Muster recruits a warrior on an empty hex you already own, next to your warrior, Herald, or structure (not water). Base cost is 2 AP — marching the front line is cheaper than raising troops. +1 AP more on mountain or wild hexes (3 AP total; Goblins ignore wild). New warriors immediately claim safe empty neighbors — hexes with no rival warriors or structures touching them. Further border growth follows the warrior-border rules below.',
     },
     {
+      title: 'Return to the field',
+      body: 'At the start of your turn, after Omen powers (such as Goblin Warren spawns), if you have no warriors or Heralds on the map you must place one warrior for free before Deeds. Pick any empty hex you own, any neutral land hex, or any empty hex next to your structure (Kraken may use tentacle water). Then your 5 AP Deeds phase begins as usual.',
+    },
+    {
       title: 'Your long turn',
       body: 'Turn ladder under the map: Omen (powers refresh; draw one Vale card and one Wayfarer card — no free resources), Deeds (spend AP on the map — instant Glory only from contested deeds like raids, burns, and battle trophies), End turn (Ledger tallies what you still hold — blessed woods, wild camps, hoard gems, realm size — then play passes). Each people’s structure has its own build price (AP plus Wood, Stone, and/or Gold). The Build button shows your exact cost. A banner flashes whose turn it is when play passes; computer rivals take visible steps between actions.',
     },

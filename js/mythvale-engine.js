@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 26;
+  const SAVE_V = 27;
   /** Hex map radius for a full four-player match (91 hexes). */
   const BOARD_RADIUS = 5;
 
@@ -515,6 +515,23 @@
     if (!territoryOwnedBy(state, seat, tile)) return false;
     if (!forcesAdjacent(state, seat, tile)) return false;
     return true;
+  }
+
+  /** Free warrior placement at dawn when you have no warriors or Heralds left (after Warren spawns). */
+  function legalReinforcePlacement(state, seat, tileId) {
+    const tile = state.tiles[tileId];
+    if (!tile || !emptyHex(tile)) return false;
+    const fid = state.players[seat]?.factionId;
+    if (tile.terrain === 'water') {
+      return fid === 'kraken' && !!tile.markers?.tentacle;
+    }
+    if (territoryOwnedBy(state, seat, tile)) return true;
+    if (tile.owner == null) return true;
+    return forcesAdjacent(state, seat, tile);
+  }
+
+  function needsReinforceAtTurnStart(state, seat) {
+    return warriorCount(state, seat) === 0;
   }
 
   function powerMoveApCost(state, seat, fromTile, toTile, baseAp) {
@@ -1097,7 +1114,15 @@
       if (t.markers?.snare && t.piece && t.piece.seat === seat) delete t.markers.snare;
       if (t.markers?.elfVeil && t.piece && t.piece.seat === seat) delete t.markers.elfVeil;
     });
-    beginTurnDeedTrack(state, seat);
+    if (needsReinforceAtTurnStart(state, seat)) {
+      state.subPhase = 'reinforce';
+      state.reinforceSeat = seat;
+      log(state, seat, 'No warriors on the map — place one to return (free).');
+    } else {
+      state.subPhase = 'actions';
+      delete state.reinforceSeat;
+      beginTurnDeedTrack(state, seat);
+    }
   }
 
   /** Expected Ledger Glory at end of turn (read-only; mirrors scoreFaction). */
@@ -1753,6 +1778,24 @@
     const fid = p.factionId;
     const t = action && action.t;
 
+    if (state.subPhase === 'reinforce') {
+      if (state.reinforceSeat !== seat) return dry ? false : { ok: false, error: 'Not your placement.' };
+      if (t !== 'reinforce') return dry ? false : { ok: false, error: 'Choose a hex to place your warrior first.' };
+      if (!legalReinforcePlacement(state, seat, action.tileId)) {
+        return dry ? false : { ok: false, error: 'Need empty hex you own, neutral land, or beside your structure (Kraken: tentacle water).' };
+      }
+      if (!dry) {
+        const tile = state.tiles[action.tileId];
+        placeWarrior(tile, seat, { fresh: true });
+        state.subPhase = 'actions';
+        delete state.reinforceSeat;
+        log(state, seat, 'Returned to the field.');
+        afterBoardChange(state);
+        beginTurnDeedTrack(state, seat);
+      }
+      return dry ? true : { ok: true };
+    }
+
     if (state.pendingBattle) {
       if (t !== 'battle_resolve') return dry ? false : { ok: false, error: 'Finish your battle — advance or hold.' };
       const pb = state.pendingBattle;
@@ -1777,6 +1820,7 @@
     }
 
     if (t === 'endTurn') {
+      if (state.subPhase === 'reinforce') return dry ? false : { ok: false, error: 'Place your warrior first.' };
       if (state.subPhase !== 'actions') return dry ? false : { ok: false, error: 'Finish actions first.' };
       if (!dry) endTurn(state);
       return dry ? true : { ok: true };
@@ -2578,6 +2622,10 @@
     const t = action.t;
     const tile = action.tileId != null ? state.tiles[action.tileId] : null;
     const to = action.toId != null ? state.tiles[action.toId] : null;
+    if (t === 'reinforce') {
+      const tile = state.tiles[action.tileId];
+      return 8 + (tile ? aiTileGloryValue(state, seat, tile) : 0);
+    }
     if (t === 'riddle_payout') return 3;
     if (t === 'flame_sweep' && isEnemyPiece(tile?.piece, seat) && tile?.piece?.subtype === 'hoard') return 2;
     if (t === 'flame_sweep' && isEnemyPiece(tile?.piece, seat) && (tile?.piece?.shield || 0) > 0) return 1;
@@ -2964,6 +3012,17 @@
       return acts;
     }
 
+    if (state.subPhase === 'reinforce' && state.reinforceSeat === seat) {
+      state.tiles.forEach((tile) => aiPushLegal(acts, state, seat, { t: 'reinforce', tileId: tile.id }));
+      if (!acts.length) {
+        state.subPhase = 'actions';
+        delete state.reinforceSeat;
+        beginTurnDeedTrack(state, seat);
+        acts.push({ t: 'endTurn' });
+      }
+      return acts;
+    }
+
     acts.push({ t: 'endTurn' });
 
     const hand = p.cards?.hand || [];
@@ -3168,6 +3227,8 @@
     legal,
     legalBuildPlacement,
     legalMusterPlacement,
+    legalReinforcePlacement,
+    needsReinforceAtTurnStart,
     apply,
     waitingOn,
     actionsFor,
