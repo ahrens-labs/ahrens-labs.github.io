@@ -853,6 +853,14 @@
     };
   }
 
+  /** Attach fight roll to apply result when a clash was resolved (for UI dice modal). */
+  function withBattleOnSuccess(out, bout) {
+    if (!bout?.battle) return out;
+    const patch = { battle: bout.battle };
+    if (bout.needsAdvance != null) patch.needsAdvance = bout.needsAdvance;
+    return { ...out, ...patch };
+  }
+
   /** Roll fight, remove losers or set pending advance for attacker wins. */
   function fightBattle(state, attackerSeat, fromTile, toTile, dry, opts) {
     const result = resolveBattleRoll(state, attackerSeat, fromTile, toTile);
@@ -1512,11 +1520,11 @@
       }
       if (!dry) {
         if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
-          const b = battle(state, seat, from, to);
-          if (!b.ok) return b;
+          const bout = battle(state, seat, from, to);
+          if (!bout.ok) return bout;
           trackMoverStep(state, seat, from.id, to.id);
           afterBoardChange(state);
-          return b.battle ? { ok: true, battle: b.battle } : true;
+          return withBattleOnSuccess({ ok: true }, bout);
         }
         const mover = from.piece;
         vacateHex(from);
@@ -1533,11 +1541,11 @@
       if (!canMarchWildFree(state, seat, from.id, to.id)) return dry ? false : { ok: false, error: 'Illegal wild march.' };
       if (!dry) {
         if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
-          const b = battle(state, seat, from, to);
-          if (!b.ok) return b;
+          const bout = battle(state, seat, from, to);
+          if (!bout.ok) return bout;
           trackMoverStep(state, seat, from.id, to.id);
           afterBoardChange(state);
-          return b.battle ? { ok: true, battle: b.battle } : true;
+          return withBattleOnSuccess({ ok: true }, bout);
         }
         const mover = from.piece;
         vacateHex(from);
@@ -1935,15 +1943,17 @@
       if (!dry) {
         spendAp(state, AP_COST.gleam_rush);
         const mover = start.piece;
+        let bout = null;
         if (end.piece && end.piece.kind === 'warrior' && end.piece.seat !== seat) {
-          const b = battle(state, seat, start, end);
-          if (!b.ok) return b;
+          bout = battle(state, seat, start, end);
+          if (!bout.ok) return bout;
         }
         vacateHex(start);
         end.piece = copyMoverForSeat(mover, seat);
         log(state, seat, 'Gleam rush (2 AP) through the wildwood.');
         trackMoverStep(state, seat, fromId, toId);
         afterBoardChange(state);
+        return withBattleOnSuccess({ ok: true }, bout);
       }
       return dry ? true : { ok: true };
     }
@@ -1970,15 +1980,17 @@
       if (!dry) {
         spendAp(state, AP_COST.soar);
         const mover = from.piece;
+        let bout = null;
         if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
-          const b = battle(state, seat, from, to);
-          if (!b.ok) return b;
+          bout = battle(state, seat, from, to);
+          if (!bout.ok) return bout;
         }
         vacateHex(from);
         to.piece = copyMoverForSeat(mover, seat);
         log(state, seat, 'Soared to the peaks (1 AP).');
         trackMoverStep(state, seat, action.fromId, action.toId);
         afterBoardChange(state);
+        return withBattleOnSuccess({ ok: true }, bout);
       }
       return dry ? true : { ok: true };
     }
@@ -1995,15 +2007,17 @@
       if (!dry) {
         spendAp(state, liftCost);
         const mover = from.piece;
+        let bout = null;
         if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
-          const b = battle(state, seat, from, to);
-          if (!b.ok) return b;
+          bout = battle(state, seat, from, to);
+          if (!bout.ok) return bout;
         }
         vacateHex(from);
         to.piece = copyMoverForSeat(mover, seat);
         log(state, seat, `Pixie lift (${liftCost} AP).`);
         trackMoverStep(state, seat, action.fromId, action.toId);
         afterBoardChange(state);
+        return withBattleOnSuccess({ ok: true }, bout);
       }
       return dry ? true : { ok: true };
     }
@@ -2066,15 +2080,17 @@
       if (!dry) {
         spendAp(state, shiftCost);
         const mover = hub.piece;
+        let bout = null;
         if (dest.piece && dest.piece.kind === 'warrior' && dest.piece.seat !== seat) {
-          const b = battle(state, seat, hub, dest);
-          if (!b.ok) return b;
+          bout = battle(state, seat, hub, dest);
+          if (!bout.ok) return bout;
         }
         vacateHex(hub);
         dest.piece = copyMoverForSeat(mover, seat);
         log(state, seat, `Mob shift (${shiftCost} AP).`);
         trackMoverStep(state, seat, hub.id, dest.id);
         afterBoardChange(state);
+        return withBattleOnSuccess({ ok: true }, bout);
       }
       return dry ? true : { ok: true };
     }

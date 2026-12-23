@@ -345,11 +345,13 @@
       const seat = G.state.turnSeat;
       const pl = G.state.players[seat];
       if (!pl?.ai) break;
+      const prevBattle = G.state.lastBattle;
       const choice = E.aiChoose(G.state, seat);
       if (!choice) break;
       let r = E.apply(G.state, seat, choice);
-      if (r.battle && battleInvolvesViewer(r.battle)) {
-        viewerBattle = r.battle;
+      const modalBattle = battleForModal(prevBattle, r);
+      if (modalBattle) {
+        viewerBattle = modalBattle;
         viewerApply = r;
         break;
       }
@@ -360,7 +362,7 @@
       }
     }
     if (viewerBattle) {
-      openBattleModalIfViewer(viewerBattle, viewerApply, () => {
+      openBattleModalIfNeeded(null, { ...viewerApply, battle: viewerBattle }, () => {
         save();
         if (G.state.phase === 'over') maybeShowVictory(false);
         else if (isAiTask()) runAiTurnsInstant();
@@ -413,6 +415,7 @@
     }
     const pause = choice.t === 'endTurn' ? 900 : 700;
     aiShow(aiActionLabel(choice), () => {
+      const prevBattle = G.state.lastBattle;
       let r = E.apply(G.state, seat, choice);
       const afterAiBattle = () => {
         save();
@@ -428,7 +431,7 @@
         }
         scheduleAi();
       };
-      if (openBattleModalIfViewer(r.battle, r, afterAiBattle)) return;
+      if (openBattleModalIfNeeded(prevBattle, r, afterAiBattle)) return;
       if (!r.ok) {
         save();
         render();
@@ -773,26 +776,46 @@
     return h != null && battle.atk === h;
   }
 
+  /** New fight roll the viewer has not dismissed yet (from apply result or synced state.lastBattle). */
+  function battleForModal(prevBattle, applyResult) {
+    if (applyResult?.battle && battleInvolvesViewer(applyResult.battle)) return applyResult.battle;
+    const lb = G?.state?.lastBattle;
+    if (!lb || !battleInvolvesViewer(lb)) return null;
+    const key = battleModalKey(lb);
+    if (key === ui.lastBattleModalKey) return null;
+    return lb;
+  }
+
+  function advanceChoiceForBattle(battle, applyResult) {
+    if (applyResult?.needsAdvance != null) return !!applyResult.needsAdvance;
+    const pb = G.state?.pendingBattle;
+    const h = battle && humanSeatInBattle(battle);
+    return !!(pb && h != null && pb.atk === h);
+  }
+
   function openBattleModalIfViewer(battle, applyResult, onDone) {
     if (!battle || !battleInvolvesViewer(battle)) return false;
     ui.lastBattleModalKey = battleModalKey(battle);
     ui.battleModal = true;
-    const needsAdv = battleNeedsAdvanceChoice(battle, applyResult);
+    const needsAdv = battleNeedsAdvanceChoice(battle, applyResult || { ok: true });
     save();
     render();
     showBattleModal(battle, needsAdv, () => afterBattleUiDone(onDone));
     return true;
   }
 
+  function openBattleModalIfNeeded(prevBattle, applyResult, onDone) {
+    if (ui.battleModal) return false;
+    const battle = battleForModal(prevBattle, applyResult);
+    if (!battle) return false;
+    const wrap = applyResult ? { ...applyResult } : { ok: true };
+    if (wrap.ok === undefined) wrap.ok = true;
+    wrap.needsAdvance = advanceChoiceForBattle(battle, applyResult);
+    return openBattleModalIfViewer(battle, wrap, onDone);
+  }
+
   function maybeShowBattleFromState(prevBattle) {
-    const b = G?.state?.lastBattle;
-    if (!b || !battleInvolvesViewer(b) || ui.battleModal) return;
-    const key = battleModalKey(b);
-    if (key === ui.lastBattleModalKey) return;
-    if (prevBattle && battleModalKey(prevBattle) === key) return;
-    const pb = G.state.pendingBattle;
-    const h = humanSeatInBattle(b);
-    openBattleModalIfViewer(b, { ok: true, needsAdvance: !!(pb && h != null && pb.atk === h) }, () => {
+    openBattleModalIfNeeded(prevBattle, null, () => {
       save();
       render();
     });
@@ -1176,7 +1199,7 @@
         const prevBattle = G.state.lastBattle;
         const r = E.apply(G.state, seat, a);
         if (!r.ok) {
-          if (r.battle && openBattleModalIfViewer(r.battle, r, () => {
+          if (openBattleModalIfNeeded(prevBattle, r, () => {
             toast(esc(r.error || 'Battle lost.'));
             finishAct();
           })) {
@@ -1185,7 +1208,7 @@
           toast(esc(r.error || 'Not allowed.'));
           return false;
         }
-        if (r.battle && openBattleModalIfViewer(r.battle, r, () => afterBattleUiDone(() => {
+        if (openBattleModalIfNeeded(prevBattle, r, () => afterBattleUiDone(() => {
           if (a.t === 'playCard') cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
           finishAct();
           Online.send(a);
@@ -1193,7 +1216,6 @@
           return true;
         }
         if (a.t === 'playCard') cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
-        else maybeShowBattleFromState(prevBattle);
         finishAct();
         Online.send(a);
         return true;
@@ -1214,7 +1236,7 @@
     const prevBattle = G.state.lastBattle;
     const r = E.apply(G.state, seat, a);
     if (!r.ok) {
-      if (r.battle && openBattleModalIfViewer(r.battle, r, () => {
+      if (openBattleModalIfNeeded(prevBattle, r, () => {
         toast(esc(r.error || 'Battle lost.'));
         finishAct();
       })) {
@@ -1223,7 +1245,7 @@
       toast(esc(r.error || 'Not allowed.'));
       return false;
     }
-    if (r.battle && openBattleModalIfViewer(r.battle, r, () => afterBattleUiDone(() => {
+    if (openBattleModalIfNeeded(prevBattle, r, () => afterBattleUiDone(() => {
       if (a.t === 'playCard') cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
       finishAct();
     }))) {
@@ -1231,7 +1253,6 @@
     }
     if (a.t === 'playCard') {
       cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
-      maybeShowBattleFromState(prevBattle);
     } else if (a.t === 'march' && a.fromId != null && a.toId != null) {
       const c = E.marchApCost(G.state, seat, a.fromId, a.toId);
       toast(`Marched · ${c} AP spent · ${G.state.apLeft} left`);
