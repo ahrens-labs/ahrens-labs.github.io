@@ -1359,7 +1359,7 @@
   function ledgerStepNote(seat, s) {
     const fid = s.players[seat]?.factionId;
     const fac = F.byId[fid];
-    return fac?.scoring ? `Goal: 25 Glory — ${fac.scoring.split('. ').slice(1).join('. ') || fac.scoring}` : 'Pass the turn when you are out of deeds.';
+    return fac?.scoring ? `Goal: ${E.GLORY_WIN} Glory — ${fac.scoring.split('. ').slice(1).join('. ') || fac.scoring}` : 'Pass the turn when you are out of deeds.';
   }
 
   function turnLaneSteps(seat, s) {

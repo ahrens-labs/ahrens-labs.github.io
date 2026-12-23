@@ -9,7 +9,7 @@
       icon: '🐉',
       color: '#c0392b',
       tagline: 'Hoard gems on peaks and scorch rival works.',
-      scoring: 'First to 25 Glory wins. +3 Glory when you raise a Hoard; +2 when Flame Sweep ruins a structure; +1 when you prospect Gold on a mountain; +1 when you breach a structure in battle.',
+      scoring: 'First to 30 Glory wins. +2 when you raise a Hoard; +1 when Flame Sweep ruins a structure; +1 when you breach a structure in battle (gathering pays stock, not Glory).',
       turn: 'Hoards gain gems at dawn (for cards & flavor) · Spend 5 AP earning Glory as you act · End turn to pass.',
       actions: ['march', 'muster', 'build_hoard', 'flame_sweep', 'gather_gold'],
       unique: [
@@ -25,14 +25,14 @@
       icon: '🦄',
       color: '#9b59b6',
       tagline: 'Bless the deep woods and outrun foes through the wildwood.',
-      scoring: 'First to 25 Glory. +1 Glory each time you bless a new forest; +1 when you gleam 2+ forest steps; +3 when you crown a Herald; +1 when you chop Wood on blessed forest.',
+      scoring: 'First to 30 Glory. +1 when you bless a new forest (3 AP); +2 when you crown a Herald on blessed wood. Wood and territory fuel the plan — Glory is sparse.',
       turn: 'Draw at dawn · Spend 5 AP — bless, gleam, crown · End to pass.',
       actions: ['march', 'muster', 'bless_grove', 'gleam_rush', 'build_sanctum'],
       unique: [
         'Gleam Rush (2 AP): move one warrior up to 2 forest hexes (no battle mid-path).',
         'Bless Forest (3 AP): place Blessing on a forest hex you own.',
         'Sanctum (structure) on forest only; counts as warrior supply.',
-        'Crown Herald (2 AP + 1 Wood + 1 Gold): +3 Glory instantly.',
+        'Crown Herald (2 AP + 1 Wood + 1 Gold): +2 Glory instantly.',
         'Chop forest for Wood; blessed forests give +1 extra Wood per gather.',
       ],
       start: { warriors: 2, structures: 0 },
@@ -43,7 +43,7 @@
       icon: '🏹',
       color: '#27ae60',
       tagline: 'Hold the tree-line with outposts and striking at range.',
-      scoring: 'First to 25 Glory. +2 Glory per Outpost you build; +1 per Arrow Shot kill; +1 when you win a battle in forest.',
+      scoring: 'First to 30 Glory. +1 per Outpost you build; +1 per Arrow Shot kill; +1 when you win a battle in forest.',
       turn: 'Free Arrow at dawn · Spend 5 AP on shots and ambushes · End to pass.',
       actions: ['march', 'muster', 'build_outpost', 'arrow_shot', 'fade_back'],
       unique: [
@@ -60,7 +60,7 @@
       icon: '👺',
       color: '#6c8d3b',
       tagline: 'Spill from warrens and overrun the wild hexes in a mob.',
-      scoring: 'First to 25 Glory. +1 Raid on your wild hex (once/turn); +1 each new wild hex you plant a warrior on; +1 when a Warren spawns a goblin at dawn; +2 Glory when you build a Warren.',
+      scoring: 'First to 30 Glory. +1 Raid on your wild hex (once/turn); +1 each new wild hex you plant a warrior on; +2 when you build a Warren.',
       turn: 'Warrens spawn at dawn · Spend 5 AP mobbing the wild · End to pass.',
       actions: ['march', 'muster', 'build_warren', 'mob_shift', 'raid'],
       unique: [
@@ -77,7 +77,7 @@
       icon: '🔥',
       color: '#e67e22',
       tagline: 'Fall to ash and rise again; the map remembers every flame.',
-      scoring: 'First to 25 Glory. +1 when your warrior falls to ash; +2 when you Kindle rebirth; +1 when you prospect Gold on ash; +2 when you raise a Pyre.',
+      scoring: 'First to 30 Glory. +1 when you Kindle rebirth; +1 when you raise a Pyre. Ash fuels kindling — not instant Glory on death.',
       turn: 'Ashes linger on the map · Spend 5 AP kindling and prospecting · End to pass.',
       actions: ['march', 'muster', 'build_pyre', 'kindle', 'rebirth'],
       unique: [
@@ -93,7 +93,7 @@
       icon: '🦅',
       color: '#2980b9',
       tagline: 'Strike from the sky and lock the high passes.',
-      scoring: 'First to 25 Glory. +2 the first time you alone hold a summit; +1 when you prospect Gold on a summit; +2 when you build an Aerie.',
+      scoring: 'First to 30 Glory. +1 the first time you alone hold a summit; +1 when you build an Aerie.',
       turn: 'Summit warriors gain +1 AP · Spend 5 AP soaring between peaks · End to pass.',
       actions: ['march', 'muster', 'soar', 'build_aerie', 'talon_grab'],
       unique: [
@@ -109,7 +109,7 @@
       icon: '🦑',
       color: '#16a085',
       tagline: 'Crawl the shores and drag the land into the tide.',
-      scoring: 'First to 25 Glory. +1 per Tentacle hex you mark; +2 when Undertow hauls or drowns a foe; +1 coastal Gold prospect; +2 when you build a Pool.',
+      scoring: 'First to 30 Glory. +1 when Undertow hauls or drowns a foe; +1 when you build a Pool.',
       turn: 'Tide creeps at dawn · Spend 5 AP on tentacles and drags · End to pass.',
       actions: ['march', 'muster', 'build_pool', 'tentacle', 'undertow'],
       unique: [
@@ -125,7 +125,7 @@
       icon: '🧚',
       color: '#e056fd',
       tagline: 'Paint the vale in your colors — wide borders bring Ledger Glory.',
-      scoring: 'First to 25 Glory. +1 per Sparkle meadow; +1 per Glamour Swap; +2 Glory each time your realm grows by 5 hexes you own.',
+      scoring: 'First to 30 Glory. +1 Glory each time your realm grows by 10 hexes you own (sparkle and swap paint — they do not score alone).',
       turn: 'Spend 5 AP painting the vale — sparkle, swap, expand · End to pass.',
       actions: ['march', 'muster', 'glamour_swap', 'sparkle', 'pixie_lift'],
       unique: [
@@ -141,7 +141,7 @@
       icon: '🧌',
       color: '#7f5539',
       tagline: 'Smash bridges and toll the mountain gates.',
-      scoring: 'First to 25 Glory. +1 per Smash kill; +1 per Bulwark shield; +2 when you quarry Stone on a pass; +2 when you shatter a structure in battle.',
+      scoring: 'First to 30 Glory. +1 when you shatter a structure in battle; +1 when you raise a Bridge (Bulwark shields do not score).',
       turn: 'Free Smash at dawn · Spend 5 AP smashing and fortifying · End to pass.',
       actions: ['march', 'muster', 'build_bridge', 'smash', 'bulwark'],
       unique: [
@@ -157,7 +157,7 @@
       icon: '🦁',
       color: '#d4ac0d',
       tagline: 'Hoard riddles won from battle and prophesy the next clash.',
-      scoring: 'First to 25 Glory. +1 when you slay a warrior (+1 Riddle token too); trade 3 Riddles for +3 Glory; +1 Prophesy; +1 winning battle beside your Obelisk.',
+      scoring: 'First to 30 Glory. +1 Riddle token per warrior you slay; trade 3 Riddles for +2 Glory; +1 winning battle beside your Obelisk; +1 when you build an Obelisk.',
       turn: 'Whispers at dawn · Spend 5 AP on riddles and omens · End to pass.',
       actions: ['march', 'muster', 'build_obelisk', 'prophesy', 'riddle_payout'],
       unique: [
@@ -211,7 +211,7 @@
     },
     {
       title: 'Wood, Stone, and Gold (spending)',
-      body: 'All players use Wood, Stone, and Gold (icon meters at the top of play). Builds and many cards cost specific types shown with the same icons on each card. Glory is earned mostly during deeds — each people has its own triggers (+1 when you ___, and so on). Ending your turn passes play; it no longer tallies a big score pile.',
+      body: 'All players use Wood, Stone, and Gold (icon meters at the top of play). Builds and many cards cost specific types shown with the same icons on each card. Glory is rare — you earn it only from your people’s big scoring deeds (structures, raids, riddles, milestones), not from routine gathers or map paint. Ending your turn passes play; there is no bulk tally.',
     },
     {
       title: 'Vale & Wayfarer cards',
@@ -227,7 +227,7 @@
     },
     {
       title: 'Glory & victory',
-      body: 'Everyone races to 25 Glory (see your people’s scoring in “Your powers”). Glory ticks up immediately when you complete scoring deeds. Track progress on the standings strip (current/25). First player to 25 wins; the game then shows a scorecard reveal (skippable).',
+      body: 'Everyone races to 30 Glory (see your people’s scoring in “Your powers”). Glory appears only when you complete a scoring deed — plan around your win condition instead of farming +1 on every action. Track progress on the standings strip. First player to 30 wins; the game then shows a scorecard reveal (skippable).',
     },
   ];
 
