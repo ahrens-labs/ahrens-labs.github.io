@@ -450,6 +450,7 @@ body {
   font-family: "Lilita One", var(--ahrens-ui-font), sans-serif;
   font-size: 11px; fill: #1a0f2e; pointer-events: none;
 }
+.mv-gem-count { font-size: 13px; font-weight: 700; paint-order: stroke fill; stroke: rgba(255, 248, 232, 0.85); stroke-width: 2px; }
 .mv-seat-token { border-radius: 4px; vertical-align: middle; }
 .mv-vale-tag { font-size: 0.62rem; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.04em; }
 .mv-owner-badge-img { pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.35)); }

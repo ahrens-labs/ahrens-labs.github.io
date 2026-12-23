@@ -672,11 +672,11 @@
 
   const TURN_GUIDE = {
     dragon: {
-      summary: 'Hoards gain gems at dawn — raid the vale, then bank gems when you close the turn.',
+      summary: 'Hoards gain gems at dawn — raid the vale, then bank gems when you end the turn.',
       steps: [
         { key: 'omen', title: 'Hoard gleam', lead: 'Gems swell on each Hoard you hold.' },
         { key: 'act', title: 'Raid & quarry', lead: 'March, quarry by Hoards, stock Wood and Stone.' },
-        { key: 'ledger', title: 'Bank hoard', lead: 'Closing turn cashes gems into Glory.' },
+        { key: 'ledger', title: 'Bank hoard', lead: 'End turn to cash gems into Glory.' },
       ],
     },
     unicorn: {
@@ -703,7 +703,7 @@
       ],
     },
     phoenix: {
-      summary: 'Ash and Pyres feed rebirth — pair ash markers when you close the turn.',
+      summary: 'Ash and Pyres feed rebirth — pair ash markers when you end the turn.',
       steps: [
         { key: 'omen', title: 'Ember breath', lead: 'Draw cards; kindle from ash when ready.' },
         { key: 'act', title: 'Ash & flame', lead: 'Place ash, flame sweep, prospect on ash for Gold.' },
@@ -949,7 +949,8 @@
       const href = P.structureUrl(fid);
       let gems = '';
       if (p.subtype === 'hoard' && p.gems) {
-        gems = `<text class="mv-gem-count" x="${cx}" y="${cy + HEX_R - 4}" text-anchor="middle">${p.gems}</text>`;
+        const gemY = (cy + 2).toFixed(1);
+        gems = `<text class="mv-gem-count" x="${cx}" y="${gemY}" text-anchor="middle" dominant-baseline="central">${p.gems}</text>`;
       }
       const sh = p.shield ? `<text class="mv-shield-count" x="${cx + 10}" y="${cy - 12}" text-anchor="middle">+${p.shield}</text>` : '';
       return `<image class="mv-piece-img structure" href="${href}" xlink:href="${href}" x="${x}" y="${y}" width="${sw}" height="${sw}"/>${gems}${sh}`;
