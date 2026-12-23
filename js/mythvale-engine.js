@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 25;
+  const SAVE_V = 26;
   /** Hex map radius for a full four-player match (91 hexes). */
   const BOARD_RADIUS = 5;
 
@@ -260,6 +260,26 @@
     checkWin(state);
   }
 
+  function hasOpponent(state, seat) {
+    if (!state?.players) return false;
+    for (let i = 0; i < state.players.length; i++) {
+      if (i !== seat && state.players[i]) return true;
+    }
+    return false;
+  }
+
+  function isEnemyPiece(piece, seat) {
+    return !!(piece && piece.seat != null && piece.seat !== seat);
+  }
+
+  /** Phoenix ash from your warrior's death on hexes rivals now own (not card-placed ash on your soil). */
+  function phoenixFallenAshOnRivalGround(state, seat) {
+    return state.tiles.filter((t) => {
+      if (!t.markers?.ash || t.owner == null || t.owner === seat) return false;
+      return t.markers.ashFrom === seat;
+    });
+  }
+
   function playerFactionId(state, seat) {
     return state.players[seat]?.factionId;
   }
@@ -277,6 +297,8 @@
   function gloryOnBattleWon(state, attackerSeat, fromTile, toTile, result) {
     if (!result?.won || !toTile) return;
     const defPiece = toTile.piece;
+    const defSeat = defPiece?.seat;
+    if (defSeat == null || defSeat === attackerSeat) return;
     if (result.kind === 'warrior') {
       if (defPiece?.kind === 'herald') {
         awardGlory(state, attackerSeat, 2, 'Herald struck down (+2 Glory).');
@@ -284,7 +306,7 @@
       if (toTile.summit) {
         awardGlory(state, attackerSeat, 2, 'Summit seized in battle (+2 Glory).');
       }
-      if (result.dTotal >= result.aTotal + 2) {
+      if ((result.dBonus || 0) >= (result.aBonus || 0) + 2) {
         awardGlory(state, attackerSeat, 1, 'Upset victory (+1 Glory).');
       }
     } else if (result.kind === 'structure' && defPiece) {
@@ -298,7 +320,7 @@
 
   function gloryOnStructureBurned(state, seat, tile) {
     const st = tile?.piece;
-    if (!st || st.kind !== 'structure' || st.seat === seat) return;
+    if (!st || st.kind !== 'structure' || !isEnemyPiece(st, seat)) return;
     if (st.subtype === 'hoard') awardGlory(state, seat, 2, 'Hoard scorched (+2 Glory).');
     else if ((st.shield || 0) > 0) awardGlory(state, seat, 1, 'Shielded works burned (+1 Glory).');
   }
@@ -683,9 +705,10 @@
     const victimPlayer = state.players[victim];
     if (victimPlayer && victimPlayer.factionId === 'phoenix') {
       tile.markers.ash = true;
+      tile.markers.ashFrom = victim;
       log(state, seat, 'Ash left where the flame fell.');
     }
-    if (seat != null && state.players[seat]?.factionId === 'sphinx') {
+    if (seat != null && seat !== victim && state.players[seat]?.factionId === 'sphinx') {
       state.players[seat].factionState.riddles = (state.players[seat].factionState.riddles || 0) + 1;
       log(state, seat, 'Riddle token claimed (+1 toward payout).');
     }
@@ -1099,7 +1122,7 @@
         return tileTouchedByRivalForce(state, t, seat);
       }).length;
     } else if (fid === 'phoenix') {
-      const ashesOnRivalLand = state.tiles.filter((t) => t.markers?.ash && t.owner != null && t.owner !== seat).length;
+      const ashesOnRivalLand = phoenixFallenAshOnRivalGround(state, seat).length;
       gain = Math.floor(ashesOnRivalLand / 2);
     } else if (fid === 'griffin') {
       gain = state.tiles.filter((t) => {
@@ -1309,13 +1332,17 @@
     }
     if (eff === 'place_ash') {
       if (!tile || !emptyHex(tile) || tile.owner !== seat) return dry ? false : { ok: false, error: 'Need empty owned hex.' };
-      if (!dry) tile.markers.ash = true;
+      if (!dry) {
+        tile.markers.ash = true;
+        delete tile.markers.ashFrom;
+      }
       return true;
     }
     if (eff === 'kindle_ash') {
       if (!tile || tile.owner !== seat || !tile.markers.ash || tile.piece) return dry ? false : { ok: false, error: 'Need your Ash on an empty hex.' };
       if (!dry) {
         delete tile.markers.ash;
+        delete tile.markers.ashFrom;
         tile.piece = { kind: 'warrior', seat };
         setOwner(tile, seat);
         afterBoardChange(state);
@@ -1405,6 +1432,7 @@
       return true;
     }
     if (eff === 'glory_if_wild') {
+      if (!hasOpponent(state, seat)) return dry ? false : { ok: false, error: 'Need a rival in the match.' };
       const ok = state.tiles.some((t) => t.terrain === 'wild' && t.piece?.kind === 'warrior' && t.piece.seat === seat
         && tileTouchedByRivalForce(state, t, seat));
       if (!ok) return dry ? false : { ok: false, error: 'Need a warrior on wild with a rival next door.' };
@@ -1412,12 +1440,14 @@
       return true;
     }
     if (eff === 'glory_if_ash') {
-      const n = state.tiles.filter((t) => t.markers?.ash && t.owner != null && t.owner !== seat).length;
-      if (n < (card.amount || 2)) return dry ? false : { ok: false, error: `Need ${card.amount || 2}+ Ash on rival ground.` };
+      if (!hasOpponent(state, seat)) return dry ? false : { ok: false, error: 'Need a rival in the match.' };
+      const n = phoenixFallenAshOnRivalGround(state, seat).length;
+      if (n < (card.amount || 2)) return dry ? false : { ok: false, error: `Need ${card.amount || 2}+ fallen Ash on rival ground (your warriors removed there).` };
       if (!dry) awardGlory(state, seat, 1, 'Solar wash on rival turf (+1 Glory).');
       return true;
     }
     if (eff === 'glory_if_pass') {
+      if (!hasOpponent(state, seat)) return dry ? false : { ok: false, error: 'Need a rival in the match.' };
       const ok = state.tiles.some((t) => t.markers?.pass && t.owner === seat && tileTouchedByRivalForce(state, t, seat));
       if (!ok) return dry ? false : { ok: false, error: 'Need a contested pass you own.' };
       if (!dry) awardGlory(state, seat, 1, 'Pass toll under fire (+1 Glory).');
@@ -1883,6 +1913,7 @@
       if (!dry) {
         spendAp(state, AP_COST.kindle);
         delete tile.markers.ash;
+        delete tile.markers.ashFrom;
         tile.piece = { kind: 'warrior', seat };
         setOwner(tile, seat);
         log(state, seat, 'Kindled rebirth.');
@@ -1894,6 +1925,7 @@
     if (t === 'flame_sweep' && fid === 'dragon') {
       const tile = state.tiles[action.tileId];
       if (!tile || !tile.piece || tile.piece.kind !== 'structure') return dry ? false : { ok: false, error: 'No structure there.' };
+      if (tile.piece.seat === seat) return dry ? false : { ok: false, error: 'Enemy structure only.' };
       const from = state.tiles[action.fromId];
       if (!from || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Need your adjacent warrior.' };
       if (!neighbors(from).some((n) => n.q === tile.q && n.r === tile.r)) return dry ? false : { ok: false, error: 'Not adjacent.' };
@@ -2436,8 +2468,8 @@
     return 2;
   }
 
-  function aiPhoenixAshPairBump(state, addAsh, removeAsh) {
-    const ashes = state.tiles.filter((x) => x.markers?.ash).length;
+  function aiPhoenixAshPairBump(state, seat, addAsh, removeAsh) {
+    const ashes = phoenixFallenAshOnRivalGround(state, seat).length;
     const after = Math.max(0, ashes + (addAsh || 0) - (removeAsh || 0));
     return Math.floor(after / 2) - Math.floor(ashes / 2);
   }
@@ -2477,15 +2509,15 @@
         + aiGriffinSummitLedgerBump(state, seat, tile);
     }
     if (t === 'kindle' && fid === 'phoenix' && tile) {
-      return aiPhoenixAshPairBump(state, 0, 1) + goblinWildWarriorBump(tile);
+      return aiPhoenixAshPairBump(state, seat, 0, 1) + goblinWildWarriorBump(tile);
     }
     if ((t === 'soar' || t === 'pixie_lift') && fid === 'griffin') {
       return aiGriffinSummitLedgerBump(state, seat, to);
     }
     if (t === 'playCard' && fid === 'phoenix') {
       const card = Cards()?.byId[action.cardId];
-      if (card?.effect === 'place_ash') return aiPhoenixAshPairBump(state, card.amount || 1, 0);
-      if (card?.effect === 'kindle_ash' && tile) return aiPhoenixAshPairBump(state, 0, 1) + goblinWildWarriorBump(tile);
+      if (card?.effect === 'place_ash') return 0;
+      if (card?.effect === 'kindle_ash' && tile) return aiPhoenixAshPairBump(state, seat, 0, 1) + goblinWildWarriorBump(tile);
     }
     return 0;
   }
@@ -2547,13 +2579,17 @@
     const tile = action.tileId != null ? state.tiles[action.tileId] : null;
     const to = action.toId != null ? state.tiles[action.toId] : null;
     if (t === 'riddle_payout') return 3;
-    if (t === 'flame_sweep' && tile?.piece?.subtype === 'hoard') return 2;
-    if (t === 'flame_sweep' && (tile?.piece?.shield || 0) > 0) return 1;
-    if (t === 'smash' && (to?.summit || to?.markers?.pass)) return 1;
-    if (t === 'battle' && to?.piece?.kind === 'herald') return 2;
-    if (t === 'battle' && to?.summit) return 2;
-    if (t === 'battle' && to?.piece?.subtype === 'hoard') return 2;
-    if (t === 'battle' && (to?.piece?.shield || 0) > 0) return 1;
+    if (t === 'flame_sweep' && isEnemyPiece(tile?.piece, seat) && tile?.piece?.subtype === 'hoard') return 2;
+    if (t === 'flame_sweep' && isEnemyPiece(tile?.piece, seat) && (tile?.piece?.shield || 0) > 0) return 1;
+    if (t === 'smash' && isEnemyPiece(to?.piece, seat) && (to?.summit || to?.markers?.pass)) return 1;
+    if (t === 'battle' && isEnemyPiece(to?.piece, seat) && to?.piece?.kind === 'herald') return 2;
+    if (t === 'battle' && isEnemyPiece(to?.piece, seat) && to?.summit) return 2;
+    if (t === 'battle' && isEnemyPiece(to?.piece, seat) && to?.piece?.subtype === 'hoard') return 2;
+    if (t === 'battle' && isEnemyPiece(to?.piece, seat) && (to?.piece?.shield || 0) > 0) return 1;
+    if (t === 'undertow') {
+      const victim = action.toId != null ? state.tiles[action.toId] : null;
+      if (isEnemyPiece(victim?.piece, seat)) return 2;
+    }
     return 0;
   }
 
@@ -2761,8 +2797,7 @@
     else if (eff === 'sparkle') s += fid === 'fairy' ? 4 : 2;
     else if (eff === 'muster_free' && tile) s += 2 + aiTileGloryValue(state, seat, tile);
     else if (eff === 'place_ash') {
-      const pairGain = fid === 'phoenix' ? aiPhoenixAshPairBump(state, card.amount || 1, 0) : 0;
-      s += fid === 'phoenix' ? 4 + pairGain * 7 : 1;
+      s += fid === 'phoenix' ? 3 : 1;
     }
     else if (eff === 'kindle_ash' && tile) s += 3 + aiTileGloryValue(state, seat, tile);
     else if (eff === 'gain_ap') s += (card.amount || 1) * 1.6;

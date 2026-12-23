@@ -89,7 +89,7 @@
       icon: '🔥',
       color: '#e67e22',
       tagline: 'Fall to ash and rise again; the map remembers every flame.',
-      scoring: `Reach ${GLORY_GOALS.phoenix} Glory. End turn: +1 per pair of Ash on rival-owned hexes. Kindle and ash fights are for position — Glory needs embers on enemy ground.`,
+      scoring: `Reach ${GLORY_GOALS.phoenix} Glory. End turn: +1 per pair of Ash on rival-owned hexes where your warriors fell. Card-placed Ash is for kindling, not Ledger or Solar Wash.`,
       turn: 'Ashes linger on the map · Spend 5 AP kindling and prospecting · End turn scores ash pairs and ember gold.',
       actions: ['march', 'muster', 'build_pyre', 'kindle', 'rebirth'],
       unique: [

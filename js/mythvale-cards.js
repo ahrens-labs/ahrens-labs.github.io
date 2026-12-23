@@ -21,7 +21,7 @@
     { id: 'goblin_war_cry', factionId: 'goblin', name: 'War Cry', cost: 1, res: 1, target: 'none', text: '+1 Glory if a wild warrior has a rival next door.', effect: 'glory_if_wild' },
     { id: 'phoenix_ash_bloom', factionId: 'phoenix', name: 'Ash Bloom', cost: 0, res: 1, target: 'own_empty', text: 'Place Ash on empty owned hex.', effect: 'place_ash' },
     { id: 'phoenix_rebirth_cinder', factionId: 'phoenix', name: 'Rebirth Cinder', cost: 1, res: 2, target: 'own_ash', text: 'Kindle warrior on your Ash.', effect: 'kindle_ash' },
-    { id: 'phoenix_solar_wash', factionId: 'phoenix', name: 'Solar Wash', cost: 1, target: 'none', text: '+1 Glory if 2+ Ash on rival-owned hexes.', effect: 'glory_if_ash', amount: 2 },
+    { id: 'phoenix_solar_wash', factionId: 'phoenix', name: 'Solar Wash', cost: 1, target: 'none', text: '+1 Glory if 2+ fallen Ash on rival-owned hexes (your warriors removed there).', effect: 'glory_if_ash', amount: 2 },
     { id: 'griffin_tailwind', factionId: 'griffin', name: 'Tailwind', cost: 0, res: 1, target: 'none', text: '+1 AP this turn (1 Material).', effect: 'gain_ap', amount: 1 },
     { id: 'griffin_peak_scout', factionId: 'griffin', name: 'Peak Scout', cost: 1, target: 'none', text: 'Draw 1 card.', effect: 'draw', amount: 1 },
     { id: 'griffin_talon_jab', factionId: 'griffin', name: 'Talon Jab', cost: 1, res: 1, target: 'mountain_enemy', text: 'Remove enemy on mountain.', effect: 'remove_warrior' },
