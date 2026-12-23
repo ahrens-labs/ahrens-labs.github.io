@@ -2586,14 +2586,16 @@
       </div>`);
     }
 
-    const previewIx = Math.min(Math.max(0, ui.setupPreviewSeat), Math.max(0, (mode === 'local' ? setup.playerCount : nActive) - 1));
+    const seatCountForMap = mode === 'local' ? setup.playerCount : nActive;
+    const mapTiles = E.tileCountForPlayers(seatCountForMap);
+    const previewIx = Math.min(Math.max(0, ui.setupPreviewSeat), Math.max(0, seatCountForMap - 1));
     const previewFac = F.byId[setup.seats[previewIx].factionId];
     const previewLabel = mode === 'ai' && previewIx === 0 ? 'You' : `Player ${previewIx + 1}`;
 
     app.innerHTML = `<div class="setup gh${setupModeClass()}">${heroHtml(true)}
       <div class="setup-card gh-card panel setup-wide">
         <h2>New match</h2>
-        <p class="muted mv-setup-lead">Painted valley map with <b>91 tiles</b> · <b>2–4 players</b> · each player a different mythical people.</p>
+        <p class="muted mv-setup-lead">Painted valley map — <b>${mapTiles} tiles</b> for <b>${seatCountForMap} players</b> (smaller boards at 2–3, full valley at 4) · each player a different mythical people.</p>
         ${canResume ? `<div class="gh-resume"><div><b>Match in progress</b><span>Turn ${saved.state.turn}</span></div><button class="btn" id="resume">Continue</button></div>` : ''}
         <div class="gh-modes" id="mode">
           <button type="button" data-v="ai" class="gh-mode${mode === 'ai' ? ' on' : ''}"><span>🤖</span><b>Computer</b><small>You vs mythic rivals</small></button>

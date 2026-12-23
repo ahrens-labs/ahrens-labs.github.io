@@ -6,7 +6,24 @@
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
   const SAVE_V = 19;
+  /** Hex map radius for a full four-player match (91 hexes). */
   const BOARD_RADIUS = 5;
+
+  function hexCountForRadius(radius) {
+    const r = radius | 0;
+    return r < 1 ? 1 : 3 * r * (r + 1) + 1;
+  }
+
+  function boardRadiusForPlayers(count) {
+    const n = Math.min(4, Math.max(2, count | 0));
+    if (n >= 4) return BOARD_RADIUS;
+    if (n === 3) return BOARD_RADIUS - 1;
+    return BOARD_RADIUS - 2;
+  }
+
+  function tileCountForPlayers(count) {
+    return hexCountForRadius(boardRadiusForPlayers(count));
+  }
   const GLORY_MAX = 25;
   const DEFAULT_AP = 5;
 
@@ -133,15 +150,21 @@
     state.tileByKey = tileByKey;
   }
 
-  function spawnCoords(count) {
+  function spawnCoords(count, radius) {
+    const d = Math.max(1, (radius | 0) - 1);
     const four = [
-      { q: -4, r: 0 },
-      { q: 4, r: 0 },
-      { q: 0, r: -4 },
-      { q: 0, r: 4 },
+      { q: -d, r: 0 },
+      { q: d, r: 0 },
+      { q: 0, r: -d },
+      { q: 0, r: d },
+    ];
+    const three = [
+      { q: 0, r: -d },
+      { q: d, r: 0 },
+      { q: -d, r: d },
     ];
     if (count <= 2) return [four[0], four[1]];
-    if (count === 3) return [four[0], four[1], four[2]];
+    if (count === 3) return three;
     return four;
   }
 
@@ -1017,6 +1040,14 @@
       });
       Cards().ensurePiles(state);
     }
+    if (!state.boardRadius && state.tiles.length) {
+      let maxD = 0;
+      state.tiles.forEach((t) => {
+        const d = axialDist({ q: t.q, r: t.r }, { q: 0, r: 0 });
+        if (d > maxD) maxD = d;
+      });
+      state.boardRadius = maxD || BOARD_RADIUS;
+    }
     if (state.v < SAVE_V) afterBoardChange(state);
     state.v = SAVE_V;
     if (state.phase === 'play' && Number.isInteger(state.turnSeat) && !state.turnDeedTrack) {
@@ -1332,8 +1363,10 @@
       lastBattle: null,
       pendingBattle: null,
     };
-    buildBoard(state, BOARD_RADIUS);
-    const spawns = spawnCoords(count);
+    const boardRadius = boardRadiusForPlayers(count);
+    buildBoard(state, boardRadius);
+    state.boardRadius = boardRadius;
+    const spawns = spawnCoords(count, boardRadius);
     for (let i = 0; i < count; i++) {
       let factionId = roster ? roster[i].factionId : factionPicks[i];
       if (!factionId || !Factions().byId[factionId] || factionPicks.includes(factionId)) {
@@ -2553,6 +2586,9 @@
   const api = {
     SAVE_V,
     BOARD_RADIUS,
+    boardRadiusForPlayers,
+    hexCountForRadius,
+    tileCountForPlayers,
     GLORY_MAX,
     TERRAINS,
     TERRAIN_RULES,
