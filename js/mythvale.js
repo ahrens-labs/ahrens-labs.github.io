@@ -406,7 +406,7 @@
   }
 
   function pieceMarkup(tile, state, cx, cy) {
-    if (!tile.piece || !P) return '';
+    if (!tile.piece) return '';
     const p = tile.piece;
     const pl = state.players[p.seat];
     const fid = pl?.factionId;
@@ -416,6 +416,10 @@
     const y = (cy - sz / 2 + 2).toFixed(1);
     const sw = sz.toFixed(1);
     if (p.kind === 'warrior' || p.kind === 'herald') {
+      if (!P || !fid) {
+        const sym = F.byId[fid]?.icon || '⚔';
+        return `<text class="mv-piece" x="${cx}" y="${cy + 5}" text-anchor="middle">${sym}</text>`;
+      }
       const href = P.warriorUrl(fid);
       const crown = p.kind === 'herald'
         ? `<circle class="mv-herald-ring" cx="${cx}" cy="${cy}" r="${(HEX_R * 0.55).toFixed(1)}" fill="none" stroke="#fff8e8" stroke-width="2.5"/>`
@@ -423,6 +427,7 @@
       return `${crown}<image class="mv-piece-img${p.kind === 'herald' ? ' herald' : ''}" href="${href}" xlink:href="${href}" x="${x}" y="${y}" width="${sw}" height="${sw}"/>`;
     }
     if (p.kind === 'structure') {
+      if (!P || !fid) return `<text class="mv-piece" x="${cx}" y="${cy + 5}" text-anchor="middle">🏛</text>`;
       const href = P.structureUrl(fid);
       let gems = '';
       if (p.subtype === 'hoard' && p.gems) {
