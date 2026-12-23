@@ -12,8 +12,8 @@
     v: 2,
     cover: '/img/mythvale/cover.webp?v=4',
     mapBg: '/img/mythvale/map-bg.webp?v=2',
-    icon48: '/img/mythvale-favicon-48.png?v=6',
-    icon96: '/img/mythvale-favicon-96.png?v=6',
+    icon48: '/img/mythvale-favicon-48.png?v=7',
+    icon96: '/img/mythvale-favicon-96.png?v=7',
   };
   const HEX_R = 24;
   const TERRAIN_GLYPH = {

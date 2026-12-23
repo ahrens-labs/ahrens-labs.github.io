@@ -27,6 +27,13 @@ ICON_180_FILL = 0.86
 KEY = (0, 255, 0)
 KEY_TOL = 48
 
+
+def is_chroma_key(r: int, g: int, b: int) -> bool:
+    if abs(r - KEY[0]) <= KEY_TOL and abs(g - KEY[1]) <= KEY_TOL and abs(b - KEY[2]) <= KEY_TOL:
+        return True
+    return g > 130 and g > r + 22 and g > b + 22 and r < 150 and b < 150
+
+
 SIZES = [
     (16, 0.9, "mythvale-favicon-16.png"),
     (32, 0.9, "mythvale-favicon-32.png"),
@@ -65,7 +72,7 @@ def key_to_alpha(im: Image.Image) -> Image.Image:
         r, g, b, a = px[x, y]
         if a < 8:
             continue
-        if abs(r - KEY[0]) <= KEY_TOL and abs(g - KEY[1]) <= KEY_TOL and abs(b - KEY[2]) <= KEY_TOL:
+        if is_chroma_key(r, g, b):
             px[x, y] = (0, 0, 0, 0)
             q.extend(((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)))
     return im
