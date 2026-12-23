@@ -195,7 +195,7 @@
     },
     {
       title: 'Muster costs (why 2+ AP)',
-      body: 'Muster recruits a warrior on an empty hex you already own, next to your warriors (not water). Base cost is 2 AP — marching the front line is cheaper than raising troops. +1 AP on mountain or wild (Goblins ignore wild). Fresh recruits (including Warren spawns) cannot paint new borders until your next Deeds phase; march your veterans to claim neutral ground and fight.',
+      body: 'Muster recruits a warrior on an empty hex you already own, next to your warriors (not water). Base cost is 2 AP — marching the front line is cheaper than raising troops. +1 AP on mountain or wild (Goblins ignore wild). New warriors immediately claim safe empty neighbors — hexes with no rival warriors or structures touching them. Further border growth follows the warrior-border rules below.',
     },
     {
       title: 'Your long turn',
@@ -219,7 +219,7 @@
     },
     {
       title: 'Warrior borders',
-      body: 'Any hex with your warrior, herald, or structure is always yours. Each spreading warrior, herald, or structure also nominates empty hexes directly beside it — one step only, not through a chain of empties. If only one people borders an empty hex, it is yours. If two opposing players both border the same empty hex, it is claimed by neither (neutral dashed border) until only one side reaches it. Fresh recruits do not spread until your next Deeds phase. Each claimed hex shows a full colored ring. Waystone and Border Mark can claim one extra safe neighbor when played.',
+      body: 'Any hex with your warrior, herald, or structure is always yours. Each warrior, herald, or structure also nominates empty hexes directly beside it — one step only, not through a chain of empties — but only when no rival warrior or structure touches that empty hex. If only one people qualifies for an empty hex, it is yours. If two opposing players both qualify for the same empty hex, it is claimed by neither (neutral dashed border) until only one side reaches it. March and muster refresh these borders right away. Each claimed hex shows a full colored ring. Waystone and Border Mark can claim one extra safe neighbor when played.',
     },
     {
       title: 'Fighting',

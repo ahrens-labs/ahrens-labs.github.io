@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 19;
+  const SAVE_V = 20;
   /** Hex map radius for a full four-player match (91 hexes). */
   const BOARD_RADIUS = 5;
 
@@ -430,11 +430,11 @@
     });
   }
 
-  /** Structures and settled warriors/heralds spread paint; fresh recruits hold their hex only. */
+  /** Structures and warriors/heralds may nominate adjacent empty paint (safe-hex rules in recompute). */
   function pieceSpreadsPaint(piece) {
     if (!piece) return false;
     if (piece.kind === 'structure') return true;
-    return isMover(piece) && !piece.fresh;
+    return isMover(piece);
   }
 
   /** Empty land/wild hex eligible for border paint (occupying pieces claim their own hex separately). */
@@ -463,6 +463,7 @@
         neighbors(wt).forEach((n) => {
           const adj = tileAt(state, n.q, n.r);
           if (!adj || !canNominateTerritoryPaint(state, adj)) return;
+          if (hexHasAdjacentOpponentPiece(state, adj, seat)) return;
           candidates[adj.id].add(seat);
         });
       });

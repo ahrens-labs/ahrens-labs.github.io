@@ -2156,7 +2156,7 @@
       if (ui.fromId != null) return 'Dashed <b>red</b> rings = foes you can fight (1 AP). Tap one or tap your warrior again to deselect.';
       return '<b>Battle</b>: <b>purple rings</b> = your warriors that can fight — tap one (white ring), then a <b>red dashed</b> foe.';
     }
-    if (ui.tool === 'muster') return 'Muster <b>(2+ AP)</b>: recruit on a highlighted <b>owned</b> hex beside your warriors. New warriors paint borders starting <b>next turn</b> — use <b>March</b> to push the frontier. +1 AP on mountain or wild.';
+    if (ui.tool === 'muster') return 'Muster <b>(2+ AP)</b>: recruit on a highlighted <b>owned</b> hex beside your warriors. Safe empty neighbors get your border immediately. +1 AP on mountain or wild.';
     if (ui.tool === 'build') return 'Build: <b>amber rings</b> = hexes your people may build on (terrain rules). Placing costs <b>2 AP + materials</b>. See Rules.';
     if (ui.tool === 'crown_herald') return 'Crown Herald <b>(2 AP + 1 Wood + 1 Gold)</b>: convert your warrior on <b>blessed forest you own</b>. +4 Glory each Ledger if they stay there.';
     if (ui.tool === 'gleam_rush') {
@@ -2475,7 +2475,7 @@
         <div class="mv-actions">
           <button type="button" class="btn sm${ui.tool === 'march' ? ' on' : ''}" data-tool="march" title="Select warrior, then a destination ${apTag(1, false, true)} (more on mountain/wild)">March ${apTag(1, false, true)}</button>
           <button type="button" class="btn sm${ui.tool === 'battle' ? ' on' : ''}" data-tool="battle" title="Fight adjacent enemy warrior or assault structure ${apTag(E.AP_COST.battle)}">Battle ${apTag(E.AP_COST.battle)}</button>
-          <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster" title="Recruit on owned hex ${apTag(E.AP_COST.muster, false, true)}; recruits paint borders next turn">Muster ${apTag(E.AP_COST.muster, false, true)}</button>
+          <button type="button" class="btn sm${ui.tool === 'muster' ? ' on' : ''}" data-tool="muster" title="Recruit on owned hex ${apTag(E.AP_COST.muster, false, true)}; safe neighbors claim border right away">Muster ${apTag(E.AP_COST.muster, false, true)}</button>
           ${E.STRUCTURE_BY_FACTION[tp?.factionId] ? (() => {
         const br = R ? R.costHtml(R.buildCost(), R.amounts(tp)) : '';
         return `<button type="button" class="btn sm mv-build-btn${ui.tool === 'build' ? ' on' : ''}" data-tool="build" title="Empty owned hex ${apTag(E.AP_COST.build)} + materials">Build ${apTag(E.AP_COST.build)}${br ? ` ${br}` : ''}</button>`;
