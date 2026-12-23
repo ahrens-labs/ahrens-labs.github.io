@@ -30,8 +30,12 @@ def key_to_alpha(im: Image.Image) -> Image.Image:
     w, h = im.size
     seen: set[tuple[int, int]] = set()
     q: deque[tuple[int, int]] = deque()
-    for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
-        q.append((x, y))
+    for x in range(w):
+        q.append((x, 0))
+        q.append((x, h - 1))
+    for y in range(1, h - 1):
+        q.append((0, y))
+        q.append((w - 1, y))
     while q:
         x, y = q.popleft()
         if (x, y) in seen or x < 0 or y < 0 or x >= w or y >= h:
