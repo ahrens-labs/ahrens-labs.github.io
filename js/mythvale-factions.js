@@ -219,7 +219,7 @@
     },
     {
       title: 'Warrior borders',
-      body: 'Any hex with your warrior, herald, or structure is always yours. Each spreading warrior, herald, or structure also nominates empty hexes directly beside it — one step only, not through a chain of empties. If only one people could paint a hex, it is yours. If rivals both border the same empty hex, the one with more warriors, heralds, or structures on adjacent hexes paints it (tie: lower seat). Rival-painted empty neighbors alone do not block. Fresh recruits do not spread until your next Deeds phase. Each claimed hex shows a full colored ring. Waystone and Border Mark can claim one extra safe neighbor when played.',
+      body: 'Any hex with your warrior, herald, or structure is always yours. Each spreading warrior, herald, or structure also nominates empty hexes directly beside it — one step only, not through a chain of empties. If only one people borders an empty hex, it is yours. If two opposing players both border the same empty hex, it is claimed by neither (neutral dashed border) until only one side reaches it. Fresh recruits do not spread until your next Deeds phase. Each claimed hex shows a full colored ring. Waystone and Border Mark can claim one extra safe neighbor when played.',
     },
     {
       title: 'Fighting',

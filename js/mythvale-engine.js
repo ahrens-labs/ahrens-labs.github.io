@@ -434,13 +434,6 @@
     return !!(tile && tile.terrain !== 'water' && emptyHex(tile));
   }
 
-  function adjacentFriendlyPieces(state, seat, tile) {
-    return neighbors(tile).filter((n) => {
-      const a = tileAt(state, n.q, n.r);
-      return a?.piece && a.piece.seat === seat;
-    }).length;
-  }
-
   function territoryOwnedBy(state, seat, tile) {
     return territorySeat(state, tile) === seat;
   }
@@ -470,22 +463,8 @@
     state.tiles.forEach((t) => {
       if (!emptyHex(t)) return;
       const seats = [...candidates[t.id]];
-      if (!seats.length) return;
-      if (seats.length === 1) {
-        setOwner(t, seats[0]);
-        return;
-      }
-      let pick = seats[0];
-      let best = adjacentFriendlyPieces(state, pick, t);
-      for (let i = 1; i < seats.length; i++) {
-        const seat = seats[i];
-        const score = adjacentFriendlyPieces(state, seat, t);
-        if (score > best || (score === best && seat < pick)) {
-          best = score;
-          pick = seat;
-        }
-      }
-      if (best > 0) setOwner(t, pick);
+      if (seats.length === 1) setOwner(t, seats[0]);
+      // Two or more rivals bordering the same empty hex → contested, owned by neither.
     });
     state.tiles.forEach((t) => {
       if (t.piece && t.piece.seat != null) setOwner(t, t.piece.seat);
