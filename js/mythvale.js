@@ -1877,7 +1877,7 @@
       const tok = fac && P ? `<img class="mv-seat-token" src="${P.warriorUrl(fac.id)}" alt="" width="22" height="22">` : (fac?.icon || '?');
       return `<div class="mv-seat${on}" style="--fc:${fac?.color || '#888'}">
         <span class="mv-seat-icon">${tok}</span>
-        <span>${esc(p.name)}${p.ai ? ' · AI' : ''}</span>
+        <span>${esc(p.name)}</span>
         <span class="glory-bar" title="${p.glory}/${tgt} Glory"><i style="width:${pct}%"></i></span>
         <b>${p.glory}</b>
       </div>`;
