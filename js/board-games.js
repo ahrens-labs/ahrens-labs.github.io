@@ -211,7 +211,7 @@
               : m.game === 'masquerade'
                 ? `Top Favor ⭐${s.favor || 0} of 7`
                 : m.game === 'mythvale'
-                  ? `Turn ${r}${s.rounds ? ` of ~${s.rounds}` : ''}`
+                  ? `Turn ${r}`
                   : m.game === 'varsity'
                     ? `Week ${r} of ${s.rounds || 12}`
                     : m.game === 'trifangx'

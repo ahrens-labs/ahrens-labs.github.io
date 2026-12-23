@@ -168,7 +168,6 @@
       mode: humans > 1 ? 'local' : 'ai',
       names: (s.players || []).map((p) => p.name),
       round: s.turn || 1,
-      rounds: 30,
       moved: true,
     });
   }
@@ -1352,7 +1351,7 @@
     });
     board.addEventListener('pointerup', (e) => {
       if (!ptr) return;
-      const seat = playSeat();
+      const seat = activeTurnSeat();
       const fromId = ptr.fromId;
       const moved = ptr.moved;
       ptr = null;
