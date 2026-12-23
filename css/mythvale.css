@@ -297,6 +297,23 @@ body {
 .mv-roll-verdict.fail { color: #b82a3a; }
 .mv-roll-actions { justify-content: center; flex-wrap: wrap; }
 .mv-roll-side { font-size: 0.92rem; margin: 0.2rem 0; }
+.mv-roll-col-title { margin: 0 0 0.35rem; font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.85; }
+.mv-roll-breakdown {
+  list-style: none; margin: 0.35rem 0 0.5rem; padding: 0.4rem 0.55rem; border-radius: 10px;
+  background: rgba(26, 15, 46, 0.06); font-size: 0.84rem;
+}
+.mv-roll-breakdown.defend { background: rgba(155, 58, 69, 0.08); }
+.mv-roll-breakdown li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.12rem 0; }
+.mv-roll-breakdown li span { opacity: 0.9; }
+.mv-roll-bonus-none { font-size: 0.82rem; margin: 0.25rem 0 0.4rem; opacity: 0.65; font-style: italic; }
+.mv-roll-math { font-size: 0.95rem; margin: 0.15rem 0 0.35rem; }
+.mv-roll-hint { font-size: 0.8rem; margin: 0.2rem 0 0; opacity: 0.75; }
+.mv-roll-compare {
+  text-align: center; font-family: "Lilita One", sans-serif, var(--ahrens-ui-font);
+  font-size: 1.15rem; margin: 0.5rem 0 0.15rem; min-height: 1.35rem;
+}
+.mv-roll-compare.ok { color: #2d8a45; }
+.mv-roll-compare.fail { color: #b82a3a; }
 @keyframes mv-target-pulse {
   0%, 100% { opacity: 0.75; }
   50% { opacity: 1; }

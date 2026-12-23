@@ -763,6 +763,53 @@
     }).join('');
   }
 
+  function battleLines(battle, side) {
+    const key = side === 'a' ? 'aLines' : 'dLines';
+    if (Array.isArray(battle[key]) && battle[key].length) return battle[key];
+    const bonus = side === 'a' ? (battle.aBonus || 0) : (battle.dBonus || 0);
+    return bonus > 0 ? [{ label: 'Support & terrain', value: bonus }] : [];
+  }
+
+  function battleThresholdLines(battle) {
+    if (Array.isArray(battle.thresholdLines) && battle.thresholdLines.length) return battle.thresholdLines;
+    if (battle.kind === 'structure' && battle.target) {
+      return [{ label: 'Defenders + shields', value: battle.target }];
+    }
+    return [];
+  }
+
+  function battleBonusListHtml(lines, emptyText) {
+    if (!lines.length) {
+      return `<p class="mv-roll-bonus-none">${esc(emptyText)}</p>`;
+    }
+    return `<ul class="mv-roll-breakdown">${lines.map((l) =>
+      `<li><span>${esc(l.label)}</span><b>+${l.value}</b></li>`).join('')}</ul>`;
+  }
+
+  function battleThresholdListHtml(lines) {
+    if (!lines.length) return '<p class="mv-roll-bonus-none">No extra defense</p>';
+    return `<ul class="mv-roll-breakdown defend">${lines.map((l) =>
+      `<li><span>${esc(l.label)}</span><b>${l.value}</b></li>`).join('')}</ul>`;
+  }
+
+  function bonusSubtotal(lines) {
+    return lines.reduce((s, l) => s + (l.value || 0), 0);
+  }
+
+  function battleRecapLine(b) {
+    if (!b) return '';
+    const aParts = battleLines(b, 'a').map((l) => `${l.label} +${l.value}`).join(', ');
+    const aExtra = aParts ? ` (${aParts})` : (b.aBonus ? ` (+${b.aBonus} support)` : '');
+    if (b.kind === 'structure') {
+      const th = battleThresholdLines(b).map((l) => `${l.label} ${l.value}`).join(', ');
+      const thTxt = th ? ` — defense: ${th}` : '';
+      return `Last assault: ${b.aDie}${aExtra} = <b>${b.aTotal}</b> vs <b>${b.target}</b> needed${thTxt} — ${b.won ? 'structure broke' : 'repelled'}.`;
+    }
+    const dParts = battleLines(b, 'd').map((l) => `${l.label} +${l.value}`).join(', ');
+    const dExtra = dParts ? ` (${dParts})` : (b.dBonus ? ` (+${b.dBonus} support)` : '');
+    return `Last battle: ${b.aDie}${aExtra} = <b>${b.aTotal}</b> vs ${b.dDie}${dExtra} = <b>${b.dTotal}</b> — ${b.won ? 'attacker won' : b.tie ? 'tie, defender held' : 'defender won'}.`;
+  }
+
   function showBattleModal(battle, needsAdvance, onDone) {
     if (!battle || !G?.state) {
       onDone();
@@ -781,6 +828,11 @@
     const defN = esc(st.players[battle.def]?.name || 'Defender');
     const structure = battle.kind === 'structure';
     const won = !!battle.won;
+    const aLines = battleLines(battle, 'a');
+    const dLines = battleLines(battle, 'd');
+    const thLines = battleThresholdLines(battle);
+    const aSupport = bonusSubtotal(aLines);
+    const dSupport = bonusSubtotal(dLines);
     const title = structure ? 'Assault on a structure' : 'Clash of warriors';
     const lead = role === 'def'
       ? `<p class="mv-roll-lead"><b>${atkN}</b> attacks your forces — <b>${defN}</b> defends.</p>`
@@ -790,9 +842,20 @@
       : role === 'def' && structure
         ? 'See assault roll'
         : '🎲 Roll dice';
-    const defDieLine = structure
-      ? `<p class="mv-roll-side">Defenders need <b>${battle.target}</b> — adjacent warriors + shields.</p>`
-      : `<p class="mv-roll-side">${defN} rolls <span class="mv-d6-show" id="mv-d6-def">?</span>${battle.dBonus ? ` <small>+${battle.dBonus} from allies &amp; terrain</small>` : ''} = <b id="mv-d6-dsum">?</b></p>`;
+  const defCol = structure
+      ? `<div class="mv-roll-col mv-roll-col-target">
+          <h3 class="mv-roll-col-title">Must reach</h3>
+          ${battleThresholdListHtml(thLines)}
+          <p class="mv-roll-math">Defense total = <b id="mv-d6-dsum">${battle.target}</b></p>
+          <p class="mv-roll-hint">Attack roll + support must be <b>≥</b> this number.</p>
+        </div>`
+      : `<div class="mv-roll-col">
+          <h3 class="mv-roll-col-title">${defN}</h3>
+          <div class="mv-d6 rival" id="mv-d6-def-wrap"><span id="mv-d6-def-face">?</span></div>
+          <div class="mv-d6-track" id="mv-d6-def-track">${d6Track(null)}</div>
+          ${battleBonusListHtml(dLines, 'No defender support')}
+          <p class="mv-roll-math"><span id="mv-def-die">?</span> + <span id="mv-def-support">${dSupport}</span> = <b id="mv-d6-dsum">?</b></p>
+        </div>`;
     root.innerHTML = `<div class="mv-battle-back" role="dialog" aria-modal="true">
       <div class="panel mv-battle-modal">
         <div class="mv-battle-modal-body">
@@ -800,17 +863,16 @@
           ${lead}
           <div class="mv-roll-dice-row">
             <div class="mv-roll-col">
+              <h3 class="mv-roll-col-title">${atkN} (attack)</h3>
               <div class="mv-d6" id="mv-d6-atk-wrap"><span id="mv-d6-atk">?</span></div>
               <div class="mv-d6-track" id="mv-d6-atk-track">${d6Track(null)}</div>
-              <p class="mv-roll-side">${atkN}${battle.aBonus ? ` · +${battle.aBonus} support` : ''} = <b id="mv-d6-asum">?</b></p>
+              ${battleBonusListHtml(aLines, 'No attack support')}
+              <p class="mv-roll-math"><span id="mv-atk-die">?</span> + <span id="mv-atk-support">${aSupport}</span> = <b id="mv-d6-asum">?</b></p>
             </div>
-            ${structure ? '' : `<div class="mv-roll-vs">vs</div><div class="mv-roll-col">
-              <div class="mv-d6 rival" id="mv-d6-def-wrap"><span id="mv-d6-def-face">?</span></div>
-              <div class="mv-d6-track" id="mv-d6-def-track">${d6Track(null)}</div>
-              ${defDieLine}
-            </div>`}
+            <div class="mv-roll-vs">${structure ? '≥' : 'vs'}</div>
+            ${defCol}
           </div>
-          ${structure ? `<p class="mv-roll-side">Your roll + support must reach <b>${battle.target}</b> (adjacent defenders + shields).</p>` : ''}
+          <p class="mv-roll-compare" id="mv-roll-compare" aria-live="polite"></p>
           <p class="mv-roll-verdict" id="mv-roll-verdict"></p>
         </div>
         <footer class="mv-battle-modal-foot">
@@ -842,19 +904,47 @@
       }, 70);
     };
 
+    const youWin = role === 'atk' ? won : role === 'def' ? (!won || !!battle.tie) : won;
+
+    const updateCompare = () => {
+      const el = root.querySelector('#mv-roll-compare');
+      if (!el) return;
+      el.className = 'mv-roll-compare';
+      if (structure) {
+        el.textContent = `${battle.aTotal} ${won ? '≥' : '<'} ${battle.target} — ${won ? 'breach!' : 'held'}`;
+        el.classList.add(won ? (role === 'def' && !won ? 'fail' : 'ok') : (role === 'def' ? 'ok' : 'fail'));
+        if (role === 'def') el.classList.toggle('ok', !won);
+        else el.classList.toggle('ok', won);
+        el.classList.toggle('fail', role === 'def' ? won : !won);
+        return;
+      }
+      if (battle.tie) {
+        el.textContent = `${battle.aTotal} vs ${battle.dTotal} — tie, defender holds`;
+        el.classList.add(role === 'def' ? 'ok' : 'fail');
+        return;
+      }
+      el.textContent = `${battle.aTotal} vs ${battle.dTotal} — ${won ? 'attacker ahead' : 'defender ahead'}`;
+      el.classList.add(youWin ? 'ok' : 'fail');
+    };
+
     const revealAttacker = () => {
       root.querySelector('#mv-d6-atk').textContent = battle.aDie;
+      root.querySelector('#mv-atk-die').textContent = battle.aDie;
       root.querySelector('#mv-d6-asum').textContent = battle.aTotal;
       root.querySelector('#mv-d6-atk-track').innerHTML = d6Track(battle.aDie, battle.aDie);
+      if (structure) updateCompare();
     };
 
     const revealDefender = () => {
       root.querySelector('#mv-d6-def-face').textContent = battle.dDie;
+      root.querySelector('#mv-def-die').textContent = battle.dDie;
       root.querySelector('#mv-d6-dsum').textContent = battle.dTotal;
       root.querySelector('#mv-d6-def-track').innerHTML = d6Track(battle.dDie, battle.dDie);
+      updateCompare();
     };
 
     const showVerdictAndDone = () => {
+      updateCompare();
       verdict.className = `mv-roll-verdict ${won ? 'ok' : 'fail'}`;
       if (structure) {
         verdict.textContent = won ? 'Structure breaks!' : 'Assault repelled';
@@ -1274,10 +1364,7 @@
     const battle = s.lastBattle
       ? (() => {
         const b = s.lastBattle;
-        if (b.kind === 'structure') {
-          return `<p class="hint">Last assault: ${b.aTotal} vs ${b.target} needed — ${b.won ? 'broke the structure' : 'repelled'}.</p>`;
-        }
-        return `<p class="hint">Last battle: ${b.aTotal} (${b.aDie}+${b.aBonus}) vs ${b.dTotal} (${b.dDie}+${b.dBonus}) — ${b.won ? 'attacker won' : b.tie ? 'tie, defender held' : 'defender won'}.</p>`;
+        return `<p class="hint">${battleRecapLine(b)}</p>`;
       })()
       : '';
     return `<div class="mv-modal-overlay" data-close-recap>

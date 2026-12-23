@@ -534,19 +534,46 @@
     return n;
   }
 
-  function battleSideBonus(state, attackerSeat, defSeat, fromTile, toTile, side) {
+  function battleBonusParts(state, attackerSeat, defSeat, fromTile, toTile, side) {
+    const lines = [];
     const seat = side === 'a' ? attackerSeat : defSeat;
     const anchor = side === 'a' ? fromTile : toTile;
-    let bonus = adjacentWarriorSupport(state, anchor, seat);
-    if (side === 'd' && toTile.terrain === 'mountain') bonus += 1;
-    if (toTile.terrain === 'forest') {
-      if (side === 'd' && state.players[defSeat]?.factionId === 'elf') bonus += 1;
-      if (side === 'a' && state.players[attackerSeat]?.factionId === 'elf') bonus += 1;
+    const sup = adjacentWarriorSupport(state, anchor, seat);
+    if (sup > 0) lines.push({ label: 'Adjacent warriors', value: sup });
+    if (side === 'd' && toTile.terrain === 'mountain') {
+      lines.push({ label: 'Mountain (defender)', value: 1 });
     }
-    if (side === 'a' && fromTile?.markers?.elfVeil) bonus += 1;
+    if (toTile.terrain === 'forest') {
+      if (side === 'd' && state.players[defSeat]?.factionId === 'elf') {
+        lines.push({ label: 'Elf in forest', value: 1 });
+      }
+      if (side === 'a' && state.players[attackerSeat]?.factionId === 'elf') {
+        lines.push({ label: 'Elf in forest', value: 1 });
+      }
+    }
+    if (side === 'a' && fromTile?.markers?.elfVeil) {
+      lines.push({ label: 'Canopy Veil', value: 1 });
+    }
     const defOnTile = toTile.piece && isMover(toTile.piece) ? toTile.piece : null;
-    if (side === 'd' && toTile.markers?.elfVeil && defOnTile && defOnTile.seat === defSeat) bonus += 1;
-    return bonus;
+    if (side === 'd' && toTile.markers?.elfVeil && defOnTile && defOnTile.seat === defSeat) {
+      lines.push({ label: 'Forest veil (defender)', value: 1 });
+    }
+    const total = lines.reduce((s, l) => s + l.value, 0);
+    return { total, lines };
+  }
+
+  function structureDefenseParts(state, toTile, defSeat) {
+    const lines = [];
+    const sup = adjacentWarriorSupport(state, toTile, defSeat);
+    if (sup > 0) lines.push({ label: 'Adjacent defenders', value: sup });
+    const sh = (toTile.piece && toTile.piece.shield) || 0;
+    if (sh > 0) lines.push({ label: 'Structure shields', value: sh });
+    const total = sup + sh;
+    return { total, lines };
+  }
+
+  function battleSideBonus(state, attackerSeat, defSeat, fromTile, toTile, side) {
+    return battleBonusParts(state, attackerSeat, defSeat, fromTile, toTile, side).total;
   }
 
   function canBattleTo(state, seat, fromId, toId) {
@@ -566,12 +593,16 @@
     if (defPiece.kind === 'structure') {
       const defSeat = defPiece.seat;
       const aDie = rollD6(state);
-      let aBonus = battleSideBonus(state, attackerSeat, defSeat, fromTile, toTile, 'a');
+      const aParts = battleBonusParts(state, attackerSeat, defSeat, fromTile, toTile, 'a');
+      const aLines = aParts.lines.slice();
+      let aBonus = aParts.total;
       if (state.players[attackerSeat].factionState?.battleBuff) {
+        aLines.push({ label: 'Battle buff (card/power)', value: 1 });
         aBonus += 1;
         state.players[attackerSeat].factionState.battleBuff = false;
       }
-      const target = adjacentWarriorSupport(state, toTile, defSeat) + (defPiece.shield || 0);
+      const defParts = structureDefenseParts(state, toTile, defSeat);
+      const target = defParts.total;
       const aTotal = aDie + aBonus;
       const won = aTotal >= target;
       return {
@@ -583,6 +614,9 @@
         aTotal,
         dTotal: target,
         target,
+        aLines,
+        dLines: [],
+        thresholdLines: defParts.lines,
         won,
         tie: false,
         atk: attackerSeat,
@@ -595,12 +629,17 @@
     const defSeat = defPiece.seat;
     const aDie = rollD6(state);
     const dDie = rollD6(state);
-    let aBonus = battleSideBonus(state, attackerSeat, defSeat, fromTile, toTile, 'a');
-    let dBonus = battleSideBonus(state, attackerSeat, defSeat, fromTile, toTile, 'd');
+    const aParts = battleBonusParts(state, attackerSeat, defSeat, fromTile, toTile, 'a');
+    const dParts = battleBonusParts(state, attackerSeat, defSeat, fromTile, toTile, 'd');
+    const aLines = aParts.lines.slice();
+    let aBonus = aParts.total;
     if (state.players[attackerSeat].factionState?.battleBuff) {
+      aLines.push({ label: 'Battle buff (card/power)', value: 1 });
       aBonus += 1;
       state.players[attackerSeat].factionState.battleBuff = false;
     }
+    const dLines = dParts.lines.slice();
+    const dBonus = dParts.total;
     const aTotal = aDie + aBonus;
     const dTotal = dDie + dBonus;
     const won = aTotal > dTotal;
@@ -613,6 +652,9 @@
       aTotal,
       dTotal,
       target: null,
+      aLines,
+      dLines,
+      thresholdLines: [],
       won,
       tie: aTotal === dTotal,
       atk: attackerSeat,
