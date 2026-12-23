@@ -31,8 +31,21 @@ def strip_version_suffix(stem: str) -> str:
     return "-".join(parts)
 
 
-def key_to_alpha(im: Image.Image) -> Image.Image:
+def strip_pure_key(im: Image.Image) -> Image.Image:
     im = im.convert("RGBA")
+    px = im.load()
+    for y in range(im.size[1]):
+        for x in range(im.size[0]):
+            r, g, b, a = px[x, y]
+            if a < 8:
+                continue
+            if abs(r - KEY[0]) <= KEY_TOL and abs(g - KEY[1]) <= KEY_TOL and abs(b - KEY[2]) <= KEY_TOL:
+                px[x, y] = (0, 0, 0, 0)
+    return im
+
+
+def key_to_alpha(im: Image.Image) -> Image.Image:
+    im = strip_pure_key(im.convert("RGBA"))
     px = im.load()
     w, h = im.size
     seen: set[tuple[int, int]] = set()
@@ -54,6 +67,26 @@ def key_to_alpha(im: Image.Image) -> Image.Image:
         if is_chroma_key(r, g, b):
             px[x, y] = (0, 0, 0, 0)
             q.extend(((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)))
+    # Interior green-screen islands (disconnected from edges).
+    for _ in range(32):
+        changed = False
+        for y in range(h):
+            for x in range(w):
+                r, g, b, a = px[x, y]
+                if a < 8:
+                    continue
+                if not is_chroma_key(r, g, b):
+                    continue
+                for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                    nx, ny = x + dx, y + dy
+                    if nx < 0 or ny < 0 or nx >= w or ny >= h:
+                        continue
+                    if px[nx, ny][3] < 8:
+                        px[x, y] = (0, 0, 0, 0)
+                        changed = True
+                        break
+        if not changed:
+            break
     return im
 
 
@@ -85,13 +118,16 @@ def fit_symbol(im: Image.Image, size: int) -> Image.Image:
     return out
 
 
-def to_webp(src: Path, out: Path) -> None:
+def export_piece(src: Path, out_base: Path) -> None:
     im = Image.open(src).convert("RGB")
     im = key_to_alpha(im)
     im = fit_symbol(im, SIZE)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    im.save(out, "WEBP", quality=92, method=6)
-    print(f"wrote {out.relative_to(ROOT)}")
+    out_base.parent.mkdir(parents=True, exist_ok=True)
+    webp = out_base.with_suffix(".webp")
+    png = out_base.with_suffix(".png")
+    im.save(webp, "WEBP", quality=92, method=6)
+    im.save(png, "PNG", optimize=True)
+    print(f"wrote {webp.relative_to(ROOT)} + {png.name}")
 
 
 def main(argv: list[str]) -> None:
@@ -106,7 +142,7 @@ def main(argv: list[str]) -> None:
             if not prev or src.stat().st_mtime > prev.stat().st_mtime:
                 by_name[name] = src
     for name, src in sorted(by_name.items()):
-        to_webp(src, OUT / f"{name}.webp")
+        export_piece(src, OUT / name)
 
 
 if __name__ == "__main__":

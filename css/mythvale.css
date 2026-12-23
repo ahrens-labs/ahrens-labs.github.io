@@ -65,34 +65,50 @@ body {
 .toasts { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 80; display: grid; gap: 8px; width: min(420px, 92vw); pointer-events: none; }
 .toast { pointer-events: none; padding: 0.75rem 1rem; border-radius: 12px; background: #1a0f2e; color: #fff6e2; box-shadow: 0 8px 24px rgba(0,0,0,.4); font-weight: 600; }
 
-.mv-turn-banner-wrap { width: 100%; }
-.mv-turn-banner-wrap .banner.mv-banner {
-  text-align: center;
-  padding: 0.85rem 1.1rem;
+/* Turn hand-off: sweeps across center then vanishes (see Dino Dynasty). */
+.mv-turn-ov {
+  position: fixed; inset: 0; z-index: 76; display: grid; place-items: center;
+  pointer-events: none;
+}
+.mv-to-card {
+  --pc: #6b3fa8;
+  display: flex; align-items: center; gap: 0.85rem;
+  padding: 0.75rem 1.5rem 0.75rem 0.75rem;
+  border-radius: 999px;
   color: #fff8ec;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--mv-banner, #6b3fa8) 75%, #1a0f2e), color-mix(in srgb, var(--mv-banner, #3d2066) 55%, #0d0818));
-  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.22);
-  animation: mv-banner-in 0.45s ease both;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--pc) 82%, #fff), var(--pc));
+  border: 4px solid #fff6e2;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  animation: mv-turn-sweep 1.55s cubic-bezier(.2, .9, .2, 1) forwards;
 }
-.mv-turn-banner-wrap .banner.mv-banner.mine {
-  background: linear-gradient(135deg, #c9a227, #8a6b12);
+.mv-to-card.mine {
+  --pc: #c9a227;
   color: #1a1028;
-  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18), inset 0 0 0 3px rgba(255, 248, 232, 0.45);
+  border-color: #fff8e8;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5), 0 0 32px rgba(201, 162, 39, 0.35);
 }
-.mv-turn-banner-wrap .banner.mv-banner.mine.flash {
-  animation: mv-banner-in 0.45s ease both, mv-your-turn 1.1s ease-in-out 3;
+.mv-to-ico {
+  width: 4.25rem; height: 4.25rem; flex: none;
+  display: grid; place-items: center;
+  font-size: 2.35rem; line-height: 1;
+  border-radius: 50%; background: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.65);
 }
-.mv-turn-banner-wrap .b-who {
+.mv-to-card.mine .mv-to-ico { background: rgba(255, 248, 232, 0.55); }
+.mv-to-card small { display: block; font-size: 0.9rem; font-weight: 600; opacity: 0.92; }
+.mv-to-card b {
+  display: block;
   font-family: "Lilita One", "Fredoka", sans-serif, var(--ahrens-ui-font);
-  font-size: clamp(1.2rem, 3.5vw, 1.55rem);
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+  font-size: clamp(1.5rem, 5vw, 2.35rem); font-weight: 400;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
 }
-.mv-turn-banner-wrap .banner.mv-banner.mine .b-who { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35); }
-.mv-turn-banner-wrap .b-phase { font-size: 0.95rem; opacity: 0.95; margin-top: 3px; font-weight: 600; }
-@keyframes mv-banner-in { from { transform: translateY(-6px); opacity: 0.35; } to { transform: none; opacity: 1; } }
-@keyframes mv-your-turn {
-  0%, 100% { filter: brightness(1); }
-  50% { filter: brightness(1.12); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18), 0 0 28px rgba(201, 162, 39, 0.55); }
+.mv-to-card.mine b { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4); }
+@keyframes mv-turn-sweep {
+  0% { opacity: 0; transform: translateX(-58vw) rotate(-7deg) scale(0.82); }
+  20% { opacity: 1; transform: translateX(0) rotate(-2deg) scale(1.05); }
+  28% { transform: translateX(0) rotate(0) scale(1); }
+  70% { opacity: 1; transform: translateX(0) scale(1); }
+  100% { opacity: 0; transform: translateX(58vw) rotate(6deg) scale(0.84); }
 }
 
 .mv-app { max-width: 1280px; margin: 0 auto; padding: 12px 14px 48px; }
@@ -632,4 +648,3 @@ body {
   border: 1px solid rgba(255, 248, 232, 0.28); border-radius: 999px; padding: 0.4rem 0.9rem; font-weight: 600; cursor: pointer;
 }
 .mv-reveal.decided .hr-skip { display: none; }
-.mv-turn-banner-wrap .banner .btn.sm { margin-top: 0.35rem; }

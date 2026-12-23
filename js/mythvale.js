@@ -133,7 +133,7 @@
   let ui = { tool: 'march', fromId: null, swapA: null, cardId: null, rulesOpen: false, setupPreviewSeat: 0, aiNote: null, yourTurnFlash: false };
 
   const ai = { timer: null, pending: false, token: 0, thinkAt: 0 };
-  let yourTurnFlashTimer = null;
+  let lastTurnFlashKey = '';
 
   const gamesSettings = () => {
     try {
@@ -280,16 +280,6 @@
 
   function onHumanTurnAgain() {
     ui.aiNote = null;
-    const seat = activeTurnSeat();
-    const pl = G?.state?.players[seat];
-    if (!pl || pl.ai || G.mode === 'online' || G.state.phase === 'over') return;
-    ui.yourTurnFlash = true;
-    if (yourTurnFlashTimer) clearTimeout(yourTurnFlashTimer);
-    yourTurnFlashTimer = setTimeout(() => {
-      ui.yourTurnFlash = false;
-      yourTurnFlashTimer = null;
-      render();
-    }, 4500);
     render();
   }
 
@@ -390,44 +380,49 @@
     }, aiDelayMs(320));
   }
 
-  function turnBannerHtml() {
+  function resetTurnFlash() {
+    lastTurnFlashKey = '';
+    document.querySelectorAll('.mv-turn-ov').forEach((x) => x.remove());
+  }
+
+  /** Dino-style sweep across the center, then gone (one flash per seat hand-off). */
+  function maybeFlashTurnBanner() {
+    if (!G?.state || G.state.phase === 'over') return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const s = G.state;
-    if (s.phase === 'over') {
-      if (!G.revealed) return '';
-      const win = s.players[s.winner];
-      const fac = F.byId[win?.factionId];
-      return `<div class="banner mv-banner mine"><div class="b-who">${fac?.icon || '🏆'} ${esc(win?.name || 'Winner')} claims the vale</div><div class="b-phase"><button type="button" class="btn sm" data-act="scorecard">🏆 See who won</button></div></div>`;
-    }
-    const turn = activeTurnSeat();
-    const tp = s.players[turn];
-    const turnFac = F.byId[tp?.factionId];
-    const pc = turnFac?.color || '#6b3fa8';
-
+    const seat = activeTurnSeat();
+    const gameKey = G.mode === 'online' ? G.id : G.gid || 'local';
+    const key = `${gameKey}:${s.turn}:${seat}`;
+    if (key === lastTurnFlashKey) return;
+    lastTurnFlashKey = key;
+    const tp = s.players[seat];
+    if (!tp) return;
+    const fac = F.byId[tp.factionId];
+    const pc = fac?.color || '#6b3fa8';
+    let html = '';
     if (G.mode === 'online') {
-      if (!isMyOnlineTurn()) {
-        return `<div class="banner mv-banner" style="--mv-banner:${pc}"><div class="b-who">${esc(tp?.name || 'Rival')}'s turn</div><div class="b-phase">Waiting for their move on the map…</div></div>`;
+      if (isMyOnlineTurn()) {
+        html = `<div class="mv-to-card mine" style="--pc:${pc}"><span class="mv-to-ico" aria-hidden="true">${fac?.icon || '⚔️'}</span><div><small>Turn ${s.turn} · ${s.apLeft} AP</small><b>Your turn!</b></div></div>`;
+      } else {
+        html = `<div class="mv-to-card" style="--pc:${pc}"><span class="mv-to-ico" aria-hidden="true">${fac?.icon || '…'}</span><div><small>Turn ${s.turn}</small><b>${esc(tp.name)}'s turn</b></div></div>`;
       }
-      const vf = F.byId[G.state.players[viewerSeat()]?.factionId];
-      return `<div class="banner mv-banner mine${ui.yourTurnFlash ? ' flash' : ''}" style="--mv-banner:${vf?.color || '#c9a227'}"><div class="b-who">Your turn</div><div class="b-phase">Turn ${s.turn} · ${s.apLeft} action point${s.apLeft === 1 ? '' : 's'} left</div></div>`;
+    } else if (tp.ai && hasAiRivals()) {
+      const sub = ui.aiNote ? esc(ui.aiNote) : 'Rival moves';
+      html = `<div class="mv-to-card" style="--pc:${pc}"><span class="mv-to-ico" aria-hidden="true">${fac?.icon || '🤖'}</span><div><small>${sub}</small><b>${esc(tp.name)}</b></div></div>`;
+    } else if (hasAiRivals() && seat === viewerSeat()) {
+      html = `<div class="mv-to-card mine" style="--pc:${pc}"><span class="mv-to-ico" aria-hidden="true">${fac?.icon || '⚔️'}</span><div><small>Turn ${s.turn} · ${s.apLeft} AP</small><b>Your turn!</b></div></div>`;
+    } else if (s.players.filter((p) => p && !p.ai).length > 1) {
+      html = `<div class="mv-to-card" style="--pc:${pc}"><span class="mv-to-ico" aria-hidden="true">${fac?.icon || '👤'}</span><div><small>Turn ${s.turn} · pass the device</small><b>${esc(tp.name)}</b></div></div>`;
+    } else {
+      return;
     }
-
-    if (tp?.ai && hasAiRivals()) {
-      const note = ui.aiNote ? esc(ui.aiNote) : `${turnFac?.icon || '🤖'} ${esc(tp.name || 'Computer')}`;
-      return `<div class="banner mv-banner mv-banner-rival" style="--mv-banner:${pc}"><div class="b-who">${note}</div><div class="b-phase">Turn ${s.turn} · watching the map…</div></div>`;
-    }
-
-    const viewer = viewerSeat();
-    const humanSolo = G.state.players.filter((p) => p && !p.ai).length === 1;
-    if (turn === viewer && humanSolo && hasAiRivals()) {
-      const vf = F.byId[tp?.factionId];
-      return `<div class="banner mv-banner mine${ui.yourTurnFlash ? ' flash' : ''}" style="--mv-banner:${vf?.color || '#c9a227'}"><div class="b-who">Your turn</div><div class="b-phase">Turn ${s.turn} · ${vf ? `${vf.icon} ${esc(vf.name)}` : ''} · ${s.apLeft} AP left</div></div>`;
-    }
-
-    if (G.state.players.filter((p) => p && !p.ai).length > 1) {
-      return `<div class="banner mv-banner" style="--mv-banner:${pc}"><div class="b-who">${turnFac?.icon || ''} ${esc(tp?.name || 'Player')}'s turn</div><div class="b-phase">Turn ${s.turn} · pass the device when you close your turn</div></div>`;
-    }
-
-    return '';
+    document.querySelectorAll('.mv-turn-ov').forEach((x) => x.remove());
+    const ov = document.createElement('div');
+    ov.className = 'mv-turn-ov';
+    ov.setAttribute('aria-live', 'polite');
+    ov.innerHTML = html;
+    document.body.appendChild(ov);
+    setTimeout(() => ov.remove(), 1650);
   }
 
   async function confirmEndTurn() {
@@ -635,7 +630,6 @@
       return false;
     }
     cancelAi();
-    ui.yourTurnFlash = false;
     const r = E.apply(G.state, seat, a);
     if (!r.ok) {
       toast(esc(r.error || 'Not allowed.'));
@@ -1668,7 +1662,7 @@
     </div>`;
 
     const body = s.phase === 'over'
-      ? `<div class="mv-actions"><button type="button" class="btn big" data-act="again">New match</button><a class="btn ghost" href="/">Lobby</a></div>`
+      ? `<div class="mv-actions">${G.revealed ? '<button type="button" class="btn ghost sm" data-act="scorecard">🏆 See who won</button>' : ''}<button type="button" class="btn big" data-act="again">New match</button><a class="btn ghost" href="/">Lobby</a></div>`
       : waitAi
         ? `<p class="blurb muted">Watch the map — rivals move one step at a time.</p><button type="button" class="btn ghost sm" data-act="ai">Skip ahead</button>`
         : '';
@@ -1694,8 +1688,7 @@
 
     const yourTiles = s.tiles.filter((t) => t.owner === viewer).length;
 
-    const turnBanner = turnBannerHtml();
-    return `${playTopbar()}${turnBanner ? `<div class="mv-turn-banner-wrap">${turnBanner}</div>` : ''}<div class="mv-app"><div class="mv-meters">
+    return `${playTopbar()}<div class="mv-app"><div class="mv-meters">
       <div class="meter"><b>Players</b><span>${s.players.length}</span></div>
       <div class="meter"><b>Your people</b><span>${viewFac ? `${viewFac.icon} ${esc(viewFac.name)}` : '—'}</span></div>
       <div class="meter" title="Hexes with your colored border"><b>Your territory</b><span>${yourTiles}</span></div>
@@ -1887,6 +1880,7 @@
     if (G.mode === 'online') Online?.rememberOnline();
     else save();
     scheduleAi();
+    maybeFlashTurnBanner();
   }
 
   function activeSeatCount() {
@@ -1979,6 +1973,7 @@
 
   function showSetup() {
     cancelAi();
+    resetTurnFlash();
     G = null;
     syncGameUrl();
     const prevPreview = ui.setupPreviewSeat || 0;
