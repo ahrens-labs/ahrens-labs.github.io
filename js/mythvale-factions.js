@@ -199,7 +199,7 @@
     },
     {
       title: 'Your long turn',
-      body: 'Turn ladder under the map: Omen (powers refresh; draw one Vale card and one Wayfarer card — no free resources), Deeds (spend AP to march, muster, gather, build, people powers, and play cards), Ledger (Close turn to score Glory). Build costs 2 AP plus 1 Wood, 1 Stone, and 1 Gold. A banner flashes whose turn it is when play passes; computer rivals take visible steps between actions.',
+      body: 'Turn ladder under the map: Omen (powers refresh; draw one Vale card and one Wayfarer card — no free resources), Deeds (spend AP to march, muster, gather, build, people powers, and play cards), Ledger (End turn to score Glory). Build costs 2 AP plus 1 Wood, 1 Stone, and 1 Gold. A banner flashes whose turn it is when play passes; computer rivals take visible steps between actions.',
     },
     {
       title: 'Playing on the map',

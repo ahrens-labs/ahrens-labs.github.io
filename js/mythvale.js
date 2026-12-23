@@ -263,7 +263,7 @@
     if (!a) return 'Thinking';
     if (a.t === 'playCard' && C?.byId[a.cardId]) return `Playing ${C.byId[a.cardId].name}`;
     const map = {
-      endTurn: 'Closing turn',
+      endTurn: 'Ending turn',
       march: 'Marching',
       muster: 'Mustering',
       gather_wood: 'Chopping wood',
@@ -433,9 +433,9 @@
       ? 'You will score Glory for this Ledger step. Computer rivals play their full turns before it is yours again.'
       : 'You will score Glory for this Ledger step. Play passes to the next player.';
     return ask({
-      title: 'Close your turn?',
+      title: 'End your turn?',
       message: msg,
-      okLabel: 'Close turn',
+      okLabel: 'End turn',
       cancelLabel: 'Keep playing',
     });
   }
@@ -662,11 +662,11 @@
   }
 
   const DEFAULT_TURN_GUIDE = {
-    summary: 'Vale cards dealt at dawn. Act on the map, then close turn to score Glory.',
+    summary: 'Vale cards dealt at dawn. Act on the map, then end turn to score Glory.',
     steps: [
       { key: 'omen', title: 'Dawn', lead: 'Powers refreshed; cards drawn.' },
       { key: 'act', title: 'On the map', lead: 'March/Muster (sticky tools, map rings); Chop / Quarry / Prospect gather instantly; play Vale & Wayfarer cards.' },
-      { key: 'ledger', title: 'Close turn', lead: 'Tally Glory for your people.' },
+      { key: 'ledger', title: 'End turn', lead: 'Tally Glory for your people.' },
     ],
   };
 
@@ -680,7 +680,7 @@
       ],
     },
     unicorn: {
-      summary: 'Bless forests, crown a Herald, and close turn while they stand on sacred groves.',
+      summary: 'Bless forests, crown a Herald, and end turn while they stand on sacred groves.',
       steps: [
         { key: 'omen', title: 'Sanctum wake', lead: 'Draw Vale & Wayfarer cards.' },
         { key: 'act', title: 'Bless & gleam', lead: 'Chop blessed wood, gleam through forests, crown Herald.' },
@@ -691,7 +691,7 @@
       summary: 'Three action points — stretch Outpost lines through the forest.',
       steps: [
         { key: 'act', title: 'Forest vigil (3 AP)', lead: 'Free Arrow once; cheap marches from Outposts into woods.' },
-        { key: 'ledger', title: 'Outpost tally', lead: 'Close turn for Glory per Outpost and stocked Wood.' },
+        { key: 'ledger', title: 'Outpost tally', lead: 'End turn for Glory per Outpost and stocked Wood.' },
       ],
     },
     goblin: {
@@ -1476,7 +1476,7 @@
       return `<b>${esc(card.name)}</b> — tap a highlighted hex.`;
     }
     if (ui.tool) return `Using <b>${esc(ui.tool.replace(/_/g, ' '))}</b> — tap a highlighted hex.`;
-    return 'Play Vale cards below or act on the map. <b>Close turn</b> when finished (toolbar above map).';
+    return 'Play Vale cards below or act on the map. <b>End turn</b> when finished (toolbar above map).';
   }
 
   function stockLabel(seat, s) {
@@ -1745,7 +1745,7 @@
       )).join('')}
           <button type="button" class="btn sm ghost" data-tool="">Clear</button>
         </div>
-        <button type="button" class="btn mv-end-turn" data-act-key="end">Close turn</button>
+        <button type="button" class="btn mv-end-turn" data-act-key="end">End turn</button>
       </div>
       ${mobDirs}
     </div>`;
