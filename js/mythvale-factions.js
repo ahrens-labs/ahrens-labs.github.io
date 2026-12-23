@@ -2,6 +2,19 @@
 (function (root) {
   'use strict';
 
+  const GLORY_GOALS = {
+    dragon: 20,
+    unicorn: 20,
+    elf: 17,
+    goblin: 16,
+    phoenix: 18,
+    griffin: 17,
+    kraken: 19,
+    fairy: 16,
+    troll: 18,
+    sphinx: 15,
+  };
+
   const FACTIONS = [
     {
       id: 'dragon',
@@ -9,13 +22,13 @@
       icon: '🐉',
       color: '#c0392b',
       tagline: 'Hoard gems on peaks and scorch rival works.',
-      scoring: 'First to 30 Glory wins. +2 when you raise a Hoard; +1 when Flame Sweep ruins a structure; +1 when you breach a structure in battle (gathering pays stock, not Glory).',
-      turn: 'Hoards gain gems at dawn (for cards & flavor) · Spend 5 AP earning Glory as you act · End turn to pass.',
+      scoring: `Reach ${GLORY_GOALS.dragon} Glory. End turn: bank hoard gems + treasury bonus. Now: +1 Flame Sweep ruins; +1 when you breach a structure in battle.`,
+      turn: 'Hoards gain gems at dawn · Spend 5 AP raiding the map · End turn banks hoard gems and scores your Ledger.',
       actions: ['march', 'muster', 'build_hoard', 'flame_sweep', 'gather_gold'],
       unique: [
         'Build Hoard only on mountain hexes you own.',
-        'Flame Sweep (1 AP): destroy one enemy structure on a hex adjacent to your warrior.',
-        'Hoard gems fuel cards — Glory comes from raids, quarries, and burns.',
+        'Flame Sweep (1 AP): destroy one enemy structure on a hex adjacent to your warrior (+1 Glory).',
+        'Gems on Hoards bank into Glory when you end turn — rivals will assault your peaks.',
       ],
       start: { warriors: 2, structures: 0 },
     },
@@ -25,14 +38,13 @@
       icon: '🦄',
       color: '#9b59b6',
       tagline: 'Bless the deep woods and outrun foes through the wildwood.',
-      scoring: 'First to 30 Glory. +1 when you bless a new forest (3 AP); +2 when you crown a Herald on blessed wood. Wood and territory fuel the plan — Glory is sparse.',
-      turn: 'Draw at dawn · Spend 5 AP — bless, gleam, crown · End to pass.',
+      scoring: `Reach ${GLORY_GOALS.unicorn} Glory. End turn: +1 per blessed forest you own, +2 if your Herald stands in one, wood bonus. Now: +2 when you crown a Herald on blessed wood.`,
+      turn: 'Draw at dawn · Spend 5 AP painting and blessing forest · End turn tallies blessed woods (rivals contest your border).',
       actions: ['march', 'muster', 'bless_grove', 'gleam_rush', 'build_sanctum'],
       unique: [
         'Gleam Rush (2 AP): move one warrior up to 2 forest hexes (no battle mid-path).',
-        'Bless Forest (3 AP): place Blessing on a forest hex you own.',
-        'Sanctum (structure) on forest only; counts as warrior supply.',
-        'Crown Herald (2 AP + 1 Wood + 1 Gold): +2 Glory instantly.',
+        'Bless Forest (3 AP): place Blessing on a forest hex you own (scores on Ledger if you still own it).',
+        'Crown Herald (2 AP + 1 Wood + 1 Gold): +2 Glory instantly when crowned on blessed forest you own.',
         'Chop forest for Wood; blessed forests give +1 extra Wood per gather.',
       ],
       start: { warriors: 2, structures: 0 },
@@ -43,8 +55,8 @@
       icon: '🏹',
       color: '#27ae60',
       tagline: 'Hold the tree-line with outposts and striking at range.',
-      scoring: 'First to 30 Glory. +1 per Outpost you build; +1 per Arrow Shot kill; +1 when you win a battle in forest.',
-      turn: 'Free Arrow at dawn · Spend 5 AP on shots and ambushes · End to pass.',
+      scoring: `Reach ${GLORY_GOALS.elf} Glory. End turn: +1 per Outpost, wood stock bonus. Now: +1 Arrow Shot kill; +1 winning a battle in forest.`,
+      turn: 'Free Arrow at dawn · Spend 5 AP on shots and outposts · End turn pays for each outpost you still hold.',
       actions: ['march', 'muster', 'build_outpost', 'arrow_shot', 'fade_back'],
       unique: [
         'Arrow Shot (1 AP): remove a lone enemy warrior 2 hexes away (no structure there).',
@@ -60,13 +72,13 @@
       icon: '👺',
       color: '#6c8d3b',
       tagline: 'Spill from warrens and overrun the wild hexes in a mob.',
-      scoring: 'First to 30 Glory. +1 Raid on your wild hex (once/turn); +1 each new wild hex you plant a warrior on; +2 when you build a Warren.',
-      turn: 'Warrens spawn at dawn · Spend 5 AP mobbing the wild · End to pass.',
+      scoring: `Reach ${GLORY_GOALS.goblin} Glory. End turn: +1 per warrior standing on wild hexes. Now: Raid (1 AP, once/turn) for +1 on your wild hex.`,
+      turn: 'Warrens spawn at dawn · Spend 5 AP mobbing the wild · End turn counts warriors still camped on wild terrain.',
       actions: ['march', 'muster', 'build_warren', 'mob_shift', 'raid'],
       unique: [
         'Warren (structure): at refresh, place 1 warrior on each warren you own (if hex empty).',
         'Mob Shift (2 AP): move every warrior on one hex one step in the same direction (if legal).',
-        'Raid (1 AP): once per turn, +1 Glory on your wild hex.',
+        'Raid (1 AP): once per turn, +1 Glory on your wild hex while a warrior stands there.',
         'Chop wild hexes for Wood (+1 bonus); sneak lines skip wild march tax.',
       ],
       start: { warriors: 4, structures: 0 },
@@ -77,8 +89,8 @@
       icon: '🔥',
       color: '#e67e22',
       tagline: 'Fall to ash and rise again; the map remembers every flame.',
-      scoring: 'First to 30 Glory. +1 when you Kindle rebirth; +1 when you raise a Pyre. Ash fuels kindling — not instant Glory on death.',
-      turn: 'Ashes linger on the map · Spend 5 AP kindling and prospecting · End to pass.',
+      scoring: `Reach ${GLORY_GOALS.phoenix} Glory. End turn: +1 per pair of Ash markers on the map, gold bonus. Ash from fallen warriors feeds everyone’s kindling — race to convert it.`,
+      turn: 'Ashes linger on the map · Spend 5 AP kindling and prospecting · End turn scores ash pairs and ember gold.',
       actions: ['march', 'muster', 'build_pyre', 'kindle', 'rebirth'],
       unique: [
         'When your warrior is removed, place Ash on that hex instead.',
@@ -93,8 +105,8 @@
       icon: '🦅',
       color: '#2980b9',
       tagline: 'Strike from the sky and lock the high passes.',
-      scoring: 'First to 30 Glory. +1 the first time you alone hold a summit; +1 when you build an Aerie.',
-      turn: 'Summit warriors gain +1 AP · Spend 5 AP soaring between peaks · End to pass.',
+      scoring: `Reach ${GLORY_GOALS.griffin} Glory. End turn: +2 per summit you alone hold with a warrior, gold bonus. Contest peaks — another flyer on any summit denies the bonus.`,
+      turn: 'Summit warriors gain +1 AP · Spend 5 AP soaring between peaks · End turn pays uncontested summits.',
       actions: ['march', 'muster', 'soar', 'build_aerie', 'talon_grab'],
       unique: [
         'Soar (1 AP): move warrior to any mountain within 3 hexes ignoring blockers.',
@@ -109,13 +121,13 @@
       icon: '🦑',
       color: '#16a085',
       tagline: 'Crawl the shores and drag the land into the tide.',
-      scoring: 'First to 30 Glory. +1 when Undertow hauls or drowns a foe; +1 when you build a Pool.',
-      turn: 'Tide creeps at dawn · Spend 5 AP on tentacles and drags · End to pass.',
+      scoring: `Reach ${GLORY_GOALS.kraken} Glory. End turn: +1 per water hex with your tentacle. Now: +1 when Undertow hauls or drowns a foe.`,
+      turn: 'Tide creeps at dawn · Spend 5 AP on tentacles and drags · End turn scores your water web.',
       actions: ['march', 'muster', 'build_pool', 'tentacle', 'undertow'],
       unique: [
         'Warriors may enter water only along marked Tentacle chains from your Pool.',
         'Tentacle (1 AP): mark adjacent water from Pool or tentacle.',
-        'Undertow (2 AP): pull enemy warrior on coastal hex into water (remove if no tentacle).',
+        'Undertow (2 AP): pull enemy warrior on coastal hex into water (remove if no tentacle) — +1 Glory.',
       ],
       start: { warriors: 2, structures: 1 },
     },
@@ -125,12 +137,12 @@
       icon: '🧚',
       color: '#e056fd',
       tagline: 'Paint the vale in your colors — wide borders bring Ledger Glory.',
-      scoring: 'First to 30 Glory. +1 Glory each time your realm grows by 10 hexes you own (sparkle and swap paint — they do not score alone).',
-      turn: 'Spend 5 AP painting the vale — sparkle, swap, expand · End to pass.',
+      scoring: `Reach ${GLORY_GOALS.fairy} Glory. End turn: +1 per 8 hexes you own, +1 per Sparkle on plains you own, gold cap. Glamour Swap can steal positions — territory is contested.`,
+      turn: 'Spend 5 AP painting the vale — sparkle, swap, expand · End turn scores realm size and meadows.',
       actions: ['march', 'muster', 'glamour_swap', 'sparkle', 'pixie_lift'],
       unique: [
         'Glamour Swap (2 AP): exchange positions of two warriors on adjacent hexes (any owners).',
-        'Sparkle (1 AP): mark a plains hex you own.',
+        'Sparkle (1 AP): mark a plains hex you own (counts on Ledger while you keep it).',
         'Pixie Lift (1 AP): move your warrior onto any adjacent hex ignoring enemy warrior (not structure).',
       ],
       start: { warriors: 3, structures: 0 },
@@ -141,8 +153,8 @@
       icon: '🧌',
       color: '#7f5539',
       tagline: 'Smash bridges and toll the mountain gates.',
-      scoring: 'First to 30 Glory. +1 when you shatter a structure in battle; +1 when you raise a Bridge (Bulwark shields do not score).',
-      turn: 'Free Smash at dawn · Spend 5 AP smashing and fortifying · End to pass.',
+      scoring: `Reach ${GLORY_GOALS.troll} Glory. End turn: +2 per mountain pass you own. Now: +1 when you shatter a structure in battle.`,
+      turn: 'Free Smash at dawn · Spend 5 AP smashing and fortifying passes · End turn tolls your passes.',
       actions: ['march', 'muster', 'build_bridge', 'smash', 'bulwark'],
       unique: [
         'Bridge (structure) connects two non-water hexes across water (custom link).',
@@ -157,8 +169,8 @@
       icon: '🦁',
       color: '#d4ac0d',
       tagline: 'Hoard riddles won from battle and prophesy the next clash.',
-      scoring: 'First to 30 Glory. +1 Riddle token per warrior you slay; trade 3 Riddles for +2 Glory; +1 winning battle beside your Obelisk; +1 when you build an Obelisk.',
-      turn: 'Whispers at dawn · Spend 5 AP on riddles and omens · End to pass.',
+      scoring: `Reach ${GLORY_GOALS.sphinx} Glory. End turn: gold treasury (up to +2). Now: Riddle tokens from slays; trade 3 for +2 Glory; +1 winning battle beside your Obelisk.`,
+      turn: 'Whispers at dawn · Spend 5 AP on riddles and omens · End turn scores your vault.',
       actions: ['march', 'muster', 'build_obelisk', 'prophesy', 'riddle_payout'],
       unique: [
         'When you remove an enemy warrior in battle, gain 1 Riddle token.',
@@ -199,7 +211,7 @@
     },
     {
       title: 'Your long turn',
-      body: 'Turn ladder under the map: Omen (powers refresh; draw one Vale card and one Wayfarer card — no free resources), Deeds (spend AP to march, muster, gather, build, people powers, and play cards — Glory pops up as you score), End turn (pass play to the next rival; no bulk tally). Each people’s structure has its own build price (AP plus Wood, Stone, and/or Gold). The Build button shows your exact cost. A banner flashes whose turn it is when play passes; computer rivals take visible steps between actions.',
+      body: 'Turn ladder under the map: Omen (powers refresh; draw one Vale card and one Wayfarer card — no free resources), Deeds (spend AP on the map — instant Glory only from contested deeds like raids, burns, and battle trophies), End turn (Ledger tallies what you still hold — blessed woods, wild camps, hoard gems, realm size — then play passes). Each people’s structure has its own build price (AP plus Wood, Stone, and/or Gold). The Build button shows your exact cost. A banner flashes whose turn it is when play passes; computer rivals take visible steps between actions.',
     },
     {
       title: 'Playing on the map',
@@ -211,7 +223,7 @@
     },
     {
       title: 'Wood, Stone, and Gold (spending)',
-      body: 'All players use Wood, Stone, and Gold (icon meters at the top of play). Builds and many cards cost specific types shown with the same icons on each card. Glory is rare — you earn it only from your people’s big scoring deeds (structures, raids, riddles, milestones), not from routine gathers or map paint. Ending your turn passes play; there is no bulk tally.',
+      body: 'All players use Wood, Stone, and Gold (icon meters at the top of play). Builds and many cards cost specific types shown with the same icons on each card. Stock fuels builds and cards; Glory comes from your Ledger at end turn plus a few rival-facing deeds during Deeds.',
     },
     {
       title: 'Vale & Wayfarer cards',
@@ -227,9 +239,9 @@
     },
     {
       title: 'Glory & victory',
-      body: 'Everyone races to 30 Glory (see your people’s scoring in “Your powers”). Glory appears only when you complete a scoring deed — plan around your win condition instead of farming +1 on every action. Track progress on the standings strip. First player to 30 wins; the game then shows a scorecard reveal (skippable).',
+      body: 'Each people races to their own Glory goal (see “Your powers” — roughly 15–20). During Deeds you earn small instant Glory from deeds that hit rivals (raids, undertow, arrow shots, burns, battle trophies). When you end turn, your Ledger adds Glory for what you still control — outposts, blessed forest, wild warriors, summits, tentacles, realm size, hoard gems, and the like. Deny opponents those conditions to slow their Ledger. Track progress on the standings strip. First player to their goal wins; the game then shows a scorecard reveal (skippable).',
     },
   ];
 
-  root.MythvaleFactions = { FACTIONS, byId, SHARED_RULES };
+  root.MythvaleFactions = { FACTIONS, byId, SHARED_RULES, GLORY_GOALS };
 }(typeof globalThis !== 'undefined' ? globalThis : window));
