@@ -165,10 +165,20 @@
   }
 
   function clearActionTargets() {
+    if (ui.tool === 'playCard') ui.tool = 'march';
     ui.fromId = null;
     ui.swapA = null;
     ui.cardId = null;
   }
+
+  /** Map mutations safe to apply locally before the server echoes (no d6 / deck RNG). */
+  const ONLINE_LOCAL_APPLY = new Set([
+    'muster', 'march', 'build', 'gather_wood', 'gather_stone', 'gather_gold',
+    'bless_grove', 'sparkle', 'tentacle', 'kindle', 'bulwark', 'raid', 'prophesy',
+    'riddle_payout', 'crown_herald', 'glamour_swap', 'mob_shift', 'flame_sweep',
+    'smash', 'arrow_shot', 'soar', 'pixie_lift', 'gleam_rush', 'undertow',
+    'battle_resolve', 'endTurn',
+  ]);
   let setup = {
     mode: 'ai',
     rivalCount: 1,
@@ -669,6 +679,7 @@
 
   function finishAct() {
     G.moved = true;
+    if (G.state && E.afterBoardChange) E.afterBoardChange(G.state);
     clearActionTargets();
     save();
     render();
@@ -1073,8 +1084,21 @@
         toast('Not your turn.');
         return false;
       }
+      cancelAi();
+      const seat = G.me;
+      if (ONLINE_LOCAL_APPLY.has(a.t)) {
+        const r = E.apply(G.state, seat, a);
+        if (!r.ok) {
+          toast(esc(r.error || 'Not allowed.'));
+          return false;
+        }
+        finishAct();
+        Online.send(a);
+        return true;
+      }
       Online.send(a);
       clearActionTargets();
+      render();
       return true;
     }
     const seat = activeTurnSeat();
@@ -1783,9 +1807,9 @@
     return '';
   }
 
-  function renderBoardSvg(state, viewer, highlightSeat) {
+  function renderBoardSvg(state, viewer, highlightSeat, hlPreset) {
     const seat = highlightSeat ?? viewer;
-    const hl = tileHighlights(state, seat);
+    const hl = hlPreset || tileHighlights(state, seat);
     const coords = state.tiles.map((t) => hexPixel(t.q, t.r));
     let minX = Infinity; let minY = Infinity; let maxX = -Infinity; let maxY = -Infinity;
     coords.forEach(({ x, y }) => {
@@ -1823,7 +1847,7 @@
       const strokeW = 1.5;
       const marchMode = ui.tool === 'march';
       const battleMode = ui.tool === 'battle';
-      const isMarchSource = ui.fromId === tile.id && tile.piece && E.isMover(tile.piece);
+      const isMarchSource = marchMode && ui.fromId === tile.id && tile.piece && E.isMover(tile.piece);
       const isMarchDest = marchMode && ui.fromId != null && hl.has(tile.id) && ui.fromId !== tile.id;
       const isBattleDest = battleMode && ui.fromId != null && hl.has(tile.id) && ui.fromId !== tile.id;
       const hlClass = hl.has(tile.id) && !isMarchDest && !isBattleDest && !isMarchSource ? 'hl' : '';
@@ -1856,7 +1880,7 @@
         'mv-hex',
         `ter-${tile.terrain}`,
         hlClass,
-        ui.fromId === tile.id ? 'sel' : '',
+        (marchMode || battleMode) && ui.fromId === tile.id ? 'sel' : '',
         isOwned ? 'owned' : 'neutral',
       ].filter(Boolean).join(' ');
       const pieceImg = pieceMarkup(tile, state, cx, cy, isMarchSource);
@@ -2380,7 +2404,7 @@
           ${mapToolbar}
           ${mapCue}
           <p class="mv-map-caption">Colored borders = ownership. Highlighted rings show where the selected tool can go.</p>
-          ${renderBoardSvg(s, viewer, turn)}
+          ${renderBoardSvg(s, viewer, turn, actionHl)}
         </div>
         ${turnBoard}
       </div>
