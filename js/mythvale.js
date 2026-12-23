@@ -842,7 +842,7 @@
       : role === 'def' && structure
         ? 'See assault roll'
         : '🎲 Roll dice';
-  const defCol = structure
+    const defCol = structure
       ? `<div class="mv-roll-col mv-roll-col-target">
           <h3 class="mv-roll-col-title">Must reach</h3>
           ${battleThresholdListHtml(thLines)}
@@ -912,10 +912,8 @@
       el.className = 'mv-roll-compare';
       if (structure) {
         el.textContent = `${battle.aTotal} ${won ? '≥' : '<'} ${battle.target} — ${won ? 'breach!' : 'held'}`;
-        el.classList.add(won ? (role === 'def' && !won ? 'fail' : 'ok') : (role === 'def' ? 'ok' : 'fail'));
-        if (role === 'def') el.classList.toggle('ok', !won);
-        else el.classList.toggle('ok', won);
-        el.classList.toggle('fail', role === 'def' ? won : !won);
+        const good = role === 'def' ? !won : won;
+        el.classList.add(good ? 'ok' : 'fail');
         return;
       }
       if (battle.tie) {
@@ -926,6 +924,16 @@
       el.textContent = `${battle.aTotal} vs ${battle.dTotal} — ${won ? 'attacker ahead' : 'defender ahead'}`;
       el.classList.add(youWin ? 'ok' : 'fail');
     };
+
+    if (structure && battle.target != null) {
+      const need = Math.max(0, battle.target - aSupport);
+      const hint = root.querySelector('.mv-roll-col-target .mv-roll-hint');
+      if (hint && need > 0) {
+        hint.textContent = `With +${aSupport} support, attack d6 must be at least ${need} (≥ ${battle.target} total).`;
+      } else if (hint && need === 0) {
+        hint.textContent = `Any d6 roll with +${aSupport} support reaches ${battle.target}.`;
+      }
+    }
 
     const revealAttacker = () => {
       root.querySelector('#mv-d6-atk').textContent = battle.aDie;
@@ -1458,7 +1466,6 @@
     if (tile.markers.sparkle) bits.push('✨');
     if (tile.markers.ash) bits.push('🌑');
     if (tile.markers.tentacle) bits.push('〜');
-    if (tile.summit) bits.push('▲');
     if (tile.markers.pass) bits.push('⛰');
     return bits.join('');
   }
@@ -1804,7 +1811,8 @@
       const isOwned = claim != null;
       const isMine = isOwned && claim === viewer;
       const fac = isOwned ? F.byId[state.players[claim]?.factionId] : null;
-      const terrLabel = E.TERRAIN_RULES[tile.terrain]?.label || tile.terrain;
+      let terrLabel = E.TERRAIN_RULES[tile.terrain]?.label || tile.terrain;
+      if (tile.summit) terrLabel += ' (summit)';
       const ownerLabel = !isOwned
         ? 'Neutral — no owner'
         : isMine
