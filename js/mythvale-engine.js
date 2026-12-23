@@ -2100,6 +2100,159 @@
     return findLegalCardPayload(state, seat, cardId) != null;
   }
 
+  /** How close this seat is to the Glory target — scales hunger for scoring plays. */
+  function aiGloryPressure(state, seat) {
+    const p = state.players[seat];
+    const tgt = gloryTarget(seat, state);
+    const need = tgt - (p.glory || 0);
+    if (need <= 0) return 1.45;
+    if (need <= 2) return 1.38;
+    if (need <= 5) return 1.22;
+    if (need <= 9) return 1.08;
+    if (need <= 14) return 1;
+    return 0.94;
+  }
+
+  function aiGloryStillNeeded(state, seat) {
+    const p = state.players[seat];
+    return Math.max(0, gloryTarget(seat, state) - (p.glory || 0));
+  }
+
+  function aiWarriorCount(state, seat) {
+    return state.tiles.filter((t) => t.piece?.kind === 'warrior' && t.piece.seat === seat).length;
+  }
+
+  function aiAttackerWinProb(state, attackerSeat, fromTile, toTile) {
+    const defPiece = toTile?.piece;
+    if (!defPiece || defPiece.seat === attackerSeat) return 0;
+    const defSeat = defPiece.seat;
+    let aBonus = battleSideBonus(state, attackerSeat, defSeat, fromTile, toTile, 'a');
+    if (state.players[attackerSeat].factionState?.battleBuff) aBonus += 1;
+    if (defPiece.kind === 'structure') {
+      const target = structureDefenseParts(state, toTile, defSeat).total;
+      if (aBonus >= target) return 1;
+      const need = Math.max(1, target - aBonus);
+      if (need > 6) return 0;
+      return (7 - need) / 6;
+    }
+    if (!isMover(defPiece)) return 0;
+    const dBonus = battleSideBonus(state, attackerSeat, defSeat, fromTile, toTile, 'd');
+    let wins = 0;
+    for (let aDie = 1; aDie <= 6; aDie++) {
+      for (let dDie = 1; dDie <= 6; dDie++) {
+        if (aDie + aBonus > dDie + dBonus) wins++;
+      }
+    }
+    return wins / 36;
+  }
+
+  function aiWarriorLossCost(state, seat, fromTile) {
+    const fid = state.players[seat].factionId;
+    let c = 4.2;
+    if (fid === 'goblin' && fromTile?.terrain === 'wild') c += 3.5;
+    if (aiWarriorCount(state, seat) <= 2) c += 2.2;
+    const leader = aiLeaderSeat(state);
+    if (seat === leader && (state.players[seat].glory || 0) > 0) c += 0.8;
+    return c;
+  }
+
+  function aiScoreBattleAction(state, seat, fromId, toId) {
+    const from = state.tiles[fromId];
+    const to = state.tiles[toId];
+    if (!from || !to || !canBattleTo(state, seat, fromId, toId)) return -99;
+    const pWin = aiAttackerWinProb(state, seat, from, to);
+    const tileVal = aiTileGloryValue(state, seat, to);
+    const deny = aiOpponentPieceDeny(state, seat, to);
+    const winGain = tileVal * 1.25 + deny * 0.42 + (to.piece?.kind === 'structure' ? 3 : 1.5);
+    const loss = aiWarriorLossCost(state, seat, from);
+    let score = pWin * winGain - (1 - pWin) * loss - AP_COST.battle * 0.38;
+    if (pWin < 0.22 && deny < 8) score -= 6;
+    return score;
+  }
+
+  function aiScoreCertainStrike(state, seat, toTile, apCost) {
+    if (!toTile?.piece || toTile.piece.seat === seat) return -99;
+    const deny = aiOpponentPieceDeny(state, seat, toTile);
+    const tileVal = aiTileGloryValue(state, seat, toTile);
+    return deny * 0.72 + tileVal * 0.35 + 2.5 - (apCost || 1) * 0.35;
+  }
+
+  /** Extra Ledger Glory expected this turn if the action succeeds (approximate). */
+  function aiLedgerBumpFromAction(state, seat, action) {
+    const fid = state.players[seat].factionId;
+    const t = action.t;
+    const tile = action.tileId != null ? state.tiles[action.tileId] : null;
+    const to = action.toId != null ? state.tiles[action.toId] : null;
+
+    if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing) return 2;
+    if (t === 'sparkle' && fid === 'fairy' && tile && !tile.markers?.sparkle) return 1;
+    if (t === 'tentacle' && fid === 'kraken' && tile && tile.terrain === 'water' && !tile.markers?.tentacle) return 1;
+    if (t === 'build' && fid === 'elf' && tile && emptyHex(tile)) return 1;
+    if (t === 'raid' && fid === 'goblin') return 0;
+
+    const ownedNow = state.tiles.filter((x) => x.owner === seat).length;
+    const fairyTerritoryBump = (hexesGained) => {
+      if (fid !== 'fairy' || hexesGained <= 0) return 0;
+      const after = ownedNow + hexesGained;
+      return Math.floor(after / 4) - Math.floor(ownedNow / 4);
+    };
+
+    const goblinWildWarriorBump = (dest) => {
+      if (fid !== 'goblin' || !dest || dest.terrain !== 'wild') return 0;
+      if (dest.piece && isMover(dest.piece) && dest.piece.seat === seat) return 0;
+      return 1;
+    };
+
+    if (t === 'march' && to && emptyHex(to)) {
+      return fairyTerritoryBump(1) + goblinWildWarriorBump(to);
+    }
+    if (t === 'muster' && tile && emptyHex(tile)) {
+      return goblinWildWarriorBump(tile) + (fid === 'fairy' ? fairyTerritoryBump(0) : 0);
+    }
+    if (t === 'kindle' && fid === 'phoenix' && tile) {
+      const ashes = state.tiles.filter((x) => x.markers?.ash).length;
+      const afterAsh = Math.max(0, ashes - 1);
+      const delta = Math.floor(afterAsh / 2) - Math.floor(ashes / 2);
+      return delta + goblinWildWarriorBump(tile);
+    }
+    if (t === 'crown_herald' && fid === 'unicorn' && tile
+      && tile.terrain === 'forest' && tile.owner === seat && tile.markers?.blessing) {
+      return 4;
+    }
+    if (t === 'soar' && fid === 'griffin' && to?.summit) {
+      const contested = state.tiles.some((o) => o.summit && o.piece && o.piece.seat !== seat);
+      if (!contested) return 3;
+    }
+    return 0;
+  }
+
+  function aiImmediateGlory(state, seat, action) {
+    const t = action.t;
+    const fid = state.players[seat].factionId;
+    if (t === 'raid' && fid === 'goblin') return 1;
+    if (t === 'riddle_payout' && fid === 'sphinx') return 2;
+    return 0;
+  }
+
+  function aiGloryTilt(state, seat, gloryLikePoints) {
+    const need = aiGloryStillNeeded(state, seat);
+    if (gloryLikePoints <= 0) return 0;
+    let bonus = gloryLikePoints * 5.5;
+    if (gloryLikePoints >= need) bonus += 120;
+    else if (gloryLikePoints >= need * 0.65) bonus += 18;
+    return bonus * aiGloryPressure(state, seat);
+  }
+
+  function aiApplyGloryLens(state, seat, action, baseScore) {
+    if (baseScore < -90) return baseScore;
+    const now = aiImmediateGlory(state, seat, action);
+    let s = baseScore;
+    if (now > 0) s += aiGloryTilt(state, seat, now);
+    const press = aiGloryPressure(state, seat);
+    if (s > 0) s *= 0.72 + press * 0.28;
+    return s;
+  }
+
   function aiWalletBonusGlory(fid, wallet) {
     const w = wallet || { wood: 0, stone: 0, gold: 0 };
     if (fid === 'unicorn') return Math.floor(w.wood / 8);
@@ -2122,7 +2275,8 @@
     const after = { wood: w.wood + (got.wood || 0), stone: w.stone + (got.stone || 0), gold: w.gold + (got.gold || 0) };
     let delta = aiWalletBonusGlory(fid, after) - aiWalletBonusGlory(fid, w);
     if (fid === 'goblin' && w.wood < 4 && after.wood >= 4) delta += 1;
-    return delta * 4 + (got.wood || 0) * 0.15 + (got.stone || 0) * 0.2 + (got.gold || 0) * 0.35;
+    const press = aiGloryPressure(state, seat);
+    return delta * (4.8 * press) + (got.wood || 0) * 0.12 + (got.stone || 0) * 0.18 + (got.gold || 0) * 0.32;
   }
 
   function aiLeaderSeat(state) {
@@ -2272,10 +2426,15 @@
     const p = state.players[seat];
     let score = ledgerGloryGain(state, seat);
     if (p.factionId === 'dragon') score += hoardGemsReady(state, seat);
-    const need = gloryTarget(seat, state) - (p.glory || 0);
-    if (score >= need) score += 80;
-    else if (score >= need * 0.6) score += 12;
-    score -= state.apLeft * 1.15;
+    const need = aiGloryStillNeeded(state, seat);
+    if (score >= need && need > 0) score += 95;
+    else if (score >= need * 0.6) score += 14;
+    score += aiGloryTilt(state, seat, score) * 0.35;
+    const waste = Math.max(0, state.apLeft);
+    const ledgerHeavy = score >= 5;
+    const rushed = aiGloryStillNeeded(state, seat) <= 4;
+    if (waste > 0 && ledgerHeavy && !rushed) score -= waste * 0.18;
+    else if (waste > 0) score -= waste * (rushed ? 0.55 : 0.82);
     return score;
   }
 
@@ -2290,14 +2449,14 @@
     const to = action.toId != null ? state.tiles[action.toId] : tile;
     if (eff === 'glory_if_wild') {
       const has = state.tiles.some((t) => t.terrain === 'wild' && t.piece && t.piece.kind === 'warrior' && t.piece.seat === seat);
-      if (has) s += 14;
+      if (has) s += 16 * aiGloryPressure(state, seat);
     } else if (eff === 'glory_if_ash') {
       const n = state.tiles.filter((t) => t.markers.ash).length;
-      if (n >= (card.amount || 2)) s += 12;
+      if (n >= (card.amount || 2)) s += 14 * aiGloryPressure(state, seat);
     } else if (eff === 'glory_if_pass') {
-      if (state.tiles.some((t) => t.markers.pass && t.owner === seat)) s += 16;
+      if (state.tiles.some((t) => t.markers.pass && t.owner === seat)) s += 18 * aiGloryPressure(state, seat);
     } else if (eff === 'hoard_gems') {
-      s += (card.amount || 1) * (fid === 'dragon' ? 1.15 : 0.4);
+      s += (card.amount || 1) * (fid === 'dragon' ? 2.8 : 0.35);
     } else if (eff === 'structure_shield') s += 2;
     else if (eff === 'bless_forest') s += fid === 'unicorn' ? 6 : 2;
     else if (eff === 'sparkle') s += fid === 'fairy' ? 4 : 2;
@@ -2307,7 +2466,10 @@
     else if (eff === 'gain_ap') s += (card.amount || 1) * 1.6;
     else if (eff === 'draw' || eff === 'draw_common') s += 2.5;
     else if (eff === 'draw_both') s += 3.5;
-    else if (eff === 'riddle') s += 2.2;
+    else if (eff === 'riddle') {
+      const r = (state.players[seat].factionState?.riddles || 0) + (card.amount || 1);
+      s += 0.75 * (card.amount || 1) + (r >= 3 ? 8 : r === 2 ? 3.5 : 1.2);
+    }
     else if (eff === 'supply_lore') s += (card.loreGain === 'wood' ? 1.5 : 2) + (card.amount || 1) * 0.4;
     else if (eff === 'gain_stock') s += aiMarginalResourceGlory(state, seat, { wood: 1, stone: 1, gold: 1 });
     else if (eff === 'claim_pulse' && tile) {
@@ -2349,73 +2511,100 @@
     if (t === 'endTurn') score = aiEndTurnGlory(state, seat);
     else if (t === 'battle_resolve') {
       const to = state.tiles[state.pendingBattle?.toId];
-      if (!action.advance) score = to && to.terrain === 'water' ? 3 : 1.2;
-      else score = 2.5 + (to ? aiTileGloryValue(state, seat, to) : 0);
-    } else if (t === 'riddle_payout') score = 18;
-    else if (t === 'raid') score = 11;
+      const tileVal = to ? aiTileGloryValue(state, seat, to) : 0;
+      if (!action.advance) score = to && to.terrain === 'water' ? 2 : 0.8;
+      else score = 2.8 + tileVal * 1.35 + aiLedgerBumpFromAction(state, seat, { t: 'march', toId: to?.id });
+    } else if (t === 'riddle_payout') score = 17 + aiGloryPressure(state, seat) * 4;
+    else if (t === 'raid') score = 12 + aiGloryPressure(state, seat) * 3;
     else if (t === 'playCard') score = aiScoreCardPlay(state, seat, action);
     else if (t === 'gather_wood' || t === 'gather_stone' || t === 'gather_gold') {
       const tile = state.tiles[action.tileId];
       const got = previewGatherYield(state, seat, tile, t);
       score = aiMarginalResourceGlory(state, seat, got) - 0.5;
     } else if (t === 'battle') {
-      const to = state.tiles[action.toId];
-      score = 3 + (to ? aiTileGloryValue(state, seat, to) * 1.1 : 0) - 0.4;
+      score = aiScoreBattleAction(state, seat, action.fromId, action.toId);
     } else if (t === 'march') {
       const to = state.tiles[action.toId];
       const cost = marchApCost(state, seat, action.fromId, action.toId);
       let v = to ? aiTileGloryValue(state, seat, to) * 1.15 : 0;
-      if (to?.piece && to.piece.seat !== seat) v += 2;
+      v += aiLedgerBumpFromAction(state, seat, action) * 4.2;
       if (fid === 'goblin' && to?.terrain === 'wild') v += 2;
       score = v - cost * 0.55;
     } else if (t === 'muster') {
       const tile = state.tiles[action.tileId];
-      score = 1.5 + (tile ? aiTileGloryValue(state, seat, tile) : 0) - musterApCost(state, seat, tile) * 0.35;
+      score = 1.5 + (tile ? aiTileGloryValue(state, seat, tile) : 0)
+        + aiLedgerBumpFromAction(state, seat, action) * 3.8
+        - musterApCost(state, seat, tile) * 0.35;
     } else if (t === 'build') {
       const tile = state.tiles[action.tileId];
-      let v = 2.5 + (tile ? aiTileGloryValue(state, seat, tile) : 0);
-      if (fid === 'elf') v += 4;
-      if (fid === 'dragon') v += 3;
+      let v = 2.5 + (tile ? aiTileGloryValue(state, seat, tile) : 0) + aiLedgerBumpFromAction(state, seat, action) * 4;
+      if (fid === 'elf') v += 3;
+      if (fid === 'dragon') v += 3.5;
       if (fid === 'kraken') v += 3.5;
       score = v - AP_COST.build * 0.4;
     } else if (t === 'bless_grove') {
       const tile = state.tiles[action.tileId];
-      score = (tile?.markers?.blessing ? 1 : 7) - 0.3;
+      score = (tile?.markers?.blessing ? 0.5 : 8.5 + aiLedgerBumpFromAction(state, seat, action) * 2) - 0.3;
     } else if (t === 'sparkle') {
       const tile = state.tiles[action.tileId];
-      score = (tile?.markers?.sparkle ? 0.5 : 5.5) - 0.2;
+      score = (tile?.markers?.sparkle ? 0.5 : 6 + aiLedgerBumpFromAction(state, seat, action) * 2) - 0.2;
     } else if (t === 'tentacle') {
       const tile = state.tiles[action.tileId];
-      score = 3 + (tile ? aiTileGloryValue(state, seat, tile) : 0);
+      score = 3 + (tile ? aiTileGloryValue(state, seat, tile) : 0) + aiLedgerBumpFromAction(state, seat, action) * 5;
     } else if (t === 'kindle') {
       const tile = state.tiles[action.tileId];
-      score = 3.5 + (tile ? aiTileGloryValue(state, seat, tile) : 0);
-    } else if (t === 'flame_sweep') score = 4.5;
-    else if (t === 'smash') score = 4.2;
-    else if (t === 'gleam_rush') {
+      score = 3.5 + (tile ? aiTileGloryValue(state, seat, tile) : 0) + aiLedgerBumpFromAction(state, seat, action) * 3;
+    } else if (t === 'flame_sweep') {
+      score = aiScoreCertainStrike(state, seat, state.tiles[action.tileId], AP_COST.flame_sweep);
+    } else if (t === 'smash') {
+      score = aiScoreCertainStrike(state, seat, state.tiles[action.toId], state.freeSmash ? 0 : AP_COST.smash);
+    } else if (t === 'gleam_rush') {
       const to = state.tiles[action.toId];
-      score = 2 + (to ? aiTileGloryValue(state, seat, to) * 1.2 : 0) - AP_COST.gleam_rush * 0.35;
-    } else if (t === 'arrow_shot') score = 4;
-    else if (t === 'soar' || t === 'pixie_lift') {
+      if (to?.piece?.kind === 'warrior' && to.piece.seat !== seat) {
+        score = aiScoreBattleAction(state, seat, action.fromId, action.toId) - 0.5;
+      } else {
+        score = 2 + (to ? aiTileGloryValue(state, seat, to) * 1.25 : 0) - AP_COST.gleam_rush * 0.35;
+      }
+    } else if (t === 'arrow_shot') {
+      score = aiScoreCertainStrike(state, seat, state.tiles[action.toId], p.factionState?.freeArrow ? 0 : AP_COST.arrow_shot);
+    } else if (t === 'soar' || t === 'pixie_lift') {
       const to = state.tiles[action.toId];
-      score = 2 + (to ? aiTileGloryValue(state, seat, to) : 0);
-    } else if (t === 'undertow') score = 4.5;
+      if (to?.piece?.kind === 'warrior' && to.piece.seat !== seat) {
+        score = aiScoreBattleAction(state, seat, action.fromId, action.toId);
+      } else {
+        score = 2 + (to ? aiTileGloryValue(state, seat, to) : 0) + aiLedgerBumpFromAction(state, seat, action) * 3;
+      }
+    } else if (t === 'undertow') {
+      score = aiScoreCertainStrike(state, seat, state.tiles[action.toId], AP_COST.undertow);
+    }
     else if (t === 'glamour_swap') score = 2.5;
     else if (t === 'mob_shift') {
       const hub = state.tiles[action.tileId];
       const [dq, dr] = AXIAL[action.dir];
       const dest = hub ? tileAt(state, hub.q + dq, hub.r + dr) : null;
-      score = 2 + (dest ? aiTileGloryValue(state, seat, dest) : 0) - AP_COST.mob_shift * 0.3;
+      if (dest?.piece?.kind === 'warrior' && dest.piece.seat !== seat) {
+        score = aiScoreBattleAction(state, seat, hub.id, dest.id) - 0.4;
+      } else {
+        score = 2 + (dest ? aiTileGloryValue(state, seat, dest) : 0)
+          + aiLedgerBumpFromAction(state, seat, { t: 'march', toId: dest?.id }) - AP_COST.mob_shift * 0.3;
+      }
     } else if (t === 'prophesy') score = aiMarginalResourceGlory(state, seat, { gold: 1 }) + 1;
     else if (t === 'bulwark') score = 2;
-    else if (t === 'crown_herald') score = heraldAlive(state, seat) ? 2 : 10;
-    else score = legal(state, seat, action) ? 1 : -99;
+    else if (t === 'crown_herald') {
+      const tile = state.tiles[action.tileId];
+      const bump = aiLedgerBumpFromAction(state, seat, action);
+      score = heraldAlive(state, seat) ? 2 : 9 + bump * 2.5;
+      if (tile && bump >= 4) score += 6;
+    } else score = legal(state, seat, action) ? 1 : -99;
 
-    if (score > -90 && t !== 'endTurn') score += aiOpponentDenyScore(state, seat, action);
+    if (score > -90 && t !== 'endTurn') {
+      score += aiOpponentDenyScore(state, seat, action) * (0.9 + aiGloryPressure(state, seat) * 0.15);
+    }
     if (t === 'battle_resolve' && action.advance && score > -90) {
       score += aiOpponentDenyScore(state, seat, { t: 'march', fromId: state.pendingBattle?.fromId, toId: state.pendingBattle?.toId });
     }
     if (score > -90 && t !== 'endTurn') score += aiFutilityPenalty(state, seat, action);
+    if (score > -90 && t !== 'endTurn') score = aiApplyGloryLens(state, seat, action, score);
     return score;
   }
 
@@ -2587,6 +2776,9 @@
       }
     });
     if (best.t !== 'endTurn' && aiFutilityPenalty(state, seat, best) <= -22 && endScore >= bestScore - 1.5) {
+      return endAct;
+    }
+    if (best.t !== 'endTurn' && bestScore < 1.2 && endScore > bestScore + 2 && ledgerGloryGain(state, seat) >= 3) {
       return endAct;
     }
     return best;
