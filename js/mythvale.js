@@ -340,6 +340,7 @@
     let guard = 0;
     let viewerBattle = null;
     let viewerApply = null;
+    let fightPrevBattle = null;
     while (G.state.phase !== 'over' && guard < 2000) {
       guard += 1;
       const seat = G.state.turnSeat;
@@ -362,7 +363,7 @@
       }
     }
     if (viewerBattle) {
-      openBattleModalIfNeeded(null, { ...viewerApply, battle: viewerBattle }, () => {
+      openBattleModalIfNeeded(prevBattle, { ...viewerApply, battle: viewerBattle }, () => {
         save();
         if (G.state.phase === 'over') maybeShowVictory(false);
         else if (isAiTask()) runAiTurnsInstant();
@@ -776,11 +777,20 @@
     return h != null && battle.atk === h;
   }
 
-  /** New fight roll the viewer has not dismissed yet (from apply result or synced state.lastBattle). */
+  function battleRecordChanged(prevBattle, nextBattle) {
+    if (!nextBattle) return false;
+    if (!prevBattle) return true;
+    return battleModalKey(prevBattle) !== battleModalKey(nextBattle);
+  }
+
+  /** Fight roll to show only when this apply/sync actually produced a new battle. */
   function battleForModal(prevBattle, applyResult) {
-    if (applyResult?.battle && battleInvolvesViewer(applyResult.battle)) return applyResult.battle;
+    if (applyResult?.battle && battleInvolvesViewer(applyResult.battle)) {
+      return applyResult.battle;
+    }
     const lb = G?.state?.lastBattle;
     if (!lb || !battleInvolvesViewer(lb)) return null;
+    if (!battleRecordChanged(prevBattle, lb)) return null;
     const key = battleModalKey(lb);
     if (key === ui.lastBattleModalKey) return null;
     return lb;
@@ -1215,7 +1225,8 @@
         }))) {
           return true;
         }
-        if (a.t === 'playCard') cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
+        if (a.t === 'reinforce' && a.tileId != null) toast('Warrior placed — your Deeds phase begins.');
+        else if (a.t === 'playCard') cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
         finishAct();
         Online.send(a);
         return true;
