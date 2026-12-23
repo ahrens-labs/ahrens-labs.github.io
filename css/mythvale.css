@@ -360,6 +360,12 @@ body {
 
 .mv-piece { font-size: 22px; font-weight: 800; pointer-events: none; user-select: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
 .mv-marker { font-size: 9px; fill: #f5e6b8; opacity: 0.9; }
+.mv-terrain-glyph.under-ash { opacity: 0.28; }
+.mv-ash-overlay {
+  pointer-events: none;
+  opacity: 0.94;
+  filter: saturate(1.05) contrast(1.02);
+}
 
 .mv-side { display: grid; gap: 10px; }
 .mv-faction-card {

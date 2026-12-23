@@ -12,6 +12,7 @@
     v: 2,
     cover: '/img/mythvale/cover.webp?v=4',
     mapBg: '/img/mythvale/map-bg.webp?v=2',
+    ashHex: '/img/mythvale/markers/ash-hex.webp?v=1',
     icon48: '/img/mythvale-favicon-48.png?v=7',
     icon96: '/img/mythvale-favicon-96.png?v=7',
   };
@@ -1567,11 +1568,24 @@
     return '';
   }
 
+  function ashOverlayMarkup(tile, cx, cy) {
+    if (!tile.markers?.ash) return '';
+    const inner = HEX_R - 1;
+    const sz = inner * 2.05;
+    const x = (cx - sz / 2).toFixed(1);
+    const y = (cy - sz / 2).toFixed(1);
+    const sw = sz.toFixed(1);
+    const clipId = `mv-ash-clip-${tile.id}`;
+    const pts = hexCorners(cx, cy, inner);
+    const href = ART.ashHex;
+    return `<defs><clipPath id="${clipId}"><polygon points="${pts}"/></clipPath></defs>`
+      + `<image class="mv-ash-overlay" href="${href}" xlink:href="${href}" x="${x}" y="${y}" width="${sw}" height="${sw}" clip-path="url(#${clipId})"/>`;
+  }
+
   function markerText(tile) {
     const bits = [];
     if (tile.markers.blessing) bits.push('✦');
     if (tile.markers.sparkle) bits.push('✨');
-    if (tile.markers.ash) bits.push('🌑');
     if (tile.markers.tentacle) bits.push('〜');
     if (tile.summit) bits.push('▲');
     if (tile.markers.pass) bits.push('⛰');
@@ -2011,6 +2025,7 @@
         (marchMode || battleMode) && ui.fromId === tile.id ? 'sel' : '',
         isOwned ? 'owned' : 'neutral',
       ].filter(Boolean).join(' ');
+      const ashImg = ashOverlayMarkup(tile, cx, cy);
       const pieceImg = pieceMarkup(tile, state, cx, cy, isMarchSource || isBattleSource);
       const mk = markerText(tile);
       const gid = TERRAIN_GLYPH[tile.terrain] || 'mv-plains';
@@ -2028,7 +2043,8 @@
       return `<g class="hex-g" data-tile="${tile.id}">
         <title>${esc(terrLabel)} · ${esc(ownerLabel)}</title>
         <polygon class="${cls}" points="${hexCorners(cx, cy, HEX_R - 1)}" fill="${terrainFill(tile.terrain)}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linejoin="round"/>
-        <use class="mv-terrain-glyph" href="${GLYPH_HREF}#${gid}" xlink:href="${GLYPH_HREF}#${gid}" x="${(cx - gsz / 2).toFixed(1)}" y="${(cy - gsz / 2).toFixed(1)}" width="${gsz.toFixed(1)}" height="${gsz.toFixed(1)}"/>
+        <use class="mv-terrain-glyph${tile.markers?.ash ? ' under-ash' : ''}" href="${GLYPH_HREF}#${gid}" xlink:href="${GLYPH_HREF}#${gid}" x="${(cx - gsz / 2).toFixed(1)}" y="${(cy - gsz / 2).toFixed(1)}" width="${gsz.toFixed(1)}" height="${gsz.toFixed(1)}"/>
+        ${ashImg}
         ${pieceImg}
         ${mk ? `<text class="mv-marker" x="${cx}" y="${cy - 10}" text-anchor="middle">${mk}</text>` : ''}
       </g>`;
