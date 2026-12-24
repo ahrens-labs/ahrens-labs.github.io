@@ -176,6 +176,66 @@
     return !!(a && b && neighbors(a).some((n) => n.q === b.q && n.r === b.r));
   }
 
+  function isLandTerrain(tile) {
+    return !!(tile && tile.terrain !== 'water');
+  }
+
+  function hasLandNeighbor(state, tile) {
+    return neighborTiles(state, tile).some((t) => isLandTerrain(t));
+  }
+
+  /** Warriors and Heralds may not stand on water or a land hex surrounded only by water. */
+  function legalMoverStand(state, tile) {
+    return isLandTerrain(tile) && hasLandNeighbor(state, tile);
+  }
+
+  /** Break single-tile (or trapped) land islands so units are never marooned. */
+  function fixWaterTrappedLand(state) {
+    let changed = true;
+    let guard = 0;
+    while (changed && guard < 256) {
+      changed = false;
+      guard += 1;
+      for (const tile of state.tiles) {
+        if (!isLandTerrain(tile) || hasLandNeighbor(state, tile)) continue;
+        const waterN = neighborTiles(state, tile).filter((t) => t.terrain === 'water');
+        if (!waterN.length) continue;
+        waterN.sort((a, b) => a.q - b.q || a.r - b.r || a.id - b.id);
+        waterN[0].terrain = 'plains';
+        changed = true;
+      }
+    }
+  }
+
+  function findMoverSpawnSite(state, preferred, { emptyOnly = false } = {}) {
+    const origin = preferred || { q: 0, r: 0 };
+    const ranked = state.tiles.slice().sort((a, b) => {
+      const da = axialDist(a, origin);
+      const db = axialDist(b, origin);
+      return da - db || a.id - b.id;
+    });
+    const ok = (t) => (!emptyOnly || emptyHex(t)) && legalMoverStand(state, t);
+    return ranked.find(ok) || ranked.find((t) => (!emptyOnly || emptyHex(t)) && isLandTerrain(t)) || null;
+  }
+
+  function rescueMoversFromBadTiles(state) {
+    fixWaterTrappedLand(state);
+    state.tiles.forEach((tile) => {
+      const p = tile.piece;
+      if (!p || !isMover(p)) return;
+      if (legalMoverStand(state, tile)) return;
+      const seat = p.seat;
+      const fresh = !!p.fresh;
+      const herald = p.kind === 'herald';
+      tile.piece = null;
+      const dest = state.tiles.find((t) => emptyHex(t) && legalMoverStand(state, t) && t.owner === seat)
+        || state.tiles.find((t) => emptyHex(t) && legalMoverStand(state, t));
+      if (!dest) return;
+      if (herald) dest.piece = { kind: 'herald', seat };
+      else placeWarrior(state, dest, seat, { fresh });
+    });
+  }
+
   function pickTerrain(state) {
     const pool = [];
     TERRAINS.forEach((t) => {
@@ -210,6 +270,7 @@
     }
     state.tiles = tiles;
     state.tileByKey = tileByKey;
+    fixWaterTrappedLand(state);
   }
 
   function spawnCoords(count, radius) {
@@ -741,11 +802,7 @@
     const from = state.tiles[fromId];
     const to = state.tiles[toId];
     if (!from || !to) return 99;
-    if (to.terrain === 'water') {
-      const pf = state.players[seat];
-      if (pf.factionId === 'kraken' && to.markers.tentacle) return 1;
-      return 99;
-    }
+    if (to.terrain === 'water') return 99;
     const extra = terrainExtraMarch(state, seat, to, from);
     if (extra == null) return 99;
     return 1 + extra;
@@ -760,7 +817,7 @@
   /** Muster sites by map rules only (ignores AP) — for map highlights. */
   function legalMusterPlacement(state, seat, tileId) {
     const tile = state.tiles[tileId];
-    if (!tile || !emptyHex(tile) || tile.terrain === 'water') return false;
+    if (!tile || !emptyHex(tile) || !legalMoverStand(state, tile)) return false;
     if (!territoryOwnedBy(state, seat, tile)) return false;
     if (!forcesAdjacent(state, seat, tile)) return false;
     return true;
@@ -771,9 +828,7 @@
     const tile = state.tiles[tileId];
     if (!tile || !emptyHex(tile)) return false;
     const fid = state.players[seat]?.factionId;
-    if (tile.terrain === 'water') {
-      return fid === 'kraken' && !!tile.markers?.tentacle;
-    }
+    if (!legalMoverStand(state, tile)) return false;
     if (territoryOwnedBy(state, seat, tile)) return true;
     if (tile.owner == null) return true;
     return forcesAdjacent(state, seat, tile);
@@ -1015,8 +1070,22 @@
     });
   }
 
-  function placeWarrior(tile, seat, { fresh = false } = {}) {
-    tile.piece = fresh ? { kind: 'warrior', seat, fresh: true } : { kind: 'warrior', seat };
+  function setMoverOnTile(state, tile, piece) {
+    if (!piece || !isMover(piece) || !legalMoverStand(state, tile)) return false;
+    tile.piece = piece;
+    return true;
+  }
+
+  function moveMoverTo(state, to, mover, seat) {
+    return setMoverOnTile(state, to, copyMoverForSeat(mover, seat));
+  }
+
+  function placeWarrior(state, tile, seat, { fresh = false } = {}) {
+    return setMoverOnTile(
+      state,
+      tile,
+      fresh ? { kind: 'warrior', seat, fresh: true } : { kind: 'warrior', seat },
+    );
   }
 
   /** Preserve fresh recruits when moving so border paint matches Deeds rules. */
@@ -1309,10 +1378,10 @@
       gloryOnBattleWon(state, attackerSeat, fromTile, toTile, result);
       if (result.kind === 'warrior') removeWarrior(state, toTile, attackerSeat);
       else toTile.piece = null;
-      if (opts?.autoAdvance && fromTile.piece && fromTile.piece.seat === attackerSeat) {
+        if (opts?.autoAdvance && fromTile.piece && fromTile.piece.seat === attackerSeat) {
         const mover = fromTile.piece;
         vacateHex(fromTile);
-        toTile.piece = copyMoverForSeat(mover, attackerSeat);
+        moveMoverTo(state, toTile, mover, attackerSeat);
         afterBoardChange(state);
         log(state, attackerSeat, result.kind === 'structure' ? 'Assault and advance.' : 'Won the clash and advanced.');
         return { ok: true, battle: result, needsAdvance: false };
@@ -1342,12 +1411,7 @@
     if (from.markers?.snare) return false;
     if (!tilesAdjacent(from, to)) return false;
     if (to.piece && to.piece.kind === 'structure') return false;
-    if (to.terrain === 'water') {
-      const pf = state.players[seat];
-      if (pf.factionId === 'kraken') {
-        if (!to.markers.tentacle) return false;
-      } else return false;
-    }
+    if (!legalMoverStand(state, to)) return false;
     if (to.piece && isMover(to.piece) && to.piece.seat !== seat) return false;
     return emptyHex(to);
   }
@@ -1510,7 +1574,7 @@
       state.tiles.forEach((t) => {
         if (t.piece?.kind !== 'structure' || t.piece.subtype !== 'warren' || t.piece.seat !== seat) return;
         warrenAdjacentSpawnHexes(state, t).forEach((nt) => {
-          placeWarrior(nt, seat, { fresh: true });
+          placeWarrior(state, nt, seat, { fresh: true });
           setOwner(nt, seat);
           spawned += 1;
         });
@@ -1731,6 +1795,8 @@
       });
       Cards().ensurePiles(state);
     }
+    fixWaterTrappedLand(state);
+    rescueMoversFromBadTiles(state);
     if (!state.boardRadius && state.tiles.length) {
       let maxD = 0;
       state.tiles.forEach((t) => {
@@ -1778,7 +1844,9 @@
       return true;
     }
     if (eff === 'muster_free') {
-      if (!tile || !emptyHex(tile) || tile.owner !== seat || tile.terrain === 'water') return dry ? false : { ok: false, error: 'Need empty owned hex.' };
+      if (!tile || !emptyHex(tile) || tile.owner !== seat || !legalMoverStand(state, tile)) {
+        return dry ? false : { ok: false, error: 'Need empty owned land hex.' };
+      }
       if (!forcesAdjacent(state, seat, tile)) return dry ? false : { ok: false, error: 'Must be next to your warrior, Herald, or structure.' };
       const terrainCost = terrainMusterExtra(state, seat, tile);
       if (terrainCost > 0) {
@@ -1787,7 +1855,9 @@
         if (!dry) spendAp(state, terrainCost);
       }
       if (!dry) {
-        placeWarrior(tile, seat, { fresh: true });
+        if (!placeWarrior(state, tile, seat, { fresh: true })) {
+          return { ok: false, error: 'Cannot muster on water.' };
+        }
         const terrainNote = terrainCost ? ` (+${terrainCost} AP ${tile.terrain})` : '';
         log(state, seat, `${card.name} mustered a warrior${terrainNote}.`);
         afterBoardChange(state);
@@ -1803,11 +1873,13 @@
       return true;
     }
     if (eff === 'kindle_ash') {
-      if (!tile || tile.owner !== seat || !tile.markers.ash || tile.piece) return dry ? false : { ok: false, error: 'Need your Ash on an empty hex.' };
+      if (!tile || tile.owner !== seat || !tile.markers.ash || tile.piece || !legalMoverStand(state, tile)) {
+        return dry ? false : { ok: false, error: 'Need your Ash on legal land.' };
+      }
       if (!dry) {
         delete tile.markers.ash;
         delete tile.markers.ashFrom;
-        tile.piece = { kind: 'warrior', seat };
+        placeWarrior(state, tile, seat);
         setOwner(tile, seat);
         afterBoardChange(state);
       }
@@ -1966,10 +2038,9 @@
       const waterN = neighbors(victim).map((n) => tileAt(state, n.q, n.r)).find((t) => t && t.terrain === 'water' && emptyHex(t));
       if (!waterN) return dry ? false : { ok: false, error: 'No open water beside them.' };
       if (!dry) {
-        const pulled = victim.piece;
         victim.piece = null;
-        if (waterN.markers.tentacle) waterN.piece = pulled;
-        else log(state, seat, 'Undertow drowned a warrior.');
+        log(state, seat, 'Undertow drowned a warrior in the tide.');
+        awardGlory(state, seat, 2, 'Pulled into the deep (+2 Glory).');
         afterBoardChange(state);
       }
       return true;
@@ -2010,7 +2081,10 @@
         }
         const mover = from.piece;
         vacateHex(from);
-        to.piece = copyMoverForSeat(mover, seat);
+        if (!moveMoverTo(state, to, mover, seat)) {
+          from.piece = mover;
+          return { ok: false, error: 'Cannot gleam onto water.' };
+        }
         trackMoverStep(state, seat, from.id, to.id);
         afterBoardChange(state);
       }
@@ -2031,7 +2105,10 @@
         }
         const mover = from.piece;
         vacateHex(from);
-        to.piece = copyMoverForSeat(mover, seat);
+        if (!moveMoverTo(state, to, mover, seat)) {
+          from.piece = mover;
+          return { ok: false, error: 'Cannot march onto water.' };
+        }
         trackMoverStep(state, seat, from.id, to.id);
         afterBoardChange(state);
       }
@@ -2043,7 +2120,7 @@
       if (!neighbors(from).some((n) => n.q === tile.q && n.r === tile.r)) return dry ? false : { ok: false, error: 'Not adjacent.' };
       const behind = neighbors(tile).map((n) => tileAt(state, n.q, n.r)).find((nt) => nt && emptyHex(nt) && neighbors(from).every((nf) => nf.q !== nt.q || nf.r !== nt.r));
       if (!dry) {
-        if (behind) {
+        if (behind && legalMoverStand(state, behind)) {
           behind.piece = tile.piece;
           tile.piece = null;
         } else removeWarrior(state, tile, seat);
@@ -2116,30 +2193,20 @@
       const p = state.players[i];
       const factionId = p.factionId;
       const def = Factions().byId[factionId];
-      let sp = spawns[i];
-      let tile = tileAt(state, sp.q, sp.r);
-      let tries = 0;
-      while ((!tile || tile.terrain === 'water') && tries < 30) {
-        sp = { q: sp.q + 1, r: sp.r };
-        tile = tileAt(state, sp.q, sp.r);
-        tries++;
-      }
+      const tile = findMoverSpawnSite(state, spawns[i], { emptyOnly: true });
       if (tile) {
-        tile.terrain = tile.terrain === 'water' ? 'plains' : tile.terrain;
         setOwner(tile, i);
         const start = def.start || { warriors: 2, structures: 0 };
-        tile.piece = { kind: 'warrior', seat: i };
-        let placed = 1;
-        const adj = neighbors(tile);
-        for (let w = 1; w < start.warriors && adj.length; w++) {
-          const n = adj[w - 1];
-          const nt = tileAt(state, n.q, n.r);
-          if (nt && emptyHex(nt)) {
-            nt.piece = { kind: 'warrior', seat: i };
-            setOwner(nt, i);
-            placed++;
-          }
+        placeWarrior(state, tile, i);
+        const adjLand = neighborTiles(state, tile)
+          .filter((nt) => emptyHex(nt) && legalMoverStand(state, nt))
+          .sort((a, b) => a.id - b.id);
+        for (let w = 1; w < start.warriors && w < adjLand.length; w++) {
+          const nt = adjLand[w - 1];
+          placeWarrior(state, nt, i);
+          setOwner(nt, i);
         }
+        const adj = neighbors(tile);
         if (start.structures > 0) {
           const st = STRUCTURE_BY_FACTION[factionId];
           const stTile = adj.map((n) => tileAt(state, n.q, n.r)).find((t) => t && emptyHex(t) && terrainAllowsStructure(factionId, t.terrain, st));
@@ -2215,11 +2282,13 @@
       if (state.reinforceSeat !== seat) return dry ? false : { ok: false, error: 'Not your placement.' };
       if (t !== 'reinforce') return dry ? false : { ok: false, error: 'Choose a hex to place your warrior first.' };
       if (!legalReinforcePlacement(state, seat, action.tileId)) {
-        return dry ? false : { ok: false, error: 'Need empty hex you own, neutral land, or beside your structure (Kraken: tentacle water).' };
+        return dry ? false : { ok: false, error: 'Need empty land hex you can reach (not water or trapped).' };
       }
       if (!dry) {
         const tile = state.tiles[action.tileId];
-        placeWarrior(tile, seat, { fresh: true });
+        if (!placeWarrior(state, tile, seat, { fresh: true })) {
+          return { ok: false, error: 'Cannot place on water.' };
+        }
         state.subPhase = 'actions';
         delete state.reinforceSeat;
         log(state, seat, 'Returned to the field.');
@@ -2243,7 +2312,7 @@
         if (action.advance) {
           const mover = from.piece;
           vacateHex(from);
-          to.piece = copyMoverForSeat(mover, seat);
+          moveMoverTo(state, to, mover, seat);
           log(state, seat, 'Advanced after victory.');
         } else log(state, seat, 'Held position after victory.');
         state.pendingBattle = null;
@@ -2269,7 +2338,9 @@
       if (afford !== true) return afford;
       if (!dry) {
         spendAp(state, cost);
-        placeWarrior(tile, seat, { fresh: true });
+        if (!placeWarrior(state, tile, seat, { fresh: true })) {
+          return { ok: false, error: 'Cannot muster on water.' };
+        }
         log(state, seat, 'Mustered a warrior.');
         afterBoardChange(state);
       }
@@ -2302,7 +2373,10 @@
         spendAp(state, cost);
         const mover = from.piece;
         vacateHex(from);
-        to.piece = copyMoverForSeat(mover, seat);
+        if (!moveMoverTo(state, to, mover, seat)) {
+          from.piece = mover;
+          return { ok: false, error: 'Cannot march onto water.' };
+        }
         log(state, seat, `Marched (${cost} AP).`);
         trackMoverStep(state, seat, action.fromId, action.toId);
         afterBoardChange(state);
@@ -2386,7 +2460,9 @@
 
     if (t === 'kindle' && fid === 'phoenix') {
       const tile = state.tiles[action.tileId];
-      if (!tile || !tile.markers.ash || tile.piece) return dry ? false : { ok: false, error: 'Need ash on empty hex.' };
+      if (!tile || !tile.markers.ash || tile.piece || !legalMoverStand(state, tile)) {
+        return dry ? false : { ok: false, error: 'Need ash on empty land hex.' };
+      }
       const pyreNear = neighbors(tile).some((n) => {
         const nt = tileAt(state, n.q, n.r);
         return nt && nt.piece && nt.piece.subtype === 'pyre' && nt.piece.seat === seat;
@@ -2398,7 +2474,9 @@
         spendAp(state, AP_COST.kindle);
         delete tile.markers.ash;
         delete tile.markers.ashFrom;
-        tile.piece = { kind: 'warrior', seat };
+        if (!placeWarrior(state, tile, seat)) {
+          return { ok: false, error: 'Cannot kindle on water.' };
+        }
         setOwner(tile, seat);
         log(state, seat, 'Kindled rebirth.');
         afterBoardChange(state);
@@ -2450,7 +2528,10 @@
           if (!bout.ok) return bout;
         }
         vacateHex(from);
-        to.piece = copyMoverForSeat(mover, seat);
+        if (!moveMoverTo(state, to, mover, seat)) {
+          from.piece = mover;
+          return { ok: false, error: 'Cannot land on water.' };
+        }
         log(state, seat, 'Wing flight between peaks (2 AP).');
         trackMoverStep(state, seat, action.fromId, action.toId);
         afterBoardChange(state);
@@ -2500,7 +2581,10 @@
           if (!bout.ok) return bout;
         }
         vacateHex(start);
-        end.piece = copyMoverForSeat(mover, seat);
+        if (!moveMoverTo(state, end, mover, seat)) {
+          start.piece = mover;
+          return { ok: false, error: 'Cannot gleam onto water.' };
+        }
         log(state, seat, 'Gleam rush (2 AP) through the wildwood.');
         trackMoverStep(state, seat, fromId, toId);
         afterBoardChange(state);
@@ -2537,7 +2621,10 @@
           if (!bout.ok) return bout;
         }
         vacateHex(from);
-        to.piece = copyMoverForSeat(mover, seat);
+        if (!moveMoverTo(state, to, mover, seat)) {
+          from.piece = mover;
+          return { ok: false, error: 'Cannot soar onto water.' };
+        }
         log(state, seat, 'Soared to the peaks (1 AP).');
         trackMoverStep(state, seat, action.fromId, action.toId);
         afterBoardChange(state);
@@ -2551,7 +2638,9 @@
       const to = state.tiles[action.toId];
       if (!from || !to || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your warrior.' };
       if (!neighbors(from).some((n) => n.q === to.q && n.r === to.r)) return dry ? false : { ok: false, error: 'Adjacent hex only.' };
-      if (to.terrain === 'water' || (to.piece && to.piece.kind === 'structure')) return dry ? false : { ok: false, error: 'Cannot pixie-lift there.' };
+      if (!legalMoverStand(state, to) || (to.piece && to.piece.kind === 'structure')) {
+        return dry ? false : { ok: false, error: 'Cannot pixie-lift there.' };
+      }
       const liftCost = powerMoveApCost(state, seat, from, to, AP_COST.pixie_lift);
       const afford = affordAp(state, liftCost, dry, `Need ${liftCost} AP.`);
       if (afford !== true) return afford;
@@ -2564,7 +2653,10 @@
           if (!bout.ok) return bout;
         }
         vacateHex(from);
-        to.piece = copyMoverForSeat(mover, seat);
+        if (!moveMoverTo(state, to, mover, seat)) {
+          from.piece = mover;
+          return { ok: false, error: 'Cannot pixie-lift onto water.' };
+        }
         log(state, seat, `Pixie lift (${liftCost} AP).`);
         trackMoverStep(state, seat, action.fromId, action.toId);
         afterBoardChange(state);
@@ -2586,15 +2678,9 @@
       if (afford !== true) return afford;
       if (!dry) {
         spendAp(state, AP_COST.undertow);
-        const pulled = victim.piece;
         victim.piece = null;
-        if (waterN.markers.tentacle) {
-          waterN.piece = pulled;
-          log(state, seat, 'Undertow dragged them into the tide.');
-        } else {
-          log(state, seat, 'Undertow drowned a warrior in deep water.');
-          awardGlory(state, seat, 2, 'Drowned in deep water (+2 Glory).');
-        }
+        log(state, seat, 'Undertow drowned a warrior in the tide.');
+        awardGlory(state, seat, 2, 'Pulled into the deep (+2 Glory).');
       }
       return dry ? true : { ok: true };
     }
@@ -2624,7 +2710,9 @@
       if (dir < 0 || dir > 5) return dry ? false : { ok: false, error: 'Bad direction.' };
       const [dq, dr] = AXIAL[dir];
       const dest = tileAt(state, hub.q + dq, hub.r + dr);
-      if (!dest || dest.terrain === 'water' || (dest.piece && dest.piece.kind === 'structure')) return dry ? false : { ok: false, error: 'Blocked that way.' };
+      if (!dest || !legalMoverStand(state, dest) || (dest.piece && dest.piece.kind === 'structure')) {
+        return dry ? false : { ok: false, error: 'Blocked that way.' };
+      }
       const shiftCost = powerMoveApCost(state, seat, hub, dest, AP_COST.mob_shift);
       const afford = affordAp(state, shiftCost, dry, `Need ${shiftCost} AP.`);
       if (afford !== true) return afford;
@@ -2637,7 +2725,10 @@
           if (!bout.ok) return bout;
         }
         vacateHex(hub);
-        dest.piece = copyMoverForSeat(mover, seat);
+        if (!moveMoverTo(state, dest, mover, seat)) {
+          hub.piece = mover;
+          return { ok: false, error: 'Cannot mob shift onto water.' };
+        }
         log(state, seat, `Mob shift (${shiftCost} AP).`);
         trackMoverStep(state, seat, hub.id, dest.id);
         afterBoardChange(state);
