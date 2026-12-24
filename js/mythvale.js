@@ -1636,7 +1636,7 @@
     elf: {
       summary: 'Outposts pay escalating Glory when built; arrows and summit fights score now.',
       steps: [
-        { key: 'act', title: 'Forest vigil (5 AP)', lead: 'Outposts: +1 Glory for 1st–2nd on map, +2 for 3rd–4th, etc.; arrow shots; +2 summit fights.' },
+        { key: 'act', title: 'Forest vigil (5 AP)', lead: 'Outposts: +N Glory when built (N = count on map after build); arrow shots; +2 summit fights.' },
         { key: 'ledger', title: 'End turn', lead: 'Bank your turn — Outposts no longer pay at end turn.' },
       ],
     },

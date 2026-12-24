@@ -778,15 +778,14 @@
     )).length;
   }
 
-  /** +N Glory when an Outpost is placed: N = tier from map count after build (1–2 Outposts → 1, 3–4 → 2, 5–6 → 3, …). */
-  function elfOutpostGloryTier(outpostCountOnMap) {
+  /** +N Glory when an Outpost is placed: N = how many Outposts you have on the map after this build (1st → 1, 2nd → 2, …). */
+  function elfOutpostBuildGlory(outpostCountOnMap) {
     const n = outpostCountOnMap | 0;
-    if (n <= 0) return 0;
-    return Math.ceil(n / 2);
+    return n > 0 ? n : 0;
   }
 
   function elfGloryOnOutpostBuilt(state, seat) {
-    return elfOutpostGloryTier(elfOutpostCount(state, seat));
+    return elfOutpostBuildGlory(elfOutpostCount(state, seat));
   }
 
   function coastal(tile, state) {
@@ -2435,7 +2434,7 @@
         if (fid === 'elf' && subtype === 'outpost') {
           const g = elfGloryOnOutpostBuilt(state, seat);
           const n = elfOutpostCount(state, seat);
-          if (g > 0) awardGlory(state, seat, g, `Outpost built (+${g} Glory — ${n} on the map, tier ${g}).`);
+          if (g > 0) awardGlory(state, seat, g, `Outpost built (+${g} Glory — ${n} on the map).`);
         }
         markPasses(state);
         afterBoardChange(state);
@@ -3318,11 +3317,11 @@
     if (fid === 'elf') {
       const outposts = elfOutpostCount(state, seat);
       const need = aiGloryStillNeeded(state, seat);
-      const nextTier = elfOutpostGloryTier(outposts + 1);
+      const nextGlory = elfOutpostBuildGlory(outposts + 1);
       let u = base;
-      if (need > 0 && outposts < 8) u += Math.min(12, (8 - outposts) * (nextTier + 1.25));
+      if (need > 0 && outposts < 8) u += Math.min(14, (8 - outposts) * (nextGlory * 0.75 + 0.5));
       if (outposts < 2) u += 9;
-      else if (outposts < 4 && nextTier >= 2) u += 5;
+      else if (outposts < 4) u += 5;
       return u;
     }
     return base;
@@ -3468,7 +3467,7 @@
       const opPush = stack < 2 ? 10 : stack < 5 ? 8 : stack < 9 ? 6 : 4;
       const outposts = elfOutpostCount(state, seat);
       if (t === 'build' && tile?.terrain === 'forest') {
-        b += opPush + elfOutpostGloryTier(elfOutpostCount(state, seat) + 1) * 3.5;
+        b += opPush + elfOutpostBuildGlory(elfOutpostCount(state, seat) + 1) * 3.5;
       }
       if (t === 'arrow_shot') {
         const from = state.tiles[action.fromId];
@@ -3582,7 +3581,7 @@
       return goblinGloryOnWarrenBuilt(goblinWarrenCount(state, seat) + 1);
     }
     if (t === 'build' && fid === 'elf' && tile && emptyHex(tile) && tile.terrain === 'forest') {
-      return elfOutpostGloryTier(elfOutpostCount(state, seat) + 1);
+      return elfOutpostBuildGlory(elfOutpostCount(state, seat) + 1);
     }
     if (t === 'build' && fid === 'sphinx' && tile && emptyHex(tile) && tile.terrain === 'wild') return 1;
     if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing && tile.terrain === 'forest') {
