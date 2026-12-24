@@ -1145,11 +1145,14 @@
     });
   }
 
-  function cardPlayEffectToast(card, seat, state) {
+  function cardPlayEffectToast(card, seat, state, applyResult) {
     if (!card || !state) return;
     const p = state.players[seat];
     const eff = card.effect;
     const amt = card.amount || 1;
+    if ((card.cost || 0) > 0 && eff !== 'gain_ap') {
+      toast(`${card.name} · ${card.cost} AP spent · ${state.apLeft} left`);
+    }
     if (eff === 'gain_ap') {
       toast(`+${amt} AP · ${state.apLeft} left now`);
       return;
@@ -1169,7 +1172,10 @@
       return;
     }
     if (eff === 'draw' || eff === 'draw_common' || eff === 'draw_both') {
-      toast('Card drawn to your hand');
+      const drew = applyResult?.drew;
+      if (drew > 0) toast(`Drew ${drew} card${drew === 1 ? '' : 's'} to your hand`);
+      else if ((card.cost || 0) > 0) { /* AP toast already shown */ }
+      else toast('No draw — hand full or deck empty');
       return;
     }
     if (eff === 'hoard_gems') toast(`+${amt} gem${amt === 1 ? '' : 's'} on your Hoard`);
@@ -1220,14 +1226,14 @@
           return false;
         }
         if (openBattleModalIfNeeded(prevBattle, r, () => afterBattleUiDone(() => {
-          if (a.t === 'playCard') cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
+          if (a.t === 'playCard') cardPlayEffectToast(C?.byId[a.cardId], seat, G.state, r);
           finishAct();
           Online.send(a);
         }))) {
           return true;
         }
         if (a.t === 'reinforce' && a.tileId != null) toast('Warrior placed — your Deeds phase begins.');
-        else if (a.t === 'playCard') cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
+        else if (a.t === 'playCard') cardPlayEffectToast(C?.byId[a.cardId], seat, G.state, r);
         finishAct();
         Online.send(a);
         return true;
@@ -1258,7 +1264,7 @@
       return false;
     }
     if (openBattleModalIfNeeded(prevBattle, r, () => afterBattleUiDone(() => {
-      if (a.t === 'playCard') cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
+      if (a.t === 'playCard') cardPlayEffectToast(C?.byId[a.cardId], seat, G.state, r);
       finishAct();
     }))) {
       return true;
@@ -1266,7 +1272,7 @@
     if (a.t === 'reinforce' && a.tileId != null) {
       toast('Warrior placed — your Deeds phase begins.');
     } else if (a.t === 'playCard') {
-      cardPlayEffectToast(C?.byId[a.cardId], seat, G.state);
+      cardPlayEffectToast(C?.byId[a.cardId], seat, G.state, r);
     } else if (a.t === 'march' && a.fromId != null && a.toId != null) {
       const c = E.marchApCost(G.state, seat, a.fromId, a.toId);
       toast(`Marched · ${c} AP spent · ${G.state.apLeft} left`);

@@ -1388,10 +1388,7 @@
       return true;
     }
     if (eff === 'gain_ap') return true;
-    if (eff === 'draw') {
-      if (!dry && Cards()) Cards().drawFactionOnly(state, seat, card.amount || 1);
-      return true;
-    }
+    if (eff === 'draw' || eff === 'draw_common' || eff === 'draw_both') return true;
     if (eff === 'riddle') {
       if (!dry) p.factionState.riddles = (p.factionState.riddles || 0) + (card.amount || 1);
       return true;
@@ -1416,14 +1413,6 @@
         if (n >= 3) gainResources(state, seat, { wood: 1, stone: 1, gold: 1 });
         else gainResources(state, seat, { wood: Math.ceil(n / 2), stone: Math.floor(n / 2), gold: 0 });
       }
-      return true;
-    }
-    if (eff === 'draw_common') {
-      if (!dry && Cards()) Cards().drawCommonOnly(state, seat, card.amount || 1);
-      return true;
-    }
-    if (eff === 'draw_both') {
-      if (!dry && Cards()) Cards().drawCards(state, seat, card.amount || 1, card.amount || 1);
       return true;
     }
     if (eff === 'claim_pulse') {
@@ -2295,6 +2284,7 @@
     }
 
     if (t === 'playCard') {
+      if (state.subPhase === 'reinforce') return dry ? false : { ok: false, error: 'Place your warrior first.' };
       if (!Cards()) return dry ? false : { ok: false, error: 'Cards unavailable.' };
       return Cards().execute(state, seat, action.cardId, action, dry, {
         affordAp, spendAp, grantActionPoints, affordResources, spendResources, log, runCardEffect, afterBoardChange,

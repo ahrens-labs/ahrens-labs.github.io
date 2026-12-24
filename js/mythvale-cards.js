@@ -240,6 +240,17 @@
     else pile.factionDiscard.push(cardId);
   }
 
+  function drawEffectCount(state, seat, card) {
+    const pile = state.players[seat]?.cards;
+    if (!pile) return 0;
+    const before = pile.hand.length;
+    const n = card.amount || 1;
+    if (card.effect === 'draw') drawFactionOnly(state, seat, n);
+    else if (card.effect === 'draw_common') drawCommonOnly(state, seat, n);
+    else if (card.effect === 'draw_both') drawCards(state, seat, n, n);
+    return Math.max(0, pile.hand.length - before);
+  }
+
   function execute(state, seat, cardId, payload, dry, ctx) {
     const card = byId[cardId];
     if (!card) return dry ? false : { ok: false, error: 'Unknown card.' };
@@ -250,31 +261,50 @@
     if (affordAp !== true) return affordAp;
     const affordRes = ctx.affordResources(state, seat, resCost, dry);
     if (affordRes !== true) return affordRes;
-    const run = ctx.runCardEffect(state, seat, card, payload, dry);
-    let battleFromCard = null;
-    if (run === true) {
-      /* effect ok */
-    } else if (run && run.ok === true) {
-      battleFromCard = run.battle || null;
+    const check = ctx.runCardEffect(state, seat, card, payload, true);
+    if (check === true) {
+      /* ok */
+    } else if (check && check.ok === true) {
+      /* ok */
     } else {
-      return run;
+      return check;
     }
-    if (!dry) {
-      if (apCost) ctx.spendAp(state, apCost);
-      ctx.spendResources(state, seat, resCost);
-      if (card.effect === 'gain_ap' && ctx.grantActionPoints) {
-        ctx.grantActionPoints(state, card.amount || 1);
-      }
-      discardFromHand(state, seat, cardId);
-      const bits = [`Played ${card.factionId === 'common' ? 'Wayfarer' : 'Vale'} card: ${card.name}`];
-      if (apCost) bits.push(`${apCost} AP`);
-      const rTxt = root.MythvaleResources?.formatCost(resCost, 'glyph');
-      if (rTxt) bits.push(rTxt);
-      if (card.effect === 'gain_ap') bits.push(`+${card.amount || 1} AP (${state.apLeft} left)`);
-      ctx.log(state, seat, bits.join(' · ') + '.');
-      if (ctx.afterBoardChange) ctx.afterBoardChange(state);
+    if (dry) return true;
+
+    if (apCost) ctx.spendAp(state, apCost);
+    ctx.spendResources(state, seat, resCost);
+    discardFromHand(state, seat, cardId);
+
+    let battleFromCard = null;
+    const applied = ctx.runCardEffect(state, seat, card, payload, false);
+    if (applied === true) {
+      /* ok */
+    } else if (applied && applied.ok === true) {
+      battleFromCard = applied.battle || null;
+    } else {
+      return applied;
     }
-    return dry ? true : { ok: true, battle: battleFromCard || undefined };
+
+    let drew = 0;
+    if (card.effect === 'draw' || card.effect === 'draw_common' || card.effect === 'draw_both') {
+      drew = drawEffectCount(state, seat, card);
+    }
+    if (card.effect === 'gain_ap' && ctx.grantActionPoints) {
+      ctx.grantActionPoints(state, card.amount || 1);
+    }
+
+    const bits = [`Played ${card.factionId === 'common' ? 'Wayfarer' : 'Vale'} card: ${card.name}`];
+    if (apCost) bits.push(`${apCost} AP`);
+    const rTxt = root.MythvaleResources?.formatCost(resCost, 'glyph');
+    if (rTxt) bits.push(rTxt);
+    if (card.effect === 'gain_ap') bits.push(`+${card.amount || 1} AP (${state.apLeft} left)`);
+    if (drew > 0) bits.push(`drew ${drew} card${drew === 1 ? '' : 's'}`);
+    else if (card.effect === 'draw' || card.effect === 'draw_common' || card.effect === 'draw_both') {
+      bits.push('hand full or deck empty');
+    }
+    ctx.log(state, seat, bits.join(' · ') + '.');
+    if (ctx.afterBoardChange) ctx.afterBoardChange(state);
+    return { ok: true, battle: battleFromCard || undefined, drew: drew || undefined };
   }
 
   root.MythvaleCards = {
