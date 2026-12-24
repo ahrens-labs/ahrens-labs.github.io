@@ -92,11 +92,11 @@
         },
         {
           title: 'Assaulting structures',
-          body: 'Roll d6 plus adjacent friendly warriors. Beat 2 (base) plus defender warriors adjacent to the structure plus shield stacks from Bulwark and cards. If you win, choose to advance onto the hex or hold. Phoenix warriors leave Ash when removed.',
+          body: 'Roll d6 plus adjacent friendly warriors. Beat 2 (base) plus defender warriors adjacent to the structure plus shield stacks from Bulwark and cards. If you win, choose to advance onto the hex or hold. Destroying a rival structure awards +1 Glory to whoever removed it (every people). Hoards or mountain works may pay extra trophies (+2 total); cards like Scrap Bomb count too. Phoenix warriors leave Ash when removed.',
         },
         {
           title: 'Instant Glory (examples)',
-          body: 'Winning fights and powers can award Glory before End turn: summit seized (+2), hoard plundered or scorched (+2), shielded works broken (+1), Unicorn successful defense (+1), Kraken drowning Undertow (+2), Sphinx cashing five Riddle tokens (+3), Dragon Flame Sweep on rival works, Troll smashes on high ground, and similar. Routine marching does not score.',
+          body: 'Winning fights and powers can award Glory before End turn: +1 per enemy structure destroyed (assault, Flame Sweep, Scrap Bomb, etc.), summit seized (+2), hoard plundered or scorched (+2 total), Unicorn successful defense (+1), Kraken drowning Undertow (+2), Sphinx cashing five Riddle tokens (+3), Troll smashes on high ground, and similar. Routine marching does not score.',
         },
       ],
     },
@@ -138,7 +138,7 @@
       structure: 'Hoard — empty mountain hex you own, touching your line. Build: 2 AP + 1 Wood + 1 Stone + 1 Gold.',
       dawn: 'Each Hoard gains 1 gem at Omen (max 6 per Hoard).',
       ledger: 'When you end turn, every gem on your Hoards becomes +1 Glory (gems reset to 0 after banking).',
-      instant: 'Flame Sweep (1 AP): your warrior scorches every enemy structure on adjacent hexes — +2 Glory for hoards or works on mountains, +1 for shielded structures. Battle wins: +2 summit seized, +2 hoard plundered, +2 peak scorched on mountains, +1 break shielded works.',
+      instant: '+1 Glory per enemy structure you destroy (any method). Flame Sweep (1 AP): scorch each adjacent rival work (+2 total for hoards or mountain works). Battle: +2 summit seized; hoard or mountain assault trophies still +2 total.',
       powers: [
         'Peak Flight (2 AP): move a warrior from any mountain hex to any other mountain hex.',
         'Flame Sweep (1 AP): see Instant Glory above; targets every adjacent structure.',
@@ -246,7 +246,7 @@
       structure: 'Bridge — placed on water to link two shores (special link). Build: 2 AP + 2 Wood + 1 Stone.',
       dawn: 'Free Smash is ready (first Smash costs 0 AP).',
       ledger: '+2 Glory per mountain pass hex in your territory at end turn.',
-      instant: 'Smash (1 AP): delete adjacent enemy warrior (not on a structure hex). +1 Glory when smashing on summit or pass. +2 hoard plunder / similar battle trophies apply.',
+      instant: 'Smash (1 AP): delete adjacent enemy warrior (not on a structure hex). +1 Glory when smashing on summit or pass. Assaulting or burning rival structures: +1 Glory each (+2 total for hoards).',
       powers: [
         'Bulwark (1 AP): +1 shield on your structure (needs extra hits to destroy).',
         'Smash (1 AP, free once per turn): see Instant.',

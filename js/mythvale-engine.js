@@ -395,6 +395,49 @@
     return neighborTiles(state, tile).some((t) => t.piece && t.piece.seat !== seat);
   }
 
+  const GLORY_DESTROY_ENEMY_STRUCTURE = 1;
+
+  /** Every people: +1 Glory per enemy structure removed; trophy bonuses may add on top. */
+  function gloryOnEnemyStructureDestroyed(state, destroyerSeat, tile, destroyedPiece) {
+    const st = destroyedPiece || tile?.piece;
+    if (!st || st.kind !== 'structure' || !isEnemyPiece(st, destroyerSeat)) return 0;
+    let extra = 0;
+    const fid = playerFactionId(state, destroyerSeat);
+    let label = 'Structure destroyed';
+    if (st.subtype === 'hoard') {
+      extra = 1;
+      label = 'Hoard plundered';
+    } else if (fid === 'dragon' && tile?.terrain === 'mountain') {
+      extra = 1;
+      label = 'Peak scorched';
+    } else if ((st.shield || 0) > 0) {
+      label = 'Bulwark broken';
+    }
+    const total = GLORY_DESTROY_ENEMY_STRUCTURE + extra;
+    awardGlory(state, destroyerSeat, total, `${label} (+${total} Glory).`);
+    return total;
+  }
+
+  function gloryOnEnemyStructureDestroyedFromSweep(state, destroyerSeat, tile, destroyedPiece) {
+    const st = destroyedPiece || tile?.piece;
+    if (!st || st.kind !== 'structure' || !isEnemyPiece(st, destroyerSeat)) return 0;
+    let extra = 0;
+    const fid = playerFactionId(state, destroyerSeat);
+    let label = 'Structure scorched';
+    if (st.subtype === 'hoard') {
+      extra = 1;
+      label = 'Hoard scorched';
+    } else if (fid === 'dragon' && tile?.terrain === 'mountain') {
+      extra = 1;
+      label = 'Peak scorched';
+    } else if ((st.shield || 0) > 0) {
+      label = 'Shielded works burned';
+    }
+    const total = GLORY_DESTROY_ENEMY_STRUCTURE + extra;
+    awardGlory(state, destroyerSeat, total, `${label} (+${total} Glory).`);
+    return total;
+  }
+
   /** Glory for deeds rivals fight to stop — not for doing your basic battle plan. */
   function gloryOnBattleWon(state, attackerSeat, fromTile, toTile, result) {
     if (!result?.won || !toTile) return;
@@ -406,14 +449,7 @@
         awardGlory(state, attackerSeat, 2, 'Summit seized in battle (+2 Glory).');
       }
     } else if (result.kind === 'structure' && defPiece) {
-      const atkFid = playerFactionId(state, attackerSeat);
-      if (defPiece.subtype === 'hoard') {
-        awardGlory(state, attackerSeat, 2, 'Hoard plundered (+2 Glory).');
-      } else if (atkFid === 'dragon' && toTile.terrain === 'mountain') {
-        awardGlory(state, attackerSeat, 2, 'Peak scorched (+2 Glory).');
-      } else if ((defPiece.shield || 0) > 0) {
-        awardGlory(state, attackerSeat, 1, 'Bulwark broken (+1 Glory).');
-      }
+      gloryOnEnemyStructureDestroyed(state, attackerSeat, toTile, defPiece);
     }
   }
 
@@ -437,15 +473,6 @@
     const from = state.tiles[fromId];
     if (!from?.piece || from.piece.seat !== seat || !isMover(from.piece)) return false;
     return flameSweepAdjacentStructures(state, from, seat).length > 0;
-  }
-
-  function gloryOnStructureBurned(state, seat, tile, burnedPiece) {
-    const st = burnedPiece || tile?.piece;
-    if (!st || st.kind !== 'structure' || !isEnemyPiece(st, seat)) return;
-    const fid = playerFactionId(state, seat);
-    if (st.subtype === 'hoard') awardGlory(state, seat, 2, 'Hoard scorched (+2 Glory).');
-    else if (fid === 'dragon' && tile.terrain === 'mountain') awardGlory(state, seat, 2, 'Peak scorched (+2 Glory).');
-    else if ((st.shield || 0) > 0) awardGlory(state, seat, 1, 'Shielded works burned (+1 Glory).');
   }
 
   function emptyHex(tile) {
@@ -2000,7 +2027,9 @@
       if (!neighbors(from).some((n) => n.q === tile.q && n.r === tile.r)) return dry ? false : { ok: false, error: 'Not adjacent.' };
       if ((tile.piece.shield || 0) > 0) return dry ? false : { ok: false, error: 'Structure has shield.' };
       if (!dry) {
+        const burned = tile.piece;
         tile.piece = null;
+        gloryOnEnemyStructureDestroyed(state, seat, tile, burned);
         log(state, seat, 'Scrap Bomb destroyed a structure.');
         afterBoardChange(state);
       }
@@ -2524,7 +2553,7 @@
         targets.forEach((tile) => {
           const burned = tile.piece;
           tile.piece = null;
-          gloryOnStructureBurned(state, seat, tile, burned);
+          gloryOnEnemyStructureDestroyedFromSweep(state, seat, tile, burned);
         });
         log(state, seat, `Flame sweep scorched ${targets.length} adjacent structure${targets.length === 1 ? '' : 's'}.`);
         afterBoardChange(state);
@@ -3554,24 +3583,25 @@
         flameSweepAdjacentStructures(state, from, seat).forEach((adj) => {
           const p = adj.piece;
           if (!p) return;
-          if (p.subtype === 'hoard') g += 2;
-          else if (playerFactionId(state, seat) === 'dragon' && adj.terrain === 'mountain') g += 2;
-          else if ((p.shield || 0) > 0) g += 1;
+          g += GLORY_DESTROY_ENEMY_STRUCTURE;
+          if (p.subtype === 'hoard') g += 1;
+          else if (playerFactionId(state, seat) === 'dragon' && adj.terrain === 'mountain') g += 1;
         });
         return g;
       }
     }
     if (t === 'smash' && isEnemyPiece(to?.piece, seat) && (to?.summit || to?.markers?.pass)) return 1;
     if (t === 'battle' && isEnemyPiece(to?.piece, seat) && to?.summit) return 2;
-    if (t === 'battle' && isEnemyPiece(to?.piece, seat) && to?.piece?.subtype === 'hoard') return 2;
-    if (
-      t === 'battle'
-      && playerFactionId(state, seat) === 'dragon'
-      && isEnemyPiece(to?.piece, seat)
-      && to?.piece?.kind === 'structure'
-      && to?.terrain === 'mountain'
-    ) return 2;
-    if (t === 'battle' && isEnemyPiece(to?.piece, seat) && (to?.piece?.shield || 0) > 0) return 1;
+    if (t === 'battle' && isEnemyPiece(to?.piece, seat) && to?.piece?.kind === 'structure') {
+      let g = GLORY_DESTROY_ENEMY_STRUCTURE;
+      if (to.piece.subtype === 'hoard') g += 1;
+      else if (playerFactionId(state, seat) === 'dragon' && to.terrain === 'mountain') g += 1;
+      return g;
+    }
+    if (t === 'playCard') {
+      const card = Cards()?.byId[action.cardId];
+      if (card?.effect === 'burn_structure') return GLORY_DESTROY_ENEMY_STRUCTURE;
+    }
     if (t === 'undertow') {
       const victim = action.toId != null ? state.tiles[action.toId] : null;
       if (isEnemyPiece(victim?.piece, seat)) return 2;
@@ -4034,7 +4064,7 @@
     else if (eff === 'battle_buff') s += 3;
     else if (eff === 'forest_buff') s += 2.5;
     else if (eff === 'snare') s += 2.8;
-    else if (eff === 'burn_structure') s += 5;
+    else if (eff === 'burn_structure') s += 5 + GLORY_DESTROY_ENEMY_STRUCTURE * 2.5;
     else if (eff === 'remove_warrior' || eff === 'smash') s += 4.5;
     else if (eff === 'arrow_shot') s += 4.5 * ELF_ARROW_HIT_CHANCE + (fid === 'elf' ? 2 : 0);
     else if (eff === 'tentacle' && tile) s += aiTileGloryValue(state, seat, tile) + 2;
