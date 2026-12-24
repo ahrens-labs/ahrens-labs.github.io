@@ -62,7 +62,7 @@
       turn: 'Free Arrow at dawn · Spend 5 AP on shots and outposts · End turn pays for each outpost you still hold.',
       actions: ['march', 'muster', 'build_outpost', 'arrow_shot', 'fade_back'],
       unique: [
-        'Arrow Shot (1 AP): from a warrior adjacent to your Outpost, remove an enemy warrior 2 hexes away.',
+        'Arrow Shot (1 AP): warrior adjacent to your Outpost shoots an enemy 2 hexes away — roll d6; 4+ hits and removes them.',
         'Outposts in forest; warriors adjacent to your outpost may march into forest for 0 extra cost.',
         'Fade Back (1 AP): after battle, retreat surviving warrior 1 hex (once per turn).',
         'Chop forest: +1 extra Wood per gather.',

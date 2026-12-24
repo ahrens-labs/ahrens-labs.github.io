@@ -689,10 +689,26 @@
       sections.push({
         title: 'Elf archery',
         forceShow: true,
-        rows: [{
-          label: 'Arrow shots',
-          val: (seat) => (s.players[seat].factionId === 'elf' ? simStatValue(stats, seat, 'elfArrowShots') : -1),
-        }],
+        rows: [
+          {
+            label: 'Arrow shots',
+            val: (seat) => (s.players[seat].factionId === 'elf' ? simStatValue(stats, seat, 'elfArrowShots') : -1),
+          },
+          {
+            label: 'Arrow hits',
+            val: (seat) => (s.players[seat].factionId === 'elf' ? simStatValue(stats, seat, 'elfArrowHits') : -1),
+          },
+          {
+            label: 'Hit rate',
+            text: (seat) => {
+              if (s.players[seat].factionId !== 'elf') return null;
+              const a = simStatValue(stats, seat, 'elfArrowShots');
+              const h = simStatValue(stats, seat, 'elfArrowHits');
+              if (a <= 0) return '—';
+              return `${Math.round((100 * h) / a)}%`;
+            },
+          },
+        ],
       });
     }
     const renderSection = (sec) => {
@@ -701,6 +717,14 @@
         : sec.rows.filter((row) => s.players.some((_, i) => row.val(i) > 0));
       if (!visible.length) return '';
       const body = visible.map((row) => {
+        if (typeof row.text === 'function') {
+          const cells = s.players.map((p, i) => {
+            const t = row.text(i);
+            if (t == null) return '<span class="na">—</span>';
+            return `<span style="--pc:${F.byId[p.factionId]?.color || '#6b3fa8'}">${esc(t)}</span>`;
+          });
+          return `<div class="hr-row sim"><small>${esc(row.label)}</small>${cells.join('')}</div>`;
+        }
         const vals = s.players.map((_, i) => row.val(i));
         const leadVals = vals.map((v) => (v < 0 ? 0 : v));
         const leads = simAnalysisLead(leadVals);
@@ -896,6 +920,15 @@
     if (!battle || !G?.state?.players) return null;
     const players = G.state.players;
     const humans = players.map((p, i) => (p && !p.ai ? i : -1)).filter((i) => i >= 0);
+    if (battle.kind === 'arrow_shot') {
+      if (G.mode === 'online' && G.me != null) {
+        if (battle.atk === G.me || battle.def === G.me) return G.me;
+        return null;
+      }
+      if (humans.includes(battle.atk)) return battle.atk;
+      if (humans.includes(battle.def)) return battle.def;
+      return null;
+    }
     if (G.mode === 'online' && G.me != null) {
       if (battle.atk === G.me || battle.def === G.me) return G.me;
       return null;
@@ -910,12 +943,21 @@
   }
 
   function battleInvolvesViewer(battle) {
+    if (!battle || !G?.state?.players) return false;
+    if (battle.kind === 'arrow_shot') {
+      if (G.mode === 'online' && G.me != null) return battle.atk === G.me || battle.def === G.me;
+      const humans = G.state.players.map((p, i) => (p && !p.ai ? i : -1)).filter((i) => i >= 0);
+      return humans.includes(battle.atk) || humans.includes(battle.def);
+    }
     return humanSeatInBattle(battle) != null;
   }
 
   function battleModalKey(battle) {
     if (!battle) return '';
-    return `${battle.fromId}:${battle.tileId}:${battle.aDie}:${battle.dDie ?? ''}:${battle.atk}:${battle.def}:${battle.won ? 1 : 0}`;
+    if (battle.kind === 'arrow_shot') {
+      return `arrow:${battle.fromId}:${battle.tileId}:${battle.aDie}:${battle.atk}:${battle.def}:${battle.won ? 1 : 0}`;
+    }
+    return `${battle.kind || 'fight'}:${battle.fromId}:${battle.tileId}:${battle.aDie}:${battle.dDie ?? ''}:${battle.atk}:${battle.def}:${battle.won ? 1 : 0}`;
   }
 
   function resolvePendingBattleForAi() {
@@ -1032,6 +1074,10 @@
 
   function battleRecapLine(b) {
     if (!b) return '';
+    if (b.kind === 'arrow_shot') {
+      const need = b.target ?? E.ELF_ARROW_HIT_D6_MIN ?? 4;
+      return `Last arrow: d6 <b>${b.aDie}</b> (need ${need}+) — ${b.won ? 'hit, warrior removed' : 'miss'}.`;
+    }
     const aParts = battleLines(b, 'a').map((l) => `${l.label} +${l.value}`).join(', ');
     const aExtra = aParts ? ` (${aParts})` : (b.aBonus ? ` (+${b.aBonus} support)` : '');
     if (b.kind === 'structure') {
@@ -1044,9 +1090,102 @@
     return `Last battle: ${b.aDie}${aExtra} = <b>${b.aTotal}</b> vs ${b.dDie}${dExtra} = <b>${b.dTotal}</b> — ${b.won ? 'attacker won' : b.tie ? 'tie, defender held' : 'defender won'}.`;
   }
 
+  function showArrowShotModal(battle, onDone) {
+    if (!battle || battle.kind !== 'arrow_shot' || !G?.state) {
+      onDone();
+      return;
+    }
+    ui.battleModal = true;
+    const root = document.getElementById('mv-modal-root');
+    if (!root) {
+      onDone();
+      return;
+    }
+    const st = G.state;
+    const need = battle.target ?? E.ELF_ARROW_HIT_D6_MIN ?? 4;
+    const v = humanSeatInBattle(battle) ?? viewerSeat();
+    const role = battle.atk === v ? 'atk' : battle.def === v ? 'def' : 'watch';
+    const atkN = esc(st.players[battle.atk]?.name || 'Elf');
+    const defN = esc(st.players[battle.def]?.name || 'Defender');
+    const atkFac = esc(F.byId[st.players[battle.atk]?.factionId]?.name || 'Elf');
+    const won = !!battle.won;
+    const lead = role === 'def'
+      ? `<p class="mv-roll-lead"><b>${atkN}</b> (${atkFac}) looses an arrow at your warrior <b>${defN}</b> — two hexes away, beside their Outpost.</p>`
+      : role === 'atk'
+        ? `<p class="mv-roll-lead">Your archer beside an Outpost shoots at <b>${defN}</b>. Roll <b>${need}+</b> on a d6 to hit.</p>`
+        : `<p class="mv-roll-lead"><b>${atkN}</b> shoots at <b>${defN}</b> (needs ${need}+ on d6).</p>`;
+    root.innerHTML = `<div class="mv-battle-back" role="dialog" aria-modal="true" aria-label="Elf arrow shot">
+      <div class="panel mv-battle-modal mv-arrow-modal">
+        <div class="mv-battle-modal-body">
+          <h2 class="display">Elf arrow shot</h2>
+          ${lead}
+          <div class="mv-roll-dice-row mv-arrow-roll-row">
+            <div class="mv-roll-col">
+              <h3 class="mv-roll-col-title">Aim die</h3>
+              <div class="mv-d6" id="mv-arrow-d6-wrap"><span id="mv-arrow-d6">?</span></div>
+              <div class="mv-d6-track" id="mv-arrow-d6-track">${d6Track(null)}</div>
+              <p class="mv-roll-math">Need <b>${need}+</b> to hit</p>
+            </div>
+            <div class="mv-roll-col mv-roll-col-target">
+              <h3 class="mv-roll-col-title">Result</h3>
+              <p class="mv-arrow-target" id="mv-arrow-compare" aria-live="polite">Roll to see if the arrow finds its mark.</p>
+            </div>
+          </div>
+          <p class="mv-roll-verdict" id="mv-arrow-verdict"></p>
+        </div>
+        <footer class="mv-battle-modal-foot">
+          <div class="btn-row mv-roll-actions" id="mv-arrow-actions">
+            <button type="button" class="btn" id="mv-arrow-roll">🎲 Roll to hit</button>
+          </div>
+        </footer>
+      </div>
+    </div>`;
+    const rollBtn = root.querySelector('#mv-arrow-roll');
+    const verdict = root.querySelector('#mv-arrow-verdict');
+    const compare = root.querySelector('#mv-arrow-compare');
+    const actions = root.querySelector('#mv-arrow-actions');
+    const youHit = role === 'atk' ? won : role === 'def' ? !won : won;
+
+    rollBtn.onclick = () => {
+      rollBtn.disabled = true;
+      const wrap = root.querySelector('#mv-arrow-d6-wrap');
+      wrap?.classList.add('spin');
+      let ticks = 0;
+      const spin = setInterval(() => {
+        root.querySelector('#mv-arrow-d6').textContent = 1 + Math.floor(Math.random() * 6);
+        ticks += 1;
+        if (ticks > 14) {
+          clearInterval(spin);
+          wrap?.classList.remove('spin');
+          root.querySelector('#mv-arrow-d6').textContent = battle.aDie;
+          root.querySelector('#mv-arrow-d6-track').innerHTML = d6Track(battle.aDie, battle.aDie);
+          compare.textContent = `Rolled ${battle.aDie} — ${won ? `hit (${battle.aDie} ≥ ${need})` : `miss (${battle.aDie} < ${need})`}`;
+          compare.className = `mv-arrow-target ${youHit ? 'ok' : 'fail'}`;
+          verdict.className = `mv-roll-verdict ${youHit ? 'ok' : 'fail'}`;
+          if (role === 'def') {
+            verdict.textContent = won ? 'The arrow strikes your warrior!' : 'The arrow flies wide — your warrior is safe.';
+          } else if (role === 'atk') {
+            verdict.textContent = won ? 'Direct hit! Enemy warrior removed.' : 'Miss — the shot falls short.';
+          } else {
+            verdict.textContent = won ? 'Hit — defender loses the warrior.' : 'Miss.';
+          }
+          actions.innerHTML = '<button type="button" class="btn" id="mv-arrow-done">Continue</button>';
+          root.querySelector('#mv-arrow-done').onclick = () => {
+            closeBattleModal();
+            onDone();
+          };
+        }
+      }, 70);
+    };
+  }
+
   function showBattleModal(battle, needsAdvance, onDone) {
     if (!battle || !G?.state) {
       onDone();
+      return;
+    }
+    if (battle.kind === 'arrow_shot') {
+      showArrowShotModal(battle, onDone);
       return;
     }
     ui.battleModal = true;

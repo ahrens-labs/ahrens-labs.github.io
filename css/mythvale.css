@@ -837,6 +837,10 @@ button.mv-seat:hover { background: rgba(255,248,232,0.85); }
 }
 .mv-reveal .hr-sim-rows .hr-row.sim small { font-size: 0.8rem; }
 .mv-reveal .hr-row .na { opacity: 0.38; text-align: center; }
+.mv-arrow-modal .mv-arrow-roll-row { justify-content: center; }
+.mv-arrow-target { font-size: 1.05rem; margin: 0.5rem 0 0; min-height: 2.6rem; line-height: 1.35; }
+.mv-arrow-target.ok { color: #2d8a45; font-weight: 700; }
+.mv-arrow-target.fail { color: #b82a3a; font-weight: 700; }
 .mv-reveal .hr-row {
   display: grid; grid-template-columns: minmax(7.5rem, 1.35fr) repeat(var(--n), minmax(0, 1fr)); align-items: center; gap: 0.35rem;
   padding: 0.32rem 0.55rem; border-radius: 12px; background: rgba(255, 248, 232, 0.07); opacity: 0; transform: translateY(8px);

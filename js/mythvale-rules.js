@@ -167,7 +167,7 @@
       ledger: '+1 Glory per Outpost on the map at end turn.',
       instant: '+2 Glory when you win a battle that seizes a summit hex.',
       powers: [
-        'Arrow Shot (1 AP): warrior adjacent to your Outpost removes an enemy warrior exactly two hexes away (not through blockers).',
+        'Arrow Shot (1 AP): warrior adjacent to your Outpost shoots an enemy exactly two hexes away — roll d6, 4+ hits and removes them.',
         'Fade Back (1 AP, once per turn after battle): retreat your surviving warrior one hex.',
         'Forest march: warriors adjacent to your Outpost pay no extra AP to enter forest.',
       ],

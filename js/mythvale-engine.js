@@ -266,6 +266,7 @@
 
   const GOBLIN_LEDGER_WARRIORS_PER_GLORY = 7;
   const UNICORN_GLORY_PER_FOREST_BLESS = 2;
+  const ELF_ARROW_HIT_D6_MIN = 4;
 
   function goblinLedgerGloryFromMovers(n) {
     return Math.floor((n || 0) / GOBLIN_LEDGER_WARRIORS_PER_GLORY);
@@ -846,13 +847,10 @@
     }
     if (t === 'playCard') {
       inc('playCard');
-      const card = Cards()?.byId[action.cardId];
-      if (card?.effect === 'arrow_shot' && state.players[seat]?.factionId === 'elf') inc('elfArrowShots');
       return;
     }
     if (t === 'arrow_shot' && state.players[seat]?.factionId === 'elf') {
       inc('arrowShot');
-      inc('elfArrowShots');
       return;
     }
     const keyByType = {
@@ -1239,6 +1237,58 @@
       aRoll: result.aTotal,
       dRoll: result.dTotal,
     };
+  }
+
+  function recordElfArrowShotStat(state, seat, hit) {
+    if (playerFactionId(state, seat) !== 'elf') return;
+    ensureActionStats(state);
+    const st = state.actionStats[seat];
+    st.elfArrowShots = (st.elfArrowShots || 0) + 1;
+    if (hit) st.elfArrowHits = (st.elfArrowHits || 0) + 1;
+  }
+
+  function resolveArrowShotRoll(state, attackerSeat, fromTile, toTile) {
+    const defPiece = toTile?.piece;
+    if (!defPiece || defPiece.kind !== 'warrior' || defPiece.seat === attackerSeat) return null;
+    const defSeat = defPiece.seat;
+    const aDie = rollD6(state);
+    const target = ELF_ARROW_HIT_D6_MIN;
+    const hit = aDie >= target;
+    return {
+      kind: 'arrow_shot',
+      aDie,
+      dDie: null,
+      aBonus: 0,
+      dBonus: 0,
+      aTotal: aDie,
+      dTotal: 0,
+      target,
+      aLines: [],
+      dLines: [],
+      thresholdLines: [{ label: 'Hit on d6', value: `≥ ${target}` }],
+      won: hit,
+      tie: false,
+      atk: attackerSeat,
+      def: defSeat,
+      tileId: toTile.id,
+      fromId: fromTile.id,
+    };
+  }
+
+  /** Roll, log, and remove target on hit. Returns shot record or null. */
+  function executeElfArrowShot(state, seat, fromTile, toTile) {
+    const shot = resolveArrowShotRoll(state, seat, fromTile, toTile);
+    if (!shot) return null;
+    recordLastBattle(state, shot);
+    recordElfArrowShotStat(state, seat, shot.won);
+    if (shot.won) {
+      removeWarrior(state, toTile, seat);
+      log(state, seat, `Arrow hits! (d6: ${shot.aDie}, needed ${ELF_ARROW_HIT_D6_MIN}+)`);
+    } else {
+      log(state, seat, `Arrow misses. (d6: ${shot.aDie}, needed ${ELF_ARROW_HIT_D6_MIN}+)`);
+    }
+    afterBoardChange(state);
+    return shot;
   }
 
   /** Attach fight roll to apply result when a clash was resolved (for UI dice modal). */
@@ -1883,11 +1933,10 @@
       if (!canElfArrowFrom(state, seat, from)) return dry ? false : { ok: false, error: 'Warrior must be adjacent to your Outpost.' };
       if (axialDist(from, to) !== 2) return dry ? false : { ok: false, error: 'Two hexes away.' };
       if (!to.piece || to.piece.kind !== 'warrior' || to.piece.seat === seat) return dry ? false : { ok: false, error: 'Enemy at range.' };
-      if (!dry) {
-        removeWarrior(state, to, seat);
-        afterBoardChange(state);
-      }
-      return true;
+      if (dry) return true;
+      const shot = executeElfArrowShot(state, seat, from, to);
+      if (!shot) return { ok: false, error: 'No shot.' };
+      return { ok: true, battle: shot };
     }
     if (eff === 'smash') {
       if (!from || !to || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your warrior adjacent to enemy.' };
@@ -2742,8 +2791,9 @@
       if (!dry) {
         spendAp(state, arrowCost);
         if (arrowCost === 0) p.factionState.freeArrow = false;
-        removeWarrior(state, to, seat);
-        log(state, seat, 'Arrow found its mark.');
+        const shot = executeElfArrowShot(state, seat, from, to);
+        if (!shot) return { ok: false, error: 'No shot.' };
+        return { ok: true, battle: shot };
       }
       return dry ? true : { ok: true };
     }
@@ -3983,7 +4033,7 @@
       if (fid === 'elf') {
         const from = state.tiles[action.fromId];
         if (from && canElfArrowFrom(state, seat, from)) {
-          score += 8 + (p.factionState?.freeArrow ? 12 : 0);
+          score = score * 0.5 + 8 + (p.factionState?.freeArrow ? 12 : 0);
           score += Math.min(6, elfOutpostCount(state, seat) * 1.5);
         } else score -= 25;
       }
@@ -4280,6 +4330,7 @@
     TERRAIN_RULES,
     AP_COST,
     GLORY_WIN,
+    ELF_ARROW_HIT_D6_MIN,
     ledgerGloryGain,
     hoardGemsReady,
     unicornGleamMaxSteps: UNICORN_GLEAM_MAX_STEPS,
