@@ -2232,7 +2232,13 @@
       btns.push({ tool: 'smash', label: `Smash ${apTag(1, s.freeSmash)}` });
       btns.push({ tool: 'bulwark', label: `Bulwark ${apTag(1)}` });
     }
-    if (fid === 'elf') btns.push({ tool: 'arrow_shot', label: `Arrow shot ${apTag(1, p.factionState.freeArrow)}` });
+    if (fid === 'elf') {
+      btns.push({
+        tool: 'arrow_shot',
+        label: `Arrow shot ${apTag(1, p.factionState.freeArrow)}`,
+        title: 'Warrior adjacent to your Outpost; enemy 2 hexes away',
+      });
+    }
     if (fid === 'griffin') btns.push({ tool: 'soar', label: `Soar ${apTag(1)}` });
     if (fid === 'goblin') {
       btns.push({ tool: 'mob_shift', label: `Mob shift ${apTag(2)}` });
