@@ -313,11 +313,11 @@
     awardGlory(state, defenderSeat, 1, 'Defended against attack (+1 Glory).');
   }
 
-  function flameSweepAdjacentStructures(state, fromTile) {
+  function flameSweepAdjacentStructures(state, fromTile, actorSeat) {
     const out = [];
     neighbors(fromTile).forEach((n) => {
       const t = tileAt(state, n.q, n.r);
-      if (t?.piece?.kind === 'structure') out.push(t);
+      if (t?.piece?.kind === 'structure' && isEnemyPiece(t.piece, actorSeat)) out.push(t);
     });
     return out;
   }
@@ -325,7 +325,7 @@
   function canFlameSweepFrom(state, seat, fromId) {
     const from = state.tiles[fromId];
     if (!from?.piece || from.piece.seat !== seat || !isMover(from.piece)) return false;
-    return flameSweepAdjacentStructures(state, from).length > 0;
+    return flameSweepAdjacentStructures(state, from, seat).length > 0;
   }
 
   function gloryOnStructureBurned(state, seat, tile, burnedPiece) {
@@ -2008,8 +2008,8 @@
       if (!from || !from.piece || from.piece.seat !== seat || !isMover(from.piece)) {
         return dry ? false : { ok: false, error: 'Select your warrior.' };
       }
-      const targets = flameSweepAdjacentStructures(state, from);
-      if (!targets.length) return dry ? false : { ok: false, error: 'No structures on adjacent hexes.' };
+      const targets = flameSweepAdjacentStructures(state, from, seat);
+      if (!targets.length) return dry ? false : { ok: false, error: 'No enemy structures on adjacent hexes.' };
       const afford = affordAp(state, AP_COST.flame_sweep, dry, 'Need 1 AP.');
       if (afford !== true) return afford;
       if (!dry) {
@@ -2838,9 +2838,9 @@
       const from = state.tiles[action.fromId];
       if (from) {
         let g = 0;
-        flameSweepAdjacentStructures(state, from).forEach((adj) => {
+        flameSweepAdjacentStructures(state, from, seat).forEach((adj) => {
           const p = adj.piece;
-          if (!p || p.seat === seat) return;
+          if (!p) return;
           if (p.subtype === 'hoard') g += 2;
           else if (playerFactionId(state, seat) === 'dragon' && adj.terrain === 'mountain') g += 2;
           else if ((p.shield || 0) > 0) g += 1;
@@ -3008,7 +3008,7 @@
       strike(to);
     } else if (t === 'flame_sweep') {
       const from = action.fromId != null ? state.tiles[action.fromId] : null;
-      if (from) flameSweepAdjacentStructures(state, from).forEach((adj) => strike(adj));
+      if (from) flameSweepAdjacentStructures(state, from, actorSeat).forEach((adj) => strike(adj));
       else strike(tile);
     } else if (t === 'march') {
       if (to?.piece && to.piece.seat !== seat) strike(to);
@@ -3201,9 +3201,9 @@
       const from = state.tiles[action.fromId];
       score = 1.5;
       if (from) {
-        flameSweepAdjacentStructures(state, from).forEach((adj) => {
+        flameSweepAdjacentStructures(state, from, seat).forEach((adj) => {
           score += aiOpponentPieceDeny(state, seat, adj) * 0.55;
-          if (adj.piece && adj.piece.seat !== seat) score += 2;
+          score += 2;
         });
       }
       score -= AP_COST.flame_sweep * 0.35;
