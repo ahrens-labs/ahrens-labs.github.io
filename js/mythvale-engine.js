@@ -299,6 +299,13 @@
     )).length;
   }
 
+  /** Glory awarded the moment a Warren is built (warrenCount includes the new Warren). */
+  function goblinGloryOnWarrenBuilt(warrenCountOnMap) {
+    const n = warrenCountOnMap | 0;
+    if (n < 1) return 0;
+    return n >= 3 ? 2 : 1;
+  }
+
   /** Empty adjacent land hexes a new Warren would spill onto each dawn. */
   function warrenSpawnSlotCount(state, tile) {
     if (!tile) return 0;
@@ -2144,6 +2151,12 @@
         tile.piece = { kind: 'structure', seat, subtype, gems: 0, shield: 0 };
         if (subtype === 'pool') tile.markers.tentacle = true;
         log(state, seat, `Built ${subtype}.`);
+        if (fid === 'goblin' && subtype === 'warren') {
+          const warrens = goblinWarrenCount(state, seat);
+          const g = goblinGloryOnWarrenBuilt(warrens);
+          const extra = warrens >= 3 ? ', +1 for your 3rd+ Warren' : '';
+          awardGlory(state, seat, g, `Warren built (+1 Glory${extra}).`);
+        }
         markPasses(state);
         afterBoardChange(state);
       }
@@ -2853,10 +2866,11 @@
     if (t === 'build' && fid === 'sphinx' && tile && emptyHex(tile) && tile.terrain === 'wild') return 1;
     if (t === 'build' && fid === 'dragon' && tile && emptyHex(tile) && tile.terrain === 'mountain') return 1;
     if (t === 'build' && fid === 'goblin' && tile && emptyHex(tile) && tile.terrain === 'wild') {
+      const immediate = goblinGloryOnWarrenBuilt(goblinWarrenCount(state, seat) + 1);
       const slots = warrenSpawnSlotCount(state, tile);
-      if (slots <= 0) return 0;
+      if (slots <= 0) return immediate;
       const dawns = 2;
-      return goblinHordeBump(Math.min(slots * dawns, 18));
+      return immediate + goblinHordeBump(Math.min(slots * dawns, 18));
     }
     if (t === 'raid' && fid === 'goblin') return 0;
 

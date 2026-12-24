@@ -74,11 +74,11 @@
       icon: '👺',
       color: '#6c8d3b',
       tagline: 'Spill from warrens and overrun the wild hexes in a mob.',
-      scoring: `Reach ${GLORY_GOALS.goblin} Glory. End turn: +1 Ledger Glory per 7 warriors on the map. Raid scavenges Wood and snatches border hexes — no Glory.`,
+      scoring: `Reach ${GLORY_GOALS.goblin} Glory. Each Warren built: +1 Glory immediately (+1 more from your 3rd Warren on the map). End turn: +1 Ledger Glory per 7 warriors. Raids — no Glory.`,
       turn: 'Each Warren spills goblins on every adjacent empty land hex at dawn · Spend 5 AP mustering and raiding · End turn pays +1 per 7 warriors you field.',
       actions: ['march', 'muster', 'build_warren', 'mob_shift', 'raid'],
       unique: [
-        'Warren on wild hexes: at dawn, each warren places one warrior on every adjacent empty land hex (not water).',
+        'Warren on wild hexes: +1 Glory when built (+1 more from your 3rd Warren); at dawn, each spills one warrior on every adjacent empty land hex (not water).',
         'Mob Shift (2 AP): every warrior on one hex steps one hex the same direction (legal paths; battles can interrupt).',
         'Raid (1 AP, once per turn): warrior on wild you own → +1 Wood and claim one safe neighboring empty land hex if possible (no Glory).',
         'Chop wild hexes for Wood (+1 bonus); ignore wild march/muster surcharges.',
