@@ -2198,12 +2198,23 @@
       });
     }
     if (ui.tool === 'arrow_shot' && sel != null) {
+      hl.add(sel);
       const from = state.tiles[sel];
       state.tiles.forEach((t) => {
-        if (E.axialDist(from, t) === 2 && E.legal(state, seat, { t: 'arrow_shot', fromId: sel, toId: t.id })) hl.add(t.id);
+        if (from && E.axialDist(from, t) === 2 && E.legal(state, seat, { t: 'arrow_shot', fromId: sel, toId: t.id })) hl.add(t.id);
       });
     }
     return hl;
+  }
+
+  function warriorCanArrowShot(state, seat, fromTileId) {
+    const from = state.tiles[fromTileId];
+    if (!from?.piece || from.piece.seat !== seat || from.piece.kind !== 'warrior') return false;
+    return state.tiles.some(
+      (dest) => dest.id !== fromTileId
+        && E.axialDist(from, dest) === 2
+        && E.legal(state, seat, { t: 'arrow_shot', fromId: fromTileId, toId: dest.id }),
+    );
   }
 
   function warriorPickHighlights(state, seat) {
@@ -2233,6 +2244,10 @@
           return dest && E.legal(state, seat, { t: 'battle', fromId: t.id, toId: dest.id });
         });
         if (can) s.add(t.id);
+      });
+    } else if (ui.tool === 'arrow_shot') {
+      state.tiles.forEach((t) => {
+        if (warriorCanArrowShot(state, seat, t.id)) s.add(t.id);
       });
     }
     return s;
@@ -2373,7 +2388,19 @@
         ? `<p class="mv-map-cue"><span class="mv-cue-dot action"></span>Tap the <b>second adjacent warrior</b> (${Math.max(0, n - 1)} target${n === 1 ? '' : 's'}).</p>`
         : '<p class="mv-map-cue warn"><span class="mv-cue-dot action"></span>No adjacent warrior to swap with.</p>';
     }
-    if (['soar', 'pixie_lift', 'peak_flight', 'gleam_rush', 'undertow', 'flame_sweep', 'smash', 'arrow_shot'].includes(t)) {
+    if (t === 'arrow_shot') {
+      if (ui.fromId != null) {
+        const dest = Math.max(0, n - 1);
+        return dest
+          ? `<p class="mv-map-cue"><span class="mv-cue-dot battle"></span>Tap a <b>red dashed</b> hex — enemy 2 away (d6, 4+ hits, 1 AP).</p>`
+          : '<p class="mv-map-cue warn"><span class="mv-cue-dot battle"></span>No foe in range — tap your warrior again to deselect.</p>';
+      }
+      const w = warriorPickHl ? warriorPickHl.size : 0;
+      return w
+        ? `<p class="mv-map-cue"><span class="mv-cue-dot march-pick"></span>Tap a <b>purple ring</b> — archer${w === 1 ? '' : ` (${w})`} beside your Outpost who can shoot — then a <b>red dashed</b> target.</p>`
+        : '<p class="mv-map-cue warn"><span class="mv-cue-dot march-pick"></span>No legal shot — need 1 AP, Outpost adjacent, and an enemy two hexes away.</p>';
+    }
+    if (['soar', 'pixie_lift', 'peak_flight', 'gleam_rush', 'undertow', 'flame_sweep', 'smash'].includes(t)) {
       if (ui.fromId == null) return '<p class="mv-map-cue"><span class="mv-cue-dot action"></span>Tap <b>your warrior</b> for this power.</p>';
       return n
         ? `<p class="mv-map-cue"><span class="mv-cue-dot action"></span>Tap a <b>highlighted</b> destination (${Math.max(0, n - 1)}).</p>`
@@ -2429,12 +2456,14 @@
       const strokeW = 1.5;
       const marchMode = ui.tool === 'march';
       const battleMode = ui.tool === 'battle';
+      const arrowMode = ui.tool === 'arrow_shot';
       const isMarchSource = marchMode && ui.fromId === tile.id && tile.piece && E.isMover(tile.piece);
       const isBattleSource = battleMode && ui.fromId === tile.id && tile.piece && E.isMover(tile.piece);
-      const isWarriorPick = (marchMode || battleMode) && ui.fromId == null && warriorPick.has(tile.id);
+      const isArrowSource = arrowMode && ui.fromId === tile.id && tile.piece?.kind === 'warrior';
+      const isWarriorPick = (marchMode || battleMode || arrowMode) && ui.fromId == null && warriorPick.has(tile.id);
       const isMarchDest = marchMode && ui.fromId != null && hl.has(tile.id) && ui.fromId !== tile.id;
-      const isBattleDest = battleMode && ui.fromId != null && hl.has(tile.id) && ui.fromId !== tile.id;
-      const hlClass = hl.has(tile.id) && !isMarchDest && !isBattleDest && !isMarchSource && !isBattleSource ? 'hl' : '';
+      const isBattleDest = (battleMode || arrowMode) && ui.fromId != null && hl.has(tile.id) && ui.fromId !== tile.id;
+      const hlClass = hl.has(tile.id) && !isMarchDest && !isBattleDest && !isMarchSource && !isBattleSource && !isArrowSource ? 'hl' : '';
       if (isMarchDest) {
         marchDestOverlays.push(
           `<polygon class="mv-march-outline" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
@@ -2445,7 +2474,7 @@
           `<polygon class="mv-battle-outline" points="${hexCorners(cx, cy, HEX_R - 0.35)}" fill="none" pointer-events="none"/>`,
         );
       }
-      if (isMarchSource || isBattleSource) {
+      if (isMarchSource || isBattleSource || isArrowSource) {
         const pts = hexCorners(cx, cy, HEX_R - 1);
         warriorSelOverlays.push(
           `<polygon class="mv-warrior-sel-fill" points="${pts}" pointer-events="none"/>`,
@@ -2460,7 +2489,7 @@
           `<polygon class="mv-target-ring kind-march-pick" points="${ptsRing}" fill="none" pointer-events="none"/>`,
         );
       }
-      if (hl.has(tile.id) && !isMarchDest && !isBattleDest && !isMarchSource && !isBattleSource && !isWarriorPick) {
+      if (hl.has(tile.id) && !isMarchDest && !isBattleDest && !isMarchSource && !isBattleSource && !isArrowSource && !isWarriorPick) {
         const ptsIn = hexCorners(cx, cy, HEX_R - 1.2);
         const ptsRing = hexCorners(cx, cy, HEX_R - 0.35);
         targetOverlays.push(
@@ -2677,7 +2706,12 @@
         ? 'Mob shift <b>(2 AP)</b>: tap a hex with your goblin, then pick a direction.'
         : 'Pick a direction for the mob to shift.';
     }
-    if (['soar', 'pixie_lift', 'peak_flight', 'undertow', 'arrow_shot', 'flame_sweep', 'smash'].includes(ui.tool)) {
+    if (ui.tool === 'arrow_shot') {
+      return ui.fromId == null
+        ? '<b>Arrow shot</b> (1 AP): <b>purple rings</b> = warriors beside your Outpost who can hit someone — tap one (white ring), then a <b>red dashed</b> foe two hexes away.'
+        : 'Tap a <b>red dashed</b> enemy two hexes away (d6, need 4+ to hit).';
+    }
+    if (['soar', 'pixie_lift', 'peak_flight', 'undertow', 'flame_sweep', 'smash'].includes(ui.tool)) {
       return ui.fromId == null
         ? `Select your warrior for <b>${esc(ui.tool.replace(/_/g, ' '))}</b>.`
         : 'Tap a highlighted target.';
@@ -2922,12 +2956,25 @@
       return;
     }
     if (ui.tool === 'arrow_shot') {
-      if (ui.fromId == null) {
-        if (tile.piece && tile.piece.seat === seat) ui.fromId = tileId;
+      if (ui.fromId != null && tileId !== ui.fromId) {
+        if (E.legal(G.state, seat, { t: 'arrow_shot', fromId: ui.fromId, toId: tileId })) {
+          act({ t: 'arrow_shot', fromId: ui.fromId, toId: tileId });
+        } else {
+          toast('No legal shot — enemy warrior must be exactly two hexes away.');
+        }
+        return;
+      }
+      if (warriorCanArrowShot(G.state, seat, tileId)) {
+        ui.fromId = tileId;
         render();
         return;
       }
-      act({ t: 'arrow_shot', fromId: ui.fromId, toId: tileId });
+      if (ui.fromId != null && tileId === ui.fromId) {
+        ui.fromId = null;
+        render();
+        return;
+      }
+      toast('Tap a warrior with a purple ring beside your Outpost.');
       return;
     }
     if (['soar', 'pixie_lift', 'peak_flight', 'gleam_rush', 'undertow'].includes(ui.tool)) {
