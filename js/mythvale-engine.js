@@ -277,6 +277,18 @@
       .sort((a, b) => a.id - b.id);
   }
 
+  function goblinWarrenCount(state, seat) {
+    return state.tiles.filter((t) => (
+      t.piece?.kind === 'structure' && t.piece.subtype === 'warren' && t.piece.seat === seat
+    )).length;
+  }
+
+  /** Empty adjacent land hexes a new Warren would spill onto each dawn. */
+  function warrenSpawnSlotCount(state, tile) {
+    if (!tile) return 0;
+    return warrenAdjacentSpawnHexes(state, tile).length;
+  }
+
   function playerFactionId(state, seat) {
     return state.players[seat]?.factionId;
   }
@@ -2719,6 +2731,13 @@
     if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing && tile.terrain === 'forest') return 1;
     if (t === 'build' && fid === 'elf' && tile && emptyHex(tile) && tile.terrain === 'forest') return 1;
     if (t === 'build' && fid === 'sphinx' && tile && emptyHex(tile) && tile.terrain === 'wild') return 1;
+    if (t === 'build' && fid === 'dragon' && tile && emptyHex(tile) && tile.terrain === 'mountain') return 1;
+    if (t === 'build' && fid === 'goblin' && tile && emptyHex(tile) && tile.terrain === 'wild') {
+      const slots = warrenSpawnSlotCount(state, tile);
+      if (slots <= 0) return 0;
+      const dawns = 2;
+      return goblinHordeBump(Math.min(slots * dawns, 18));
+    }
     if (t === 'raid' && fid === 'goblin') return 0;
 
     if (t === 'march' && to && emptyHex(to)) {
@@ -2798,10 +2817,12 @@
       goal = Math.max(goal, chunks * FAIRY_LEDGER_HEX_CHUNK);
     }
     if (fid === 'sphinx') goal = Math.max(goal, Math.ceil(tgt * 0.45));
-    if (fid === 'dragon') goal = Math.max(goal, 3);
+    if (fid === 'dragon') {
+      goal = Math.max(goal, Math.min(6, 2 + Math.ceil(need / 2.5) + Math.ceil(need / 5)));
+    }
     if (fid === 'goblin') {
       const horde = aiLedgerUnitCount(state, seat);
-      goal = Math.max(goal, Math.min(48, horde + 4, Math.max(10, Math.ceil(need) * GOBLIN_LEDGER_WARRIORS_PER_GLORY + 2)));
+      goal = Math.max(goal, Math.min(56, horde + 6, Math.max(16, Math.ceil(need) * GOBLIN_LEDGER_WARRIORS_PER_GLORY + 4)));
     }
     const caps = {
       elf: 16, unicorn: 16, goblin: 48, phoenix: 16, griffin: 8, kraken: 16,
@@ -2813,7 +2834,20 @@
   }
 
   function aiLedgerStackUrgency(state, seat) {
-    return Math.max(0, aiLedgerUnitTarget(state, seat) - aiLedgerUnitCount(state, seat));
+    const fid = playerFactionId(state, seat);
+    const base = Math.max(0, aiLedgerUnitTarget(state, seat) - aiLedgerUnitCount(state, seat));
+    if (fid === 'dragon') {
+      const gems = hoardGemsReady(state, seat);
+      const gemBankUrg = gems >= 8 ? 11 : gems >= 5 ? 8 : gems >= 3 ? 5 : gems >= 2 ? 2 : 0;
+      return base + gemBankUrg;
+    }
+    if (fid === 'goblin') {
+      const need = aiGloryStillNeeded(state, seat);
+      const warrenGoal = Math.min(7, Math.max(3, 2 + Math.ceil(need / 4)));
+      const warrenGap = Math.max(0, warrenGoal - goblinWarrenCount(state, seat));
+      return base + warrenGap * 3.5;
+    }
+    return base;
   }
 
   function aiActionAdvancesLedgerStack(state, seat, action) {
@@ -2825,14 +2859,14 @@
       if (fid === 'elf' && tile.terrain === 'forest') return true;
       if (fid === 'sphinx' && tile.terrain === 'wild') return true;
       if (fid === 'dragon' && tile.terrain === 'mountain') return true;
-      if (fid === 'goblin' && tile.terrain === 'wild') return true;
+      if (fid === 'goblin' && tile.terrain === 'wild' && warrenSpawnSlotCount(state, tile) > 0) return true;
     }
     if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing) return true;
     if (t === 'sparkle' && fid === 'fairy' && tile && !tile.markers?.sparkle) return true;
     if (t === 'tentacle' && fid === 'kraken') return true;
     if (t === 'kindle' && fid === 'phoenix') return true;
     const dest = action.toId != null ? state.tiles[action.toId] : tile;
-    if ((t === 'muster' || t === 'build') && fid === 'goblin') return true;
+    if (t === 'muster' && fid === 'goblin' && goblinWarrenCount(state, seat) >= 3) return true;
     if ((t === 'soar' || t === 'march' || t === 'muster' || t === 'pixie_lift') && fid === 'griffin' && dest?.summit) {
       return true;
     }
@@ -2861,18 +2895,39 @@
 
     if (fid === 'dragon') {
       const hoards = stack;
-      if (t === 'build' && tile?.terrain === 'mountain' && emptyHex(tile)) {
-        b += hoards < 2 ? 10 : hoards < 4 ? 7 : 4;
+      const gems = hoardGemsReady(state, seat);
+      const hoardPush = hoards < 1 ? 15 : hoards < 2 ? 13 : hoards < 4 ? 10 : hoards < 6 ? 7 : 4;
+      if (t === 'build' && tile?.terrain === 'mountain' && emptyHex(tile)) b += hoardPush;
+      if (t === 'gather_gold' && tile && hoardAdjacent(state, seat, tile)) b += 6;
+      if (t === 'gather_stone' || t === 'gather_wood') {
+        const plan = aiBestPendingBuild(state, seat);
+        if (plan?.fid === 'dragon' && plan.gapTotal > 0) b += 5 + plan.stackUrg;
       }
-      if (t === 'gather_gold' && tile && hoardAdjacent(state, seat, tile)) b += 3;
-      if (t === 'peak_flight' && to?.terrain === 'mountain') b += 5;
+      if (t === 'peak_flight' && to?.terrain === 'mountain') b += 6;
+      if (t === 'flame_sweep') b += 5 + press;
+      if (t === 'battle' && to?.piece?.subtype === 'hoard') b += 9;
+      if (t === 'battle' && to?.summit) b += 4;
+      if (t === 'endTurn' && gems >= 2) b += 4 + gems * 0.85;
     } else if (fid === 'goblin') {
+      const warrens = goblinWarrenCount(state, seat);
       const ledgerNow = goblinLedgerGloryFromMovers(stack);
-      const hordePush = stack < 15 ? 9 : stack < 25 ? 7 : stack < 35 ? 5 : 3;
-      if (t === 'muster') b += hordePush;
-      if (t === 'build' && tile?.terrain === 'wild' && emptyHex(tile)) b += hordePush + 1;
-      if (t === 'raid') b += hordePush * 0.45 + (ledgerNow < 4 ? 3 : 1.5);
-      if (t === 'mob_shift') b += hordePush * 0.35;
+      const warrenPush = warrens < 2 ? 16 : warrens < 4 ? 13 : warrens < 6 ? 10 : 6;
+      const hordePush = stack < 24 ? 7 : stack < 40 ? 5 : 2.5;
+      if (t === 'build' && tile?.terrain === 'wild' && emptyHex(tile)) {
+        const slots = warrenSpawnSlotCount(state, tile);
+        b += warrenPush + slots * 2.6;
+        if (warrens < 3) b += 10;
+      }
+      if (t === 'muster') {
+        b += hordePush * (warrens >= 3 ? 1.2 : 0.4);
+        if (warrens < 2) b -= 5;
+      }
+      if (t === 'gather_wood' || t === 'gather_gold') {
+        const plan = aiBestPendingBuild(state, seat);
+        if (plan?.fid === 'goblin' && plan.gapTotal > 0) b += 7 + plan.stackUrg;
+      }
+      if (t === 'raid') b += (warrens >= 2 ? hordePush * 0.55 : 2.5) + (ledgerNow < 3 ? 2.5 : 1);
+      if (t === 'mob_shift') b += hordePush * 0.42 + (warrens >= 2 ? 2.5 : 0);
     } else if (fid === 'phoenix') {
       const ashPush = stack < 4 ? 8 : stack < 8 ? 5 : 3;
       if (t === 'kindle') b += ashPush;
@@ -3075,8 +3130,12 @@
     if (t === 'muster') {
       const tile = state.tiles[action.tileId];
       const musterLedger = aiLedgerBumpFromAction(state, seat, action);
-      const goblinHorde = plan.fid === 'goblin' && musterLedger > 0 && plan.stackUrg > 1;
+      const goblinWarrens = plan.fid === 'goblin' ? goblinWarrenCount(state, seat) : 99;
+      const goblinHorde = plan.fid === 'goblin' && musterLedger > 0 && plan.stackUrg > 1 && goblinWarrens >= 3;
       if (goblinHorde) return 0;
+      if (plan.fid === 'goblin' && goblinWarrens < 3 && plan.gapTotal > 0) {
+        return -6 - (3 - goblinWarrens) * 2.5 - plan.stackUrg;
+      }
       if (musterLedger >= 1 && plan.stackUrg >= 3 && plan.fid !== 'elf') return 0;
       let pen = -4 - plan.stackUrg * 1.15 - plan.gapTotal;
       if (plan.fid === 'elf') pen -= 4;
@@ -3115,7 +3174,8 @@
     const toWin = Math.max(0, tgt - g);
     if (toWin <= 5) m += (6 - toWin) * 0.14;
     if (toWin <= 2) m += 0.4;
-    const incoming = ledgerGloryGain(state, oppSeat);
+    let incoming = ledgerGloryGain(state, oppSeat);
+    if (playerFactionId(state, oppSeat) === 'dragon') incoming += hoardGemsReady(state, oppSeat);
     if (incoming >= toWin && toWin > 0) m += 1.35;
     else if (incoming >= Math.max(1, toWin * 0.55)) m += 0.45;
     return m;
@@ -3127,7 +3187,12 @@
     if (!fid) return 0;
     let v = tile.owner === ownerSeat ? 0.3 : tile.owner == null ? 1.2 : 2;
     if (fid === 'goblin') {
-      if (tile.piece?.kind === 'structure' && tile.piece.subtype === 'warren' && tile.piece.seat === ownerSeat) v += 5;
+      if (tile.piece?.kind === 'structure' && tile.piece.subtype === 'warren' && tile.piece.seat === ownerSeat) {
+        v += 6 + warrenSpawnSlotCount(state, tile) * 0.85;
+      }
+      if (emptyHex(tile) && tile.terrain === 'wild' && tile.owner === ownerSeat) {
+        v += 0.6 + warrenSpawnSlotCount(state, tile) * 0.45;
+      }
       if (tile.piece?.kind === 'warrior' && tile.piece.seat === ownerSeat) v += 0.35;
       if (tile.terrain === 'wild' && tile.owner === ownerSeat) v += 0.8;
     }
@@ -3149,7 +3214,10 @@
       if (tile.terrain === 'plains' && tile.owner === ownerSeat && !tile.markers.sparkle) v += 1.5;
     }
     if (fid === 'troll' && tile.markers.pass && tile.owner === ownerSeat) v += 5;
-    if (fid === 'dragon' && tile.piece?.subtype === 'hoard' && tile.piece.seat === ownerSeat) v += 2 + (tile.piece.gems || 0) * 0.5;
+    if (fid === 'dragon' && tile.piece?.subtype === 'hoard' && tile.piece.seat === ownerSeat) {
+      v += 3 + (tile.piece.gems || 0) * 0.65;
+    }
+    if (fid === 'dragon' && emptyHex(tile) && tile.terrain === 'mountain' && tile.owner === ownerSeat) v += 4.5;
     return v;
   }
 
@@ -3167,7 +3235,9 @@
       extra = 5.5 + (tile.piece.shield || 0) * 0.75;
       if (tile.piece.subtype === 'hoard') extra += (tile.piece.gems || 0) * 1.25;
       if (tile.piece.subtype === 'outpost') extra += 3.5;
-      if (tile.piece.subtype === 'warren') extra += 2.5;
+      if (tile.piece.subtype === 'warren') {
+        extra += 4 + warrenSpawnSlotCount(state, tile) * 1.1;
+      }
       if (tile.piece.subtype === 'pyre') extra += 2;
       if (tile.piece.subtype === 'pool') extra += 3;
     }
@@ -3238,7 +3308,7 @@
   function aiEndTurnGlory(state, seat) {
     const ledger = ledgerGloryGain(state, seat);
     const hoard = state.players[seat]?.factionId === 'dragon' ? hoardGemsReady(state, seat) : 0;
-    let score = 1.2 + ledger * 2.1 + hoard * 2.4;
+    let score = 1.2 + ledger * 2.1 + hoard * 3;
     const need = aiGloryStillNeeded(state, seat);
     if (need <= 4) score += 3.5;
     if (ledger + hoard >= need && need > 0) score += 6;
@@ -3366,11 +3436,17 @@
       score = 1.5 + (tile ? aiTileGloryValue(state, seat, tile) : 0)
         + aiLedgerBumpFromAction(state, seat, action) * 3.8
         - musterApCost(state, seat, tile) * 0.35;
+      if (fid === 'goblin' && goblinWarrenCount(state, seat) < 3) {
+        score -= (3 - goblinWarrenCount(state, seat)) * 2.2;
+      }
     } else if (t === 'build') {
       const tile = state.tiles[action.tileId];
       let v = 2.5 + (tile ? aiTileGloryValue(state, seat, tile) : 0) + aiLedgerBumpFromAction(state, seat, action) * 4;
       if (fid === 'elf') v += 3;
-      if (fid === 'dragon') v += 3.5;
+      if (fid === 'dragon') v += 4.5;
+      if (fid === 'goblin' && tile?.terrain === 'wild') {
+        v += warrenSpawnSlotCount(state, tile) * 2.5 + (goblinWarrenCount(state, seat) < 3 ? 5 : 0);
+      }
       if (fid === 'kraken') v += 3.5;
       const buildAp = buildApCost(STRUCTURE_BY_FACTION[fid]);
       score = v - buildAp * 0.4;
@@ -3396,6 +3472,7 @@
           score += 2;
         });
       }
+      score += aiImmediateGlory(state, seat, action) * 0.85;
       score -= AP_COST.flame_sweep * 0.35;
     } else if (t === 'smash') {
       score = aiScoreCertainStrike(state, seat, state.tiles[action.toId], state.freeSmash ? 0 : AP_COST.smash);
@@ -3644,6 +3721,11 @@
     const stackUrg = aiLedgerStackUrgency(state, seat);
     const endMargin = stackUrg > 3 ? 1.1 : stackUrg > 1 ? 0.55 : 0.35;
     if (best.t !== 'endTurn' && state.apLeft <= 1 && stackUrg <= 1 && endScore >= bestScore + endMargin) return endAct;
+    if (playerFactionId(state, seat) === 'dragon') {
+      const gems = hoardGemsReady(state, seat);
+      if (gems >= 4 && endScore >= bestScore - 0.35) return endAct;
+      if (gems >= 6 && endScore >= bestScore + 0.5) return endAct;
+    }
     return best;
   }
 
