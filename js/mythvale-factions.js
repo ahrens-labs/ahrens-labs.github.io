@@ -74,7 +74,7 @@
       icon: '👺',
       color: '#6c8d3b',
       tagline: 'Spill from warrens and overrun the wild hexes in a mob.',
-      scoring: `Reach ${GLORY_GOALS.goblin} Glory. End turn: +1 Ledger Glory per 5 warriors on the map (warriors and Heralds). Raid scavenges Wood and snatches border hexes — no Glory.`,
+      scoring: `Reach ${GLORY_GOALS.goblin} Glory. End turn: +1 Ledger Glory per 5 warriors on the map. Raid scavenges Wood and snatches border hexes — no Glory.`,
       turn: 'Each Warren spawns on an adjacent land hex at dawn · Spend 5 AP mustering and raiding · End turn pays +1 per 5 warriors you field.',
       actions: ['march', 'muster', 'build_warren', 'mob_shift', 'raid'],
       unique: [

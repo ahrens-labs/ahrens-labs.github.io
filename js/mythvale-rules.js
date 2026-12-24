@@ -29,11 +29,11 @@
         },
         {
           title: 'Pieces',
-          body: 'Each hex holds at most one piece: a warrior, a Herald (Unicorn power piece), or a structure (Hoard, Warren, Outpost, etc.). Warriors and Heralds are movers; structures stay put until destroyed.',
+          body: 'Each hex holds at most one piece: usually a warrior, or a structure (Hoard, Warren, Outpost, etc.). Warriors are your movers; structures stay put until destroyed. Only Unicorns can crown a Herald (see their detailed entry below).',
         },
         {
           title: 'Territory paint',
-          body: 'Any hex with your warrior, Herald, or structure is always yours (solid border in your color). Movers and structures also nominate adjacent empty hexes — one step only — when no rival warrior or structure touches that empty hex. If two rivals both qualify, the hex stays neutral (dashed) until only one side can reach it. March and muster refresh borders immediately.',
+          body: 'Any hex with your warrior or structure is always yours (solid border in your color). Warriors and structures also nominate adjacent empty hexes — one step only — when no rival warrior or structure touches that empty hex. If two rivals both qualify, the hex stays neutral (dashed) until only one side can reach it. March and muster refresh borders immediately.',
         },
       ],
     },
@@ -46,7 +46,7 @@
         },
         {
           title: 'Return to the field',
-          body: 'If you have no warriors or Heralds on the map after Omen, you must place one warrior for free before Deeds: any empty hex you own, any neutral land hex, or any empty hex beside your structure (Kraken may use tentacle water).',
+          body: 'If you have no warriors on the map after Omen, you must place one warrior for free before Deeds: any empty hex you own, any neutral land hex, or any empty hex beside your structure (Kraken may use tentacle water).',
         },
         {
           title: 'Deeds — spend AP',
@@ -67,7 +67,7 @@
         },
         {
           title: 'Muster (from 2 AP)',
-          body: 'Recruit on an empty hex you own that touches your warrior, Herald, or structure (not water). Base 2 AP; +1 AP on mountain or wild (Goblins ignore wild). New warriors claim safe neighboring empties right away.',
+          body: 'Recruit on an empty hex you own that touches your warrior or structure (not water). Base 2 AP; +1 AP on mountain or wild (Goblins ignore wild). New warriors claim safe neighboring empties right away.',
         },
         {
           title: 'Build',
@@ -75,7 +75,7 @@
         },
         {
           title: 'Gather (1 AP each)',
-          body: 'Tap Chop, Quarry, or Prospect, then a highlighted hex where your warrior stands (Heralds and structures cannot gather). Each hex pays at most once per turn. Wood: forest you own (Goblins: wild). Stone: mountain you own. Gold: sparkle meadows, coast, pass, summit, Phoenix ash on your warrior’s hex, or mountain beside a Dragon Hoard.',
+          body: 'Tap Chop, Quarry, or Prospect, then a highlighted hex where your warrior stands (structures cannot gather). Each hex pays at most once per turn. Wood: forest you own (Goblins: wild). Stone: mountain you own. Gold: sparkle meadows, coast, pass, summit, Phoenix ash on your warrior’s hex, or mountain beside a Dragon Hoard.',
         },
         {
           title: 'Playing cards',
@@ -88,7 +88,7 @@
       sections: [
         {
           title: 'Starting a battle (1 AP)',
-          body: 'Your warrior must stand on a hex adjacent to the target. Warrior clash: each side rolls d6, +1 per friendly warrior or Herald on any of the six hexes around either fighter (fighters themselves do not count). Mountains +1 to defender; Elves +1 in forest. Higher total wins; defender wins ties.',
+          body: 'Your warrior must stand on a hex adjacent to the target. Warrior clash: each side rolls d6, +1 per friendly warrior on any of the six hexes around either fighter (the two fighters themselves do not count). Mountains +1 to defender; Elves +1 in forest. Higher total wins; defender wins ties.',
         },
         {
           title: 'Assaulting structures',
@@ -109,7 +109,7 @@
         },
         {
           title: 'Ledger by people (end turn)',
-          body: 'Dragon: bank each gem on your Hoards (+1 Glory per gem). Unicorn: +1 per blessed forest hex you own. Elf: +1 per Outpost. Goblin: +1 per every 5 warriors and Heralds on the map. Phoenix: +1 per pair of fallen-Ash markers from your warriors (not card Ash). Griffin: +2 per summit hex you occupy. Kraken: +1 per water hex with your tentacle and your paint. Fairy: +1 per 8 hexes you own. Troll: +2 per mountain pass in your territory. Sphinx: +1 per Obelisk. See the detailed people section below for powers and timings.',
+          body: 'Dragon: bank each gem on your Hoards (+1 Glory per gem). Unicorn: +1 per blessed forest hex you own. Elf: +1 per Outpost. Goblin: +1 per every 5 warriors on the map. Phoenix: +1 per pair of fallen-Ash markers from your warriors (not card Ash). Griffin: +2 per summit hex you occupy. Kraken: +1 per water hex with your tentacle and your paint. Fairy: +1 per 8 hexes you own. Troll: +2 per mountain pass in your territory. Sphinx: +1 per Obelisk. See the detailed people section below for powers and timings.',
         },
         {
           title: 'Dawn gifts (Omen)',
@@ -178,7 +178,7 @@
       opening: 'Warrens spill goblins; horde size pays Ledger; raids feed Wood and borders.',
       structure: 'Warren — empty wild hex you own. Build: 2 AP + 2 Wood + 1 Gold.',
       dawn: 'Each Warren places one warrior on an adjacent empty land hex (not water). If no neighbor is free, that Warren spawns nothing.',
-      ledger: '+1 Glory per 5 warriors and Heralds on the map at end turn (10 goblins = +2).',
+      ledger: '+1 Glory per 5 warriors on the map at end turn (10 goblins = +2).',
       instant: 'Raids and routine camps do not award Glory.',
       powers: [
         'Mob Shift (2 AP): pick a hex with your goblins; each warrior there moves one hex in the direction you choose (legal moves; fights can stop the mob).',

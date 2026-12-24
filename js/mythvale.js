@@ -1349,7 +1349,7 @@
       steps: [
         { key: 'omen', title: 'Warren churn', lead: 'Each Warren spawns on an adjacent land hex if one is empty; otherwise it waits.' },
         { key: 'act', title: 'Mob & raid (5 AP)', lead: 'Muster, mob shift, raid wilds for Wood + border grabs.' },
-        { key: 'ledger', title: 'End turn', lead: '+1 Glory per 5 warriors (and Heralds) on the map.' },
+        { key: 'ledger', title: 'End turn', lead: '+1 Glory per 5 warriors on the map.' },
       ],
     },
     phoenix: {
@@ -2360,7 +2360,7 @@
       if (ui.fromId != null) return 'Dashed <b>red</b> rings = foes you can fight (1 AP). Tap one or tap your warrior again to deselect.';
       return '<b>Battle</b>: <b>purple rings</b> = your warriors that can fight — tap one (white ring), then a <b>red dashed</b> foe.';
     }
-    if (ui.tool === 'muster') return 'Muster <b>(2 AP, or 3 on mountain/wild)</b>: recruit on a highlighted <b>owned</b> empty hex beside your warrior, Herald, or structure. Goblins ignore the wild +1. Safe empty neighbors claim border right away.';
+    if (ui.tool === 'muster') return 'Muster <b>(2 AP, or 3 on mountain/wild)</b>: recruit on a highlighted <b>owned</b> empty hex beside your warrior or structure. Goblins ignore the wild +1. Safe empty neighbors claim border right away.';
     if (ui.tool === 'build') {
       const bc = buildCostCue(s.players[seat]?.factionId);
       return `Build: <b>amber rings</b> = hexes your people may build on (terrain rules). Your structure costs <b>${bc}</b>. See Rules.`;
