@@ -776,9 +776,15 @@
     )).length;
   }
 
-  /** +N Glory when an Outpost is placed, where N = Outposts on the map after the build (rebuilds after losses use current count). */
+  /** +N Glory when an Outpost is placed: N = tier from map count after build (1–2 Outposts → 1, 3–4 → 2, 5–6 → 3, …). */
+  function elfOutpostGloryTier(outpostCountOnMap) {
+    const n = outpostCountOnMap | 0;
+    if (n <= 0) return 0;
+    return Math.ceil(n / 2);
+  }
+
   function elfGloryOnOutpostBuilt(state, seat) {
-    return elfOutpostCount(state, seat);
+    return elfOutpostGloryTier(elfOutpostCount(state, seat));
   }
 
   function coastal(tile, state) {
@@ -2426,7 +2432,8 @@
         if (fid === 'unicorn' && subtype === 'sanctum') applySanctumBlessings(state, seat, tile);
         if (fid === 'elf' && subtype === 'outpost') {
           const g = elfGloryOnOutpostBuilt(state, seat);
-          if (g > 0) awardGlory(state, seat, g, `Outpost built (+${g} Glory — ${g} on the map).`);
+          const n = elfOutpostCount(state, seat);
+          if (g > 0) awardGlory(state, seat, g, `Outpost built (+${g} Glory — ${n} on the map, tier ${g}).`);
         }
         markPasses(state);
         afterBoardChange(state);
@@ -3424,7 +3431,7 @@
       const opPush = stack < 2 ? 10 : stack < 5 ? 8 : stack < 9 ? 6 : 4;
       const outposts = elfOutpostCount(state, seat);
       if (t === 'build' && tile?.terrain === 'forest') {
-        b += opPush + (elfOutpostCount(state, seat) + 1) * 1.75;
+        b += opPush + elfOutpostGloryTier(elfOutpostCount(state, seat) + 1) * 3.5;
       }
       if (t === 'arrow_shot') {
         const from = state.tiles[action.fromId];
@@ -3538,7 +3545,7 @@
       return goblinGloryOnWarrenBuilt(goblinWarrenCount(state, seat) + 1);
     }
     if (t === 'build' && fid === 'elf' && tile && emptyHex(tile) && tile.terrain === 'forest') {
-      return elfOutpostCount(state, seat) + 1;
+      return elfOutpostGloryTier(elfOutpostCount(state, seat) + 1);
     }
     if (t === 'build' && fid === 'sphinx' && tile && emptyHex(tile) && tile.terrain === 'wild') return 1;
     if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing && tile.terrain === 'forest') {
