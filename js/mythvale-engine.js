@@ -471,6 +471,46 @@
     return { wood: 0, stone: 0, gold: 0 };
   }
 
+  /** Hex could pay a gather if a warrior stood here (ignores current occupant). */
+  function tileGatherResourceAvailable(state, seat, tile, gatherType) {
+    if (!tile || hexGatherUsedThisTurn(state, seat, tile)) return false;
+    const fid = state.players[seat].factionId;
+    if (gatherType === 'gather_wood') {
+      if (tile.terrain === 'forest' && tile.owner === seat) return true;
+      if (fid === 'goblin' && tile.terrain === 'wild' && tile.owner === seat) return true;
+      return false;
+    }
+    if (gatherType === 'gather_stone') return tile.terrain === 'mountain' && tile.owner === seat;
+    if (gatherType === 'gather_gold') {
+      if (tile.markers?.sparkle && tile.owner === seat) return true;
+      if (tile.markers?.pass && tile.owner === seat) return true;
+      if (tile.summit && tile.owner === seat) return true;
+      if (tile.markers?.ash && tile.owner === seat && fid === 'phoenix') return true;
+      if (coastal(tile, state)) return true;
+      if (fid === 'dragon' && hoardAdjacent(state, seat, tile)) return true;
+      return false;
+    }
+    return false;
+  }
+
+  function aiBestGatherValueAtTile(state, seat, tile) {
+    let best = 0;
+    GATHER_TYPES.forEach((gt) => {
+      if (!tileGatherResourceAvailable(state, seat, tile, gt)) return;
+      const got = previewGatherYield(state, seat, tile, gt);
+      const v = aiMarginalResourceUtility(state, seat, got) + aiGatherPlanBonus(state, seat, got) + 1.25;
+      if (v > best) best = v;
+    });
+    return best;
+  }
+
+  function aiHasLegalGatherNow(state, seat) {
+    if ((state.apLeft | 0) < AP_COST.gather_wood) return false;
+    return state.tiles.some((t) => (
+      warriorOnTile(t, seat) && GATHER_TYPES.some((gt) => legal(state, seat, { t: gt, tileId: t.id }))
+    ));
+  }
+
   function formatGatherYieldBrief(got) {
     const parts = [];
     if (got.wood) parts.push(`+${got.wood} Wood`);
@@ -1161,13 +1201,63 @@
     const { fromId, toId } = step;
     if (u.edges.some((e) => e.fromId === toId && e.toId === fromId)) pen -= 32;
     if (toId === u.startId && fromId !== u.startId) pen -= 14;
-    if (u.visited.has(toId)) pen -= 18;
+    if (u.visited.has(toId)) pen -= 22;
     const to = state.tiles[toId];
     const from = state.tiles[fromId];
     if (to && from && emptyHex(to) && to.owner === seat && emptyHex(from) && from.owner === seat && u.visited.has(toId)) {
-      pen -= 6;
+      pen -= 8;
     }
     return pen;
+  }
+
+  function aiLowValueMarchPenalty(state, seat, action) {
+    if (action.t !== 'march') return 0;
+    const to = state.tiles[action.toId];
+    if (!to || (to.piece && to.piece.seat !== seat)) return 0;
+    const gatherVal = aiBestGatherValueAtTile(state, seat, to);
+    const tileVal = aiTileGloryValue(state, seat, to);
+    if (gatherVal >= 0.4 || tileVal >= 2.8) return 0;
+    if (emptyHex(to) && to.owner === seat) return -5.5;
+    return -2.5;
+  }
+
+  function aiApRemainderBonus(state, seat, action) {
+    const ap = state.apLeft | 0;
+    if (ap <= 0) return 0;
+    const t = action.t;
+    if (t === 'gather_wood' || t === 'gather_stone' || t === 'gather_gold') {
+      return 1.6 + Math.min(ap, 5) * 0.65;
+    }
+    if (t === 'march') {
+      const to = state.tiles[action.toId];
+      const gatherVal = to ? aiBestGatherValueAtTile(state, seat, to) : 0;
+      const marchCost = marchApCost(state, seat, action.fromId, action.toId);
+      if (gatherVal > 0 && ap >= marchCost + AP_COST.gather_wood) {
+        return gatherVal * 0.85 + 0.8;
+      }
+    }
+    return 0;
+  }
+
+  function aiPickFallbackSpend(state, seat, acts, reject) {
+    let best = null;
+    let bestScore = -Infinity;
+    const tryActs = (pred) => {
+      acts.forEach((a) => {
+        if (a.t === 'endTurn' || a === reject || (pred && !pred(a))) return;
+        const s = aiScoreAction(state, seat, a) + aiFutilityPenalty(state, seat, a) + aiActionTieBreak(state, a);
+        if (s > bestScore) {
+          bestScore = s;
+          best = a;
+        }
+      });
+    };
+    tryActs((a) => a.t === 'gather_wood' || a.t === 'gather_stone' || a.t === 'gather_gold');
+    if (bestScore > -8) return best;
+    best = null;
+    bestScore = -Infinity;
+    tryActs(null);
+    return bestScore > -16 ? best : null;
   }
 
   function aiActionTieBreak(state, action) {
@@ -3314,11 +3404,14 @@
     if (ledger + hoard >= need && need > 0) score += 6;
     score += aiFactionPlaybookBonus(state, seat, { t: 'endTurn' });
     const waste = Math.max(0, state.apLeft);
-    if (waste > 0) score -= waste * (need <= 5 ? 0.75 : 0.45);
+    if (waste > 0) {
+      score -= waste * (need <= 5 ? 2.9 : 2.2);
+      if (aiHasLegalGatherNow(state, seat)) score -= waste * 1.2;
+    }
     const stackUrg = aiLedgerStackUrgency(state, seat);
     if (stackUrg > 0) {
       score -= Math.min(14, stackUrg * 0.65);
-      if (waste > 0) score -= waste * 0.28;
+      if (waste > 0) score -= waste * 0.35;
     }
     return score;
   }
@@ -3421,7 +3514,8 @@
     else if (t === 'gather_wood' || t === 'gather_stone' || t === 'gather_gold') {
       const tile = state.tiles[action.tileId];
       const got = previewGatherYield(state, seat, tile, t);
-      score = aiMarginalResourceUtility(state, seat, got) - 0.5 + aiGatherPlanBonus(state, seat, got);
+      score = aiMarginalResourceUtility(state, seat, got) - 0.5 + aiGatherPlanBonus(state, seat, got)
+        + aiApRemainderBonus(state, seat, action);
     } else if (t === 'battle') {
       score = aiScoreBattleAction(state, seat, action.fromId, action.toId);
     } else if (t === 'march') {
@@ -3430,7 +3524,8 @@
       let v = to ? aiTileGloryValue(state, seat, to) * 1.15 : 0;
       v += aiLedgerBumpFromAction(state, seat, action) * 4.2;
       if (fid === 'goblin' && to?.terrain === 'wild') v += 2;
-      score = v - cost * 0.55;
+      if (to && emptyHex(to)) v += aiBestGatherValueAtTile(state, seat, to) * 1.1;
+      score = v - cost * 0.55 + aiApRemainderBonus(state, seat, action);
     } else if (t === 'muster') {
       const tile = state.tiles[action.tileId];
       score = 1.5 + (tile ? aiTileGloryValue(state, seat, tile) : 0)
@@ -3524,6 +3619,7 @@
       score += aiOpponentDenyScore(state, seat, { t: 'march', fromId: state.pendingBattle?.fromId, toId: state.pendingBattle?.toId });
     }
     if (score > -90 && t !== 'endTurn') score += aiSpendApWithoutPlanPenalty(state, seat, action);
+    if (score > -90 && t === 'march') score += aiLowValueMarchPenalty(state, seat, action);
     if (score > -90 && t !== 'endTurn') score += aiFutilityPenalty(state, seat, action);
     if (score > -90 && t !== 'endTurn') score += aiFactionPlaybookBonus(state, seat, action);
     if (score > -90 && t !== 'endTurn') score = aiApplyGloryLens(state, seat, action, score);
@@ -3703,28 +3799,50 @@
     const acts = aiCollectActions(state, seat);
     const endAct = acts.find((a) => a.t === 'endTurn') || { t: 'endTurn' };
     const endScore = aiScoreAction(state, seat, endAct);
+    const apLeft = state.apLeft | 0;
     let best = endAct;
     let bestScore = endScore;
+    let bestSpend = null;
+    let bestSpendScore = -Infinity;
     acts.forEach((a) => {
       if (a.t === 'endTurn') return;
       let score = aiScoreAction(state, seat, a);
       score += aiActionTieBreak(state, a);
+      if (score > bestSpendScore) {
+        bestSpendScore = score;
+        bestSpend = a;
+      }
       if (score > bestScore) {
         bestScore = score;
         best = a;
       }
     });
-    if (best.t !== 'endTurn' && aiFutilityPenalty(state, seat, best) <= -22 && endScore >= bestScore - 1.5) {
-      return endAct;
+    if (best.t !== 'endTurn' && aiFutilityPenalty(state, seat, best) <= -22) {
+      const alt = aiPickFallbackSpend(state, seat, acts, best);
+      if (alt) {
+        best = alt;
+        bestScore = aiScoreAction(state, seat, alt) + aiFutilityPenalty(state, seat, alt);
+      } else if (endScore >= bestScore - 1.5 && apLeft <= 0) {
+        return endAct;
+      }
     }
     if (best.t !== 'endTurn' && state.apLeft <= 0) return endAct;
-    const stackUrg = aiLedgerStackUrgency(state, seat);
-    const endMargin = stackUrg > 3 ? 1.1 : stackUrg > 1 ? 0.55 : 0.35;
-    if (best.t !== 'endTurn' && state.apLeft <= 1 && stackUrg <= 1 && endScore >= bestScore + endMargin) return endAct;
+    if (apLeft > 0 && bestSpend) {
+      const fid = playerFactionId(state, seat);
+      const gems = fid === 'dragon' ? hoardGemsReady(state, seat) : 0;
+      const dragonBank = gems >= 6 && endScore >= bestSpendScore + 0.25;
+      const mustUseAp = bestSpendScore > -14 && !dragonBank;
+      if (mustUseAp && best.t === 'endTurn') best = bestSpend;
+      if (mustUseAp && best.t === 'endTurn') {
+        const gatherAlt = aiPickFallbackSpend(state, seat, acts, null);
+        if (gatherAlt) best = gatherAlt;
+      }
+      if (mustUseAp && best.t === 'endTurn') best = bestSpend;
+    }
     if (playerFactionId(state, seat) === 'dragon') {
       const gems = hoardGemsReady(state, seat);
-      if (gems >= 4 && endScore >= bestScore - 0.35) return endAct;
-      if (gems >= 6 && endScore >= bestScore + 0.5) return endAct;
+      if (apLeft > 0 && gems >= 6 && endScore >= bestSpendScore + 1) return endAct;
+      if (apLeft <= 0 && gems >= 4 && endScore >= bestScore - 0.35) return endAct;
     }
     return best;
   }
