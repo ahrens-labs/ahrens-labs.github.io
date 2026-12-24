@@ -32,7 +32,7 @@
 
   const TERRAINS = ['plains', 'forest', 'mountain', 'water', 'wild'];
   /** Relative frequency: plains > forest > mountain > water (wild = scarce ruins/bogs). */
-  const TERRAIN_WEIGHT = { plains: 10, forest: 6, mountain: 3, wild: 2, water: 1 };
+  const TERRAIN_WEIGHT = { plains: 8, forest: 6, mountain: 5, wild: 2, water: 1 };
   const LEGACY_TERRAIN = { grove: 'forest', ruins: 'wild', swamp: 'wild' };
   /** Movement / rules blurbs for UI */
   const TERRAIN_RULES = {
