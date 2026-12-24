@@ -3252,7 +3252,33 @@
       if (t === 'muster' && tile?.terrain === 'water') b += 2;
     } else if (fid === 'elf') {
       const opPush = stack < 2 ? 10 : stack < 5 ? 8 : stack < 9 ? 6 : 4;
+      const outposts = elfOutpostCount(state, seat);
       if (t === 'build' && tile?.terrain === 'forest') b += opPush;
+      if (t === 'arrow_shot') {
+        const from = state.tiles[action.fromId];
+        const freeArrow = !!state.players[seat].factionState?.freeArrow;
+        if (from && canElfArrowFrom(state, seat, from)) {
+          b += 14 + press * 3;
+          if (freeArrow) b += 11;
+          if (outposts >= 2) b += 2;
+        } else b -= 10;
+      }
+      if (t === 'march') {
+        const from = state.tiles[action.fromId];
+        if (to && emptyHex(to) && outpostAdjacent(state, seat, to)) {
+          b += 5 + elfArrowSnipeValueFromHex(state, seat, to) * 0.55;
+        }
+        if (from && canElfArrowFrom(state, seat, from) && to?.piece?.kind === 'warrior' && to.piece.seat !== seat
+          && axialDist(from, to) === 2) {
+          b -= 4;
+        }
+      }
+      if (t === 'muster' && tile && emptyHex(tile) && outpostAdjacent(state, seat, tile)) {
+        b += 7 + elfArrowSnipeValueFromHex(state, seat, tile) * 0.45;
+      }
+      if (t === 'endTurn' && state.players[seat].factionState?.freeArrow && elfHasLegalArrowShot(state, seat)) {
+        b -= 14;
+      }
       const plan = aiBestPendingBuild(state, seat);
       if (plan && !plan.canBuildNow && plan.gapTotal > 0) {
         if (t === 'gather_wood' && plan.gap.wood > 0) b += 7 + plan.stackUrg;
@@ -3728,6 +3754,10 @@
     if (playerFactionId(state, seat) === 'goblin' && ledger > 0) score += ledger * 2.8;
     if (need <= 4) score += 3.5;
     if (ledger + hoard >= need && need > 0) score += 6;
+    if (playerFactionId(state, seat) === 'elf') {
+      if (state.players[seat].factionState?.freeArrow && elfHasLegalArrowShot(state, seat)) score -= 16;
+      else if (elfHasLegalArrowShot(state, seat) && state.apLeft > 0) score -= state.apLeft * 1.8;
+    }
     score += aiFactionPlaybookBonus(state, seat, { t: 'endTurn' });
     const waste = Math.max(0, state.apLeft);
     if (waste > 0) {
@@ -3855,6 +3885,9 @@
       let v = to ? aiTileGloryValue(state, seat, to) * 1.15 : 0;
       v += aiLedgerBumpFromAction(state, seat, action) * 4.2;
       if (fid === 'goblin' && to?.terrain === 'wild') v += 3.5;
+      if (fid === 'elf' && to && emptyHex(to) && outpostAdjacent(state, seat, to)) {
+        v += 5 + elfArrowSnipeValueFromHex(state, seat, to) * 0.72;
+      }
       if (to && emptyHex(to)) v += aiBestGatherValueAtTile(state, seat, to) * 1.1;
       score = v - cost * 0.55 + aiApRemainderBonus(state, seat, action);
     } else if (t === 'muster') {
@@ -3863,6 +3896,9 @@
       score = 1.5 + (tile ? aiTileGloryValue(state, seat, tile) : 0)
         + ledgerBump * 5.5
         - musterApCost(state, seat, tile) * 0.35;
+      if (fid === 'elf' && tile && emptyHex(tile) && outpostAdjacent(state, seat, tile)) {
+        score += 6 + elfArrowSnipeValueFromHex(state, seat, tile) * 0.65;
+      }
       if (fid === 'goblin') {
         const warrens = goblinWarrenCount(state, seat);
         const horde = warriorCount(state, seat);
@@ -3931,7 +3967,15 @@
         score = 2 + (to ? aiTileGloryValue(state, seat, to) * 1.25 : 0) - AP_COST.gleam_rush * 0.35;
       }
     } else if (t === 'arrow_shot') {
-      score = aiScoreCertainStrike(state, seat, state.tiles[action.toId], p.factionState?.freeArrow ? 0 : AP_COST.arrow_shot);
+      const apCost = p.factionState?.freeArrow ? 0 : AP_COST.arrow_shot;
+      score = aiScoreCertainStrike(state, seat, state.tiles[action.toId], apCost);
+      if (fid === 'elf') {
+        const from = state.tiles[action.fromId];
+        if (from && canElfArrowFrom(state, seat, from)) {
+          score += 8 + (p.factionState?.freeArrow ? 12 : 0);
+          score += Math.min(6, elfOutpostCount(state, seat) * 1.5);
+        } else score -= 25;
+      }
     } else if (t === 'soar' || t === 'pixie_lift' || t === 'peak_flight') {
       const to = state.tiles[action.toId];
       if (to?.piece?.kind === 'warrior' && to.piece.seat !== seat) {
@@ -4089,11 +4133,10 @@
     }
     if (fid === 'elf') {
       for (const from of state.tiles) {
-        if (!from.piece || from.piece.seat !== seat) continue;
+        if (!canElfArrowFrom(state, seat, from)) continue;
         for (const dest of state.tiles) {
-          if (axialDist(from, dest) === 2) {
-            aiPushLegal(acts, state, seat, { t: 'arrow_shot', fromId: from.id, toId: dest.id });
-          }
+          if (axialDist(from, dest) !== 2) continue;
+          aiPushLegal(acts, state, seat, { t: 'arrow_shot', fromId: from.id, toId: dest.id });
         }
       }
     }
