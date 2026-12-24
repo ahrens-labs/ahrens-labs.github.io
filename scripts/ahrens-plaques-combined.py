@@ -17,7 +17,7 @@ sys.path.insert(0, str(SCRIPTS))
 from plaque_common import (  # noqa: E402
     OUT_DIR,
     PLAQUE_W,
-    append_scene,
+    add_plaque_assembly,
     export_plaque_3mf,
 )
 
@@ -48,10 +48,13 @@ def build_combined_scene() -> tuple[trimesh.Scene, dict[str, int]]:
 
     scene = trimesh.Scene()
     extruders: dict[str, int] = {}
-    extruders.update(append_scene(scene, mv_scene, (0.0, 0.0, 0.0), "Mythvale", mv_ext, MYTHVALE_EXT))
-    dx = PLAQUE_W + GAP_MM
     extruders.update(
-        append_scene(scene, vc_scene, (dx, 0.0, 0.0), "Varsity", vc_ext, VARSITY_EXT)
+        add_plaque_assembly(scene, mv_scene, "Mythvale", np.eye(4), mv_ext, MYTHVALE_EXT)
+    )
+    dx = PLAQUE_W + GAP_MM
+    varsity_xform = trimesh.transformations.translation_matrix([dx, 0.0, 0.0])
+    extruders.update(
+        add_plaque_assembly(scene, vc_scene, "Varsity", varsity_xform, vc_ext, VARSITY_EXT)
     )
     return scene, extruders
 

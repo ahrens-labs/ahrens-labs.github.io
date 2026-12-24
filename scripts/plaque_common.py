@@ -24,6 +24,11 @@ FRAME_INSET_MM = 2.6
 FRAME_RELIEF = 0.55
 MARGIN = 6.0
 RELIEF_TEXT = 0.68
+MIN_LETTER_RELIEF_MM = 0.04
+
+
+def text_relief_height(scale: float = 1.0) -> float:
+    return max(RELIEF_TEXT * scale, MIN_LETTER_RELIEF_MM)
 
 
 def key_dark_background(rgba: Image.Image, thresh: float = 72.0) -> Image.Image:
@@ -89,7 +94,7 @@ def relief_boxes(
     arr = np.array(gray, dtype=np.float32)
     h_px, w_px = arr.shape
     boxes = []
-    h = max(height, pix * 0.4)
+    h = max(height, pix * 0.4, MIN_LETTER_RELIEF_MM)
     for j in range(h_px):
         for i in range(w_px):
             if arr[j, i] < 20:
@@ -215,7 +220,7 @@ def add_oriented_text(
         tx,
         PLAQUE_H - FRAME_BORDER_MM - MARGIN - th * PIX,
         THICK,
-        RELIEF_TEXT,
+        text_relief_height(),
         flip_y=True,
     )
     if len(title_m.vertices):
@@ -225,7 +230,7 @@ def add_oriented_text(
     url_im = fit_image(raster_text(url, url_size), inner_w, 10.0)
     uw, uh = url_im.size
     ux = (PLAQUE_W - uw * PIX) / 2
-    url_m = relief_boxes(url_im, ux, MARGIN, 0.0, RELIEF_TEXT * 0.9, flip_y=True)
+    url_m = relief_boxes(url_im, ux, MARGIN, 0.0, text_relief_height(0.9), flip_y=True)
     mirror_mesh_x(url_m)
     if len(url_m.vertices):
         scene.add_geometry(url_m, geom_name="URL")
@@ -263,6 +268,28 @@ def append_scene(
         dest.add_geometry(mesh, geom_name=new_name)
         ext = src_extruders.get(geom_name, 1)
         merged[new_name] = remap.get(ext, ext)
+    return merged
+
+
+def add_plaque_assembly(
+    dest: trimesh.Scene,
+    src: trimesh.Scene,
+    assembly_name: str,
+    transform: np.ndarray,
+    src_extruders: dict[str, int],
+    extruder_remap: dict[int, int] | None = None,
+) -> dict[str, int]:
+    """Add one plaque as a named assembly (single movable object in Bambu Studio)."""
+    remap = extruder_remap or {}
+    dest.graph.update(frame_to=assembly_name, matrix=transform)
+    merged: dict[str, int] = {}
+    for node in src.graph.nodes_geometry:
+        _transform, geom_name = src.graph[node]
+        mesh = src.geometry[geom_name].copy()
+        leaf_name = f"{assembly_name}_{geom_name}"
+        dest.add_geometry(mesh, geom_name=leaf_name, parent_node_name=assembly_name)
+        ext = src_extruders.get(geom_name, 1)
+        merged[leaf_name] = remap.get(ext, ext)
     return merged
 
 
