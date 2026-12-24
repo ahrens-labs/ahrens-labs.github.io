@@ -674,6 +674,37 @@
     return outpostAdjacent(state, seat, fromTile);
   }
 
+  /** Best deny weight among enemy warriors two hexes from this hex (if shooter stood here by an Outpost). */
+  function elfArrowSnipeValueFromHex(state, seat, shooterHex) {
+    if (!shooterHex || !outpostAdjacent(state, seat, shooterHex)) return 0;
+    let best = 0;
+    state.tiles.forEach((t) => {
+      if (axialDist(shooterHex, t) !== 2) return;
+      if (t.piece?.kind !== 'warrior' || t.piece.seat === seat) return;
+      best = Math.max(best, aiOpponentPieceDeny(state, seat, t));
+    });
+    return best;
+  }
+
+  function elfHasLegalArrowShot(state, seat) {
+    if (playerFactionId(state, seat) !== 'elf') return false;
+    for (const from of state.tiles) {
+      if (!canElfArrowFrom(state, seat, from)) continue;
+      for (const dest of state.tiles) {
+        if (axialDist(from, dest) !== 2) continue;
+        if (dest.piece?.kind !== 'warrior' || dest.piece.seat === seat) continue;
+        if (legal(state, seat, { t: 'arrow_shot', fromId: from.id, toId: dest.id })) return true;
+      }
+    }
+    return false;
+  }
+
+  function elfOutpostCount(state, seat) {
+    return state.tiles.filter((t) => (
+      t.piece?.kind === 'structure' && t.piece.subtype === 'outpost' && t.piece.seat === seat
+    )).length;
+  }
+
   function coastal(tile, state) {
     return neighbors(tile).some((n) => {
       const t = tileAt(state, n.q, n.r);
