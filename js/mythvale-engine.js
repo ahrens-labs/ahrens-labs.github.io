@@ -2862,15 +2862,12 @@
     if (t === 'crown_herald' && fid === 'unicorn' && tile?.markers?.blessing && tile?.terrain === 'forest') {
       return unicornHeraldOnBlessed(state, seat) ? 0 : 2;
     }
-    if (t === 'build' && fid === 'elf' && tile && emptyHex(tile) && tile.terrain === 'forest') return 1;
-    if (t === 'build' && fid === 'sphinx' && tile && emptyHex(tile) && tile.terrain === 'wild') return 1;
     if (t === 'build' && fid === 'dragon' && tile && emptyHex(tile) && tile.terrain === 'mountain') return 1;
     if (t === 'build' && fid === 'goblin' && tile && emptyHex(tile) && tile.terrain === 'wild') {
-      const immediate = goblinGloryOnWarrenBuilt(goblinWarrenCount(state, seat) + 1);
       const slots = warrenSpawnSlotCount(state, tile);
-      if (slots <= 0) return immediate;
+      if (slots <= 0) return 0;
       const dawns = 2;
-      return immediate + goblinHordeBump(Math.min(slots * dawns, 18));
+      return goblinHordeBump(Math.min(slots * dawns, 18));
     }
     if (t === 'raid' && fid === 'goblin') return 0;
 
@@ -2989,13 +2986,17 @@
     }
     if (fid === 'goblin') {
       const need = aiGloryStillNeeded(state, seat);
-      const warrenGoal = Math.min(8, Math.max(4, 3 + Math.ceil(need / 3)));
-      const warrenGap = Math.max(0, warrenGoal - goblinWarrenCount(state, seat));
+      const warrens = goblinWarrenCount(state, seat);
+      const warrenGoal = Math.min(8, Math.max(3, 2 + Math.ceil(need / 2.75)));
+      const warrenGap = Math.max(0, warrenGoal - warrens);
       const horde = warriorCount(state, seat);
       const toNext = goblinWarriorsUntilNextLedgerGlory(horde);
       const nearLedger = toNext <= 4 ? (5 - toNext) * 1.75 : 0;
       const spawnCap = goblinDawnSpawnCapacity(state, seat);
-      return base + warrenGap * 4 + nearLedger + spawnCap * 0.22;
+      let warrenUrg = warrenGap * (warrens < 3 ? 6.5 : 4);
+      if (warrens === 2) warrenUrg += 11;
+      else if (warrens < 2 && need > 0) warrenUrg += 6;
+      return base + warrenUrg + nearLedger + spawnCap * 0.22;
     }
     if (fid === 'unicorn') {
       let u = base;
@@ -3016,7 +3017,7 @@
       if (fid === 'elf' && tile.terrain === 'forest') return true;
       if (fid === 'sphinx' && tile.terrain === 'wild') return true;
       if (fid === 'dragon' && tile.terrain === 'mountain') return true;
-      if (fid === 'goblin' && tile.terrain === 'wild' && warrenSpawnSlotCount(state, tile) > 0) return true;
+      if (fid === 'goblin' && tile.terrain === 'wild') return true;
     }
     if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing) return true;
     if (t === 'crown_herald' && fid === 'unicorn') return true;
@@ -3071,20 +3072,23 @@
       const warrens = goblinWarrenCount(state, seat);
       const ledgerNow = goblinLedgerGloryFromMovers(stack);
       const toNext = goblinWarriorsUntilNextLedgerGlory(stack);
-      const warrenPush = warrens < 2 ? 17 : warrens < 4 ? 14 : warrens < 6 ? 11 : 7;
+      const warrenPush = warrens < 2 ? 20 : warrens < 3 ? 18 : warrens < 5 ? 14 : warrens < 7 ? 10 : 6;
       const hordePush = stack < 21 ? 14 : stack < 35 ? 11 : stack < 49 ? 8 : 5;
       if (t === 'build' && tile?.terrain === 'wild' && emptyHex(tile)) {
         const slots = warrenSpawnSlotCount(state, tile);
-        b += warrenPush + slots * 3.2;
-        if (warrens < 4) b += 12;
+        const instant = goblinGloryOnWarrenBuilt(warrens + 1);
+        b += warrenPush + slots * 3.2 + instant * 10;
+        if (warrens < 3) b += 15;
+        if (warrens === 2) b += 20;
+        else if (warrens < 4) b += 8;
       }
       if (t === 'muster') {
         if (warrens >= 3) b += hordePush * 1.85;
-        else if (warrens >= 2) b += hordePush * 1.45;
-        else if (warrens >= 1) b += hordePush * 0.75;
-        else b += hordePush * 0.35;
-        if (toNext <= 3) b += 6 - toNext;
-        if (warrens >= 2 && tile?.terrain === 'wild') b += 2;
+        else if (warrens === 2) b += hordePush * 0.7;
+        else if (warrens === 1) b += hordePush * 0.4;
+        else b += hordePush * 0.15;
+        if (toNext <= 3 && warrens >= 3) b += 6 - toNext;
+        if (warrens >= 2 && tile?.terrain === 'wild') b += warrens >= 3 ? 2 : 0.5;
       }
       if (t === 'gather_wood') b += (tile?.terrain === 'wild' ? 5 : 2);
       if (t === 'gather_gold') b += 3;
@@ -3093,8 +3097,15 @@
         if (t === 'gather_wood' && plan.gap.wood > 0) b += 8 + plan.stackUrg;
         if (t === 'gather_gold' && plan.gap.gold > 0) b += 7 + plan.stackUrg;
       }
-      if (t === 'raid') b += (warrens >= 2 ? hordePush * 0.65 : 3) + (ledgerNow < 4 ? 3 : 1.5);
-      if (t === 'mob_shift') b += hordePush * 0.5 + (warrens >= 2 ? 3.5 : 0);
+      if (t === 'raid') {
+        b += (warrens >= 3 ? hordePush * 0.65 : warrens >= 2 ? hordePush * 0.35 : 1.5)
+          + (ledgerNow < 4 && warrens >= 3 ? 3 : warrens >= 3 ? 1.5 : 0);
+        if (warrens < 3) b -= 6 - warrens * 1.5;
+      }
+      if (t === 'mob_shift') {
+        b += hordePush * (warrens >= 3 ? 0.5 : 0.22) + (warrens >= 2 ? 3.5 : 0);
+        if (warrens < 3) b -= 4;
+      }
       if (t === 'march' && to?.terrain === 'wild') b += 3 + hordePush * 0.2;
       if (t === 'endTurn') {
         b += ledgerNow * 3.2 + (ledgerNow >= 3 ? 7 : ledgerNow >= 2 ? 4 : 0);
@@ -3205,6 +3216,12 @@
       const victim = action.toId != null ? state.tiles[action.toId] : null;
       if (isEnemyPiece(victim?.piece, seat)) return 2;
     }
+    const fid = playerFactionId(state, seat);
+    if (t === 'build' && fid === 'goblin' && tile && emptyHex(tile) && tile.terrain === 'wild') {
+      return goblinGloryOnWarrenBuilt(goblinWarrenCount(state, seat) + 1);
+    }
+    if (t === 'build' && fid === 'elf' && tile && emptyHex(tile) && tile.terrain === 'forest') return 1;
+    if (t === 'build' && fid === 'sphinx' && tile && emptyHex(tile) && tile.terrain === 'wild') return 1;
     return 0;
   }
 
@@ -3226,9 +3243,8 @@
     if (ledgerBump > 0) {
       const urg = aiLedgerStackUrgency(state, seat);
       let tiltMul = 0.9 + Math.min(1.6, urg * 0.14);
-      if (playerFactionId(state, seat) === 'goblin' && (action.t === 'muster' || action.t === 'build')) {
-        tiltMul += 0.55;
-      }
+      if (playerFactionId(state, seat) === 'goblin' && action.t === 'build') tiltMul += 0.85;
+      else if (playerFactionId(state, seat) === 'goblin' && action.t === 'muster') tiltMul += 0.4;
       s += aiGloryTilt(state, seat, ledgerBump) * tiltMul;
     } else if (aiActionAdvancesLedgerStack(state, seat, action)) {
       const urg = aiLedgerStackUrgency(state, seat);
@@ -3269,8 +3285,10 @@
     state.tiles.forEach((tile) => {
       if (!legalBuildPlacement(state, seat, tile.id)) return;
       siteCount += 1;
+      const buildAct = { t: 'build', tileId: tile.id };
       const v = 2.5 + aiTileGloryValue(state, seat, tile)
-        + aiLedgerBumpFromAction(state, seat, { t: 'build', tileId: tile.id }) * 5.5;
+        + aiImmediateGlory(state, seat, buildAct) * 6.5
+        + aiLedgerBumpFromAction(state, seat, buildAct) * 5.5;
       if (v > bestSite) bestSite = v;
     });
     if (siteCount === 0) return null;
@@ -3322,19 +3340,24 @@
       if (to && aiTileGloryValue(state, seat, to) >= plan.bestSite * 0.7) return 0;
     }
     if (t === 'muster') {
-      const tile = state.tiles[action.tileId];
       const musterLedger = aiLedgerBumpFromAction(state, seat, action);
       const goblinWarrens = plan.fid === 'goblin' ? goblinWarrenCount(state, seat) : 99;
-      const goblinHorde = plan.fid === 'goblin' && (musterLedger > 0 || goblinWarrens >= 2) && plan.stackUrg > 0 && goblinWarrens >= 2;
+      const goblinHorde = plan.fid === 'goblin' && musterLedger > 0 && plan.stackUrg > 0 && goblinWarrens >= 3;
       if (goblinHorde) return 0;
-      if (plan.fid === 'goblin' && goblinWarrens < 2 && plan.gapTotal > 0) {
-        return -6 - (2 - goblinWarrens) * 3 - plan.stackUrg;
+      if (plan.fid === 'goblin' && goblinWarrens < 3 && plan.gapTotal > 0) {
+        return -7 - (3 - goblinWarrens) * 3.5 - plan.stackUrg;
       }
       if (musterLedger >= 1 && plan.stackUrg >= 3 && plan.fid !== 'elf') return 0;
       let pen = -4 - plan.stackUrg * 1.15 - plan.gapTotal;
       if (plan.fid === 'elf') pen -= 4;
       if (plan.fid === 'sphinx' || plan.fid === 'unicorn' || plan.fid === 'kraken') pen -= 1.5;
       return pen;
+    }
+    if (plan?.fid === 'goblin' && plan.gapTotal > 0 && goblinWarrenCount(state, seat) < 3) {
+      if (t === 'raid' || t === 'mob_shift') {
+        const w = goblinWarrenCount(state, seat);
+        return -6 - (3 - w) * 2.8 - plan.stackUrg * 0.85;
+      }
     }
     if (t === 'march' && plan.fid === 'elf' && plan.gap.wood > 0) {
       return -2 - plan.stackUrg * 0.5;
@@ -3413,11 +3436,13 @@
     if (!fid) return 0;
     let v = tile.owner === ownerSeat ? 0.3 : tile.owner == null ? 1.2 : 2;
     if (fid === 'goblin') {
+      const warrens = goblinWarrenCount(state, ownerSeat);
       if (tile.piece?.kind === 'structure' && tile.piece.subtype === 'warren' && tile.piece.seat === ownerSeat) {
         v += 6 + warrenSpawnSlotCount(state, tile) * 0.85;
       }
       if (emptyHex(tile) && tile.terrain === 'wild' && tile.owner === ownerSeat) {
-        v += 0.6 + warrenSpawnSlotCount(state, tile) * 0.45;
+        v += 0.85 + warrenSpawnSlotCount(state, tile) * 0.55;
+        if (warrens < 3) v += 2.2 + (3 - warrens) * 1.1;
       }
       if (tile.piece?.kind === 'warrior' && tile.piece.seat === ownerSeat) v += 0.35;
       if (tile.terrain === 'wild' && tile.owner === ownerSeat) v += 0.8;
@@ -3463,7 +3488,9 @@
       if (tile.piece.subtype === 'hoard') extra += 2 + (tile.piece.gems || 0) * 1.65;
       if (tile.piece.subtype === 'outpost') extra += 4.5;
       if (tile.piece.subtype === 'warren') {
-        extra += 5 + warrenSpawnSlotCount(state, tile) * 1.25;
+        const oppWarrens = goblinWarrenCount(state, opp);
+        extra += 6 + warrenSpawnSlotCount(state, tile) * 1.35 + Math.min(4, oppWarrens) * 2.2;
+        if (oppWarrens >= 3) extra += 5;
       }
       if (tile.piece.subtype === 'obelisk') extra += 4;
       if (tile.piece.subtype === 'sanctum') extra += 3.5;
@@ -3694,20 +3721,25 @@
       if (fid === 'goblin') {
         const warrens = goblinWarrenCount(state, seat);
         const horde = warriorCount(state, seat);
-        if (ledgerBump > 0) score += ledgerBump * 7;
-        score += (5 - Math.min(5, goblinWarriorsUntilNextLedgerGlory(horde))) * 0.85;
-        if (warrens >= 3) score += 5;
-        else if (warrens >= 2) score += 3;
-        else if (warrens < 1) score -= 2;
-        else score -= 0.5;
+        if (ledgerBump > 0 && warrens >= 3) score += ledgerBump * 7;
+        if (warrens >= 3) {
+          score += (5 - Math.min(5, goblinWarriorsUntilNextLedgerGlory(horde))) * 0.85 + 5;
+        } else {
+          score -= 4 - warrens * 1.25;
+        }
       }
     } else if (t === 'build') {
       const tile = state.tiles[action.tileId];
       let v = 2.5 + (tile ? aiTileGloryValue(state, seat, tile) : 0) + aiLedgerBumpFromAction(state, seat, action) * 4;
+      const instant = aiImmediateGlory(state, seat, action);
+      if (instant > 0) v += instant * 5.5;
       if (fid === 'elf') v += 3;
       if (fid === 'dragon') v += 4.5;
       if (fid === 'goblin' && tile?.terrain === 'wild') {
-        v += warrenSpawnSlotCount(state, tile) * 3.4 + (goblinWarrenCount(state, seat) < 4 ? 7 : 0);
+        const warrens = goblinWarrenCount(state, seat);
+        v += warrenSpawnSlotCount(state, tile) * 3.4;
+        if (warrens < 3) v += 9 + (3 - warrens) * 3;
+        else if (warrens < 5) v += 5;
       }
       if (fid === 'kraken') v += 3.5;
       const buildAp = buildApCost(STRUCTURE_BY_FACTION[fid]);
