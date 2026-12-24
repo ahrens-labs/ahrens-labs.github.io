@@ -1491,7 +1491,7 @@
       steps: [
         { key: 'omen', title: 'Warren churn', lead: 'Each Warren spawns a goblin on every adjacent empty land hex.' },
         { key: 'act', title: 'Mob & raid (5 AP)', lead: 'Muster, mob shift, raid wilds for Wood + border grabs.' },
-        { key: 'ledger', title: 'End turn', lead: '+1 Glory per 8 warriors on the map.' },
+        { key: 'ledger', title: 'End turn', lead: '+1 Glory per 7 warriors on the map.' },
       ],
     },
     phoenix: {

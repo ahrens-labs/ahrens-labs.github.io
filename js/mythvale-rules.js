@@ -109,7 +109,7 @@
         },
         {
           title: 'Ledger by people (end turn)',
-          body: 'Dragon: bank each gem on your Hoards (+1 Glory per gem). Unicorn: +1 per blessed forest hex you own, plus +1 more while your Herald stands on a blessed forest you own. Elf: +1 per Outpost. Goblin: +1 per every 8 warriors on the map. Phoenix: +1 per pair of fallen-Ash markers from your warriors (not card Ash). Griffin: +2 per summit hex you occupy. Kraken: +1 per water hex with your tentacle and your paint. Fairy: +1 per 8 hexes you own. Troll: +2 per mountain pass in your territory. Sphinx: +1 per Obelisk. See the detailed people section below for powers and timings.',
+          body: 'Dragon: bank each gem on your Hoards (+1 Glory per gem). Unicorn: +1 per blessed forest hex you own, plus +1 more while your Herald stands on a blessed forest you own. Elf: +1 per Outpost. Goblin: +1 per every 7 warriors on the map. Phoenix: +1 per pair of fallen-Ash markers from your warriors (not card Ash). Griffin: +2 per summit hex you occupy. Kraken: +1 per water hex with your tentacle and your paint. Fairy: +1 per 8 hexes you own. Troll: +2 per mountain pass in your territory. Sphinx: +1 per Obelisk. See the detailed people section below for powers and timings.',
         },
         {
           title: 'Dawn gifts (Omen)',
@@ -178,7 +178,7 @@
       opening: 'Warrens spill goblins; horde size pays Ledger; raids feed Wood and borders.',
       structure: 'Warren — empty wild hex you own. Build: 2 AP + 2 Wood + 1 Gold.',
       dawn: 'Each Warren places one warrior on every adjacent empty land hex (not water).',
-      ledger: '+1 Glory per 8 warriors on the map at end turn (16 goblins = +2).',
+      ledger: '+1 Glory per 7 warriors on the map at end turn (14 goblins = +2).',
       instant: 'Raids and routine camps do not award Glory.',
       powers: [
         'Mob Shift (2 AP): pick a hex with your goblins; each warrior there moves one hex in the direction you choose (legal moves; fights can stop the mob).',

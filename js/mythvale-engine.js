@@ -264,7 +264,7 @@
     return state.tiles.filter((t) => t.markers?.ash && t.markers.ashFrom === seat);
   }
 
-  const GOBLIN_LEDGER_WARRIORS_PER_GLORY = 8;
+  const GOBLIN_LEDGER_WARRIORS_PER_GLORY = 7;
 
   function goblinLedgerGloryFromMovers(n) {
     return Math.floor((n || 0) / GOBLIN_LEDGER_WARRIORS_PER_GLORY);
@@ -371,6 +371,13 @@
 
   function heraldAlive(state, seat) {
     return state.tiles.some((t) => t.piece?.kind === 'herald' && t.piece.seat === seat);
+  }
+
+  function unicornHeraldOnBlessed(state, seat) {
+    return state.tiles.some((t) => (
+      t.piece?.kind === 'herald' && t.piece.seat === seat
+      && t.owner === seat && t.terrain === 'forest' && t.markers?.blessing
+    ));
   }
 
   function hoardAdjacent(state, seat, tile) {
@@ -2819,6 +2826,9 @@
     };
 
     if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing && tile.terrain === 'forest') return 1;
+    if (t === 'crown_herald' && fid === 'unicorn' && tile?.markers?.blessing && tile?.terrain === 'forest') {
+      return unicornHeraldOnBlessed(state, seat) ? 0 : 2;
+    }
     if (t === 'build' && fid === 'elf' && tile && emptyHex(tile) && tile.terrain === 'forest') return 1;
     if (t === 'build' && fid === 'sphinx' && tile && emptyHex(tile) && tile.terrain === 'wild') return 1;
     if (t === 'build' && fid === 'dragon' && tile && emptyHex(tile) && tile.terrain === 'mountain') return 1;
@@ -2895,7 +2905,11 @@
     const cur = aiLedgerUnitCount(state, seat);
     let goal = Math.max(cur + 1, 3, Math.ceil(tgt * 0.5));
     if (need > 0) goal = Math.max(goal, Math.ceil(need * 0.55));
-    if (fid === 'elf' || fid === 'unicorn' || fid === 'kraken') goal = Math.max(goal, Math.ceil(tgt * 0.65));
+    if (fid === 'elf' || fid === 'kraken') goal = Math.max(goal, Math.ceil(tgt * 0.65));
+    if (fid === 'unicorn') {
+      goal = Math.max(goal, Math.ceil(tgt * 0.72), Math.ceil(need * 0.9) + 2);
+      if (!heraldAlive(state, seat) && goal >= 4) goal = Math.max(goal, 6);
+    }
     if (fid === 'phoenix') goal = Math.max(goal, Math.ceil(need * 1.1), 6);
     if (fid === 'griffin') {
       const summitCap = state.tiles.filter((t) => t.summit).length;
@@ -2937,6 +2951,13 @@
       const warrenGap = Math.max(0, warrenGoal - goblinWarrenCount(state, seat));
       return base + warrenGap * 3.5;
     }
+    if (fid === 'unicorn') {
+      let u = base;
+      const blessed = aiLedgerUnitCount(state, seat);
+      if (blessed >= 2 && !heraldAlive(state, seat)) u += 5;
+      if (heraldAlive(state, seat) && !unicornHeraldOnBlessed(state, seat)) u += 6;
+      return u;
+    }
     return base;
   }
 
@@ -2952,6 +2973,8 @@
       if (fid === 'goblin' && tile.terrain === 'wild' && warrenSpawnSlotCount(state, tile) > 0) return true;
     }
     if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing) return true;
+    if (t === 'crown_herald' && fid === 'unicorn') return true;
+    if (t === 'build' && fid === 'unicorn' && tile?.terrain === 'forest') return true;
     if (t === 'sparkle' && fid === 'fairy' && tile && !tile.markers?.sparkle) return true;
     if (t === 'tentacle' && fid === 'kraken') return true;
     if (t === 'kindle' && fid === 'phoenix') return true;
@@ -3048,10 +3071,28 @@
         if (t === 'gather_stone' && plan.gap.stone > 0) b += 6 + plan.stackUrg;
       }
     } else if (fid === 'unicorn') {
-      const blessPush = stack < 2 ? 9 : stack < 6 ? 7 : stack < 11 ? 5 : 3;
-      if (t === 'bless_grove' && !tile?.markers?.blessing) b += blessPush;
-      if (t === 'crown_herald') b += 2;
-      if (t === 'gleam_rush' && to?.terrain === 'forest') b += 2;
+      const hasHerald = heraldAlive(state, seat);
+      const heraldGrove = unicornHeraldOnBlessed(state, seat);
+      const blessPush = stack < 2 ? 13 : stack < 5 ? 11 : stack < 9 ? 8 : stack < 13 ? 5 : 3;
+      if (t === 'bless_grove' && tile?.terrain === 'forest' && tile.owner === seat && !tile.markers?.blessing) {
+        b += blessPush + (hasHerald && !heraldGrove ? 4 : 0);
+      }
+      if (t === 'build' && tile?.terrain === 'forest' && emptyHex(tile)) b += blessPush * 0.55;
+      if (t === 'crown_herald') {
+        b += hasHerald ? 1 : 9;
+        if (tile?.markers?.blessing) b += 4;
+        else if (!hasHerald) b -= 3;
+      }
+      if (t === 'gleam_rush' && to?.terrain === 'forest') b += 4 + (to.markers?.blessing ? 2 : 0);
+      if ((t === 'march' || t === 'muster') && tile?.terrain === 'forest' && tile.owner === seat) b += 2.5;
+      if (t === 'march' && to?.terrain === 'forest' && to.owner === seat) b += 2;
+      if (t === 'gather_wood' && tile?.markers?.blessing) b += 5;
+      const plan = aiBestPendingBuild(state, seat);
+      if (plan?.fid === 'unicorn' && plan.gapTotal > 0) {
+        if (t === 'gather_wood' && plan.gap.wood > 0) b += 7 + plan.stackUrg;
+        if (t === 'gather_gold' && plan.gap.gold > 0) b += 6 + plan.stackUrg;
+      }
+      if (t === 'battle' && to?.piece && to.piece.seat !== seat && to.terrain === 'forest') b += 2;
     } else if (fid === 'sphinx') {
       const obPush = stack < 2 ? 9 : stack < 5 ? 7 : 4;
       if (t === 'build' && tile?.terrain === 'wild') b += obPush;
@@ -3235,6 +3276,9 @@
     if (t === 'march' && plan.fid === 'elf' && plan.gap.wood > 0) {
       return -2 - plan.stackUrg * 0.5;
     }
+    if (t === 'march' && plan.fid === 'unicorn' && plan.gap.wood > 0) {
+      return -1.5 - plan.stackUrg * 0.4;
+    }
     return 0;
   }
 
@@ -3287,7 +3331,8 @@
       if (tile.terrain === 'wild' && tile.owner === ownerSeat) v += 0.8;
     }
     if (fid === 'unicorn' && tile.terrain === 'forest' && tile.owner === ownerSeat) {
-      v += tile.markers.blessing ? 2.5 : 1.2;
+      v += tile.markers.blessing ? 3.2 : 1.35;
+      if (tile.piece?.kind === 'herald' && tile.piece.seat === ownerSeat && tile.markers.blessing) v += 4;
     }
     if (fid === 'elf' && tile.piece?.kind === 'structure' && tile.piece.subtype === 'outpost' && tile.piece.seat === ownerSeat) v += 4;
     if (fid === 'elf' && tile.terrain === 'forest' && tile.owner === ownerSeat) v += 1;
