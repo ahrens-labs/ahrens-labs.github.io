@@ -1279,6 +1279,10 @@
     } else if (a.t === 'muster' && a.tileId != null) {
       const c = E.musterApCost(G.state, seat, a.tileId);
       toast(`Mustered · ${c} AP spent · ${G.state.apLeft} left`);
+    } else if (a.t === 'gather_wood' || a.t === 'gather_stone' || a.t === 'gather_gold') {
+      const got = E.previewGatherYield(G.state, seat, G.state.tiles[a.tileId], a.t);
+      const bits = E.formatGatherYieldBrief(got);
+      toast(`Gathered · ${bits || 'materials'} · 1 AP spent · ${G.state.apLeft} left`);
     }
     finishAct();
     return true;
@@ -1896,7 +1900,7 @@
   const GATHER_TOOLS = new Set(['gather_wood', 'gather_stone', 'gather_gold']);
 
   function targetOverlayKind(tool) {
-    if (GATHER_TOOLS.has(tool)) return 'gather';
+    if (GATHER_TOOLS.has(tool)) return 'muster';
     if (tool === 'muster') return 'muster';
     if (tool === 'battle') return 'battle';
     if (tool === 'build') return 'build';
@@ -1921,25 +1925,25 @@
     });
   }
 
-  function tryGatherImmediate(gatherType) {
+  function activateGatherTool(gatherType) {
     const seat = activeTurnSeat();
     const s = G.state;
     const pl = s.players[seat];
     if (s.phase === 'over' || !pl || pl.ai) return;
-    let pick = null;
-    if (ui.fromId != null && E.legal(s, seat, { t: gatherType, tileId: ui.fromId })) {
-      pick = s.tiles[ui.fromId];
+    if (!E.anyLegalGather(s, seat, gatherType)) {
+      toast('No gather sites left — march warriors onto new hexes or end turn.');
+      return;
     }
-    const legal = s.tiles.filter((t) => E.legal(s, seat, { t: gatherType, tileId: t.id }));
-    if (!pick) {
-      if (!legal.length) {
-        toast('No legal site — march a warrior onto the right terrain first.');
-        return;
-      }
-      pick = pickGatherTile(s, seat, legal, gatherType);
+    if (ui.tool === gatherType) {
+      resetMapTool();
+    } else {
+      ui.tool = gatherType;
+      ui.fromId = null;
+      ui.swapA = null;
+      ui.cardId = null;
+      ui.scrollToMap = true;
     }
-    resetMapTool();
-    act({ t: gatherType, tileId: pick.id });
+    render();
   }
 
   function mapActionCue(seat, s, hl, warriorPickHl) {
@@ -2015,6 +2019,12 @@
       return n
         ? `<p class="mv-map-cue"><span class="mv-cue-dot build"></span>Tap an <b>amber ring</b> — valid terrain for your people (${n}) — <span class="muted">${esc(bc)} to place</span>.</p>`
         : '<p class="mv-map-cue warn"><span class="mv-cue-dot build"></span>No build hex for your terrain rules — march onto owned ground first.</p>';
+    }
+    if (GATHER_TOOLS.has(t)) {
+      const verb = t === 'gather_wood' ? 'Chop' : t === 'gather_stone' ? 'Quarry' : 'Prospect';
+      return n
+        ? `<p class="mv-map-cue"><span class="mv-cue-dot muster"></span><b>${verb}</b> — tap a <b>purple ring</b> where your warrior can gather (${n} hex${n === 1 ? '' : 'es'}; each hex once per turn).</p>`
+        : `<p class="mv-map-cue warn"><span class="mv-cue-dot muster"></span>No ${verb.toLowerCase()} sites this turn — move warriors or pick another material.</p>`;
     }
     if (t === 'glamour_swap') {
       if (ui.swapA == null) return '<p class="mv-map-cue"><span class="mv-cue-dot action"></span>Tap the <b>first warrior</b> to swap.</p>';
@@ -2501,12 +2511,18 @@
     }
 
     if (['gather_wood', 'gather_stone', 'gather_gold'].includes(ui.tool)) {
-      if (!E.legal(G.state, seat, { t: ui.tool, tileId })) {
-        toast('Cannot gather here — stand on the right hex with your warrior and 1 AP.');
+      const gatherType = ui.tool;
+      if (E.hexGatherUsedThisTurn(G.state, seat, tile)) {
+        toast('Already gathered from that hex this turn.');
         render();
         return;
       }
-      act({ t: ui.tool, tileId });
+      if (!E.legal(G.state, seat, { t: gatherType, tileId })) {
+        toast('Cannot gather here — warrior must stand on the right terrain with 1 AP.');
+        render();
+        return;
+      }
+      act({ t: gatherType, tileId });
       return;
     }
     if (ui.tool === 'crown_herald') {
@@ -2588,13 +2604,14 @@
       const legalTiles = s.tiles.filter((tile) => E.legal(s, seat, { t: d.t, tileId: tile.id }));
       const sample = pickGatherTile(s, seat, legalTiles, d.t);
       const yieldTxt = sample ? E.formatGatherYieldBrief(E.previewGatherYield(s, seat, sample, d.t)) : '';
-      return `<button type="button" class="btn sm mv-gather-btn" data-gather="${d.t}" title="${esc(d.hint)}${yieldTxt ? ` · ${yieldTxt}` : ''} · ${apTag(1)}">
+      const on = ui.tool === d.t ? ' on' : '';
+      return `<button type="button" class="btn sm mv-gather-btn${on}" data-gather="${d.t}" title="${esc(d.hint)}${yieldTxt ? ` · ${yieldTxt}` : ''} · ${apTag(1)} — tap then pick a purple hex">
         ${R.glyphUseHtml(d.res, 17)}<span class="mv-gather-label">${d.verb} ${apTag(1)}</span><span class="mv-gather-yield">${esc(yieldTxt)}</span>
       </button>`;
     });
     if (!btns.length) return '';
     return `<div class="mv-gather-bar">
-      <p class="mv-gather-legend"><span>Materials:</span> ${R.glyphUseHtml('wood', 15)} forest · ${R.glyphUseHtml('stone', 15)} mountain · ${R.glyphUseHtml('gold', 15)} special sites — <b>tap Chop / Quarry / Prospect</b> (warrior on hex)</p>
+      <p class="mv-gather-legend"><span>Materials:</span> ${R.glyphUseHtml('wood', 15)} forest · ${R.glyphUseHtml('stone', 15)} mountain · ${R.glyphUseHtml('gold', 15)} special sites — <b>tap Chop / Quarry / Prospect</b>, then a <b>purple</b> hex (once per hex per turn)</p>
       <div class="mv-gather-actions">${btns.join('')}</div>
     </div>`;
   }
@@ -2618,7 +2635,7 @@
 
     const gatherBar = (s.phase === 'over' || waitAi || reinforce) ? '' : gatherToolbarHtml(turn, s);
     const mapToolbar = (s.phase === 'over' || waitAi) ? (reinforce ? `<div class="mv-map-toolbar panel"><p class="hint mv-reinforce-banner"><b>Return</b> — tap the map to place your warrior before Deeds.</p></div>` : '') : reinforce ? `<div class="mv-map-toolbar panel"><p class="hint mv-reinforce-banner"><b>Return</b> — tap the map to place your warrior before Deeds.</p></div>` : `<div class="mv-map-toolbar panel">
-      <p class="mv-map-toolbar-hint"><b>March</b> / <b>Battle</b> / <b>Muster</b> on the map · <b>Chop / Quarry / Prospect</b> gather from your warrior’s hex</p>
+      <p class="mv-map-toolbar-hint"><b>March</b> / <b>Battle</b> / <b>Muster</b> on the map · <b>Chop / Quarry / Prospect</b> then tap a purple gather hex</p>
       ${gatherBar}
       <div class="mv-map-toolbar-row">
         <div class="mv-actions">
@@ -2778,7 +2795,7 @@
       });
     }
     app.querySelectorAll('[data-gather]').forEach((btn) => {
-      btn.addEventListener('click', () => tryGatherImmediate(btn.dataset.gather));
+      btn.addEventListener('click', () => activateGatherTool(btn.dataset.gather));
     });
     app.querySelectorAll('[data-tool]').forEach((btn) => {
       btn.addEventListener('click', () => {

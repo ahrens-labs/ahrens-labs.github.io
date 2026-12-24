@@ -5,7 +5,7 @@
   function Factions() { return root.MythvaleFactions; }
   function Cards() { return root.MythvaleCards; }
   function Res() { return root.MythvaleResources; }
-  const SAVE_V = 27;
+  const SAVE_V = 28;
   /** Hex map radius for a full four-player match (91 hexes). */
   const BOARD_RADIUS = 5;
 
@@ -356,7 +356,23 @@
     });
   }
 
+  function hexGatherUsedThisTurn(state, seat, tile) {
+    if (!tile) return true;
+    const tr = state.turnDeedTrack;
+    if (!tr || tr.seat !== seat) return false;
+    const ids = tr.gatheredTileIds;
+    return Array.isArray(ids) && ids.includes(tile.id);
+  }
+
+  function markHexGathered(state, seat, tileId) {
+    const tr = state.turnDeedTrack;
+    if (!tr || tr.seat !== seat || tileId == null) return;
+    if (!tr.gatheredTileIds) tr.gatheredTileIds = [];
+    if (!tr.gatheredTileIds.includes(tileId)) tr.gatheredTileIds.push(tileId);
+  }
+
   function canGatherWood(state, seat, tile) {
+    if (hexGatherUsedThisTurn(state, seat, tile)) return false;
     if (!warriorOnTile(tile, seat)) return false;
     const fid = state.players[seat].factionId;
     if (tile.terrain === 'forest' && tile.owner === seat) return true;
@@ -365,11 +381,13 @@
   }
 
   function canGatherStone(state, seat, tile) {
+    if (hexGatherUsedThisTurn(state, seat, tile)) return false;
     if (!warriorOnTile(tile, seat)) return false;
     return tile.terrain === 'mountain' && tile.owner === seat;
   }
 
   function canGatherGold(state, seat, tile) {
+    if (hexGatherUsedThisTurn(state, seat, tile)) return false;
     if (!warriorOnTile(tile, seat)) return false;
     const fid = state.players[seat].factionId;
     if (tile.markers?.sparkle && tile.owner === seat) return true;
@@ -1004,7 +1022,7 @@
         units.push({ startId: t.id, curId: t.id, visited: new Set([t.id]), edges: [] });
       }
     });
-    state.turnDeedTrack = { seat, units };
+    state.turnDeedTrack = { seat, units, gatheredTileIds: [] };
   }
 
   function trackMoverStep(state, seat, fromId, toId) {
@@ -1321,6 +1339,9 @@
     state.v = SAVE_V;
     if (state.phase === 'play' && Number.isInteger(state.turnSeat) && !state.turnDeedTrack) {
       beginTurnDeedTrack(state, state.turnSeat);
+    }
+    if (state.turnDeedTrack && !Array.isArray(state.turnDeedTrack.gatheredTileIds)) {
+      state.turnDeedTrack.gatheredTileIds = [];
     }
     return state;
   }
@@ -2221,6 +2242,7 @@
         spendAp(state, AP_COST.gather_wood);
         const got = yieldGatherWood(state, seat, tile);
         gainResources(state, seat, got);
+        markHexGathered(state, seat, tile.id);
         log(state, seat, `Gathered +${got.wood} Wood.`);
         gloryOnGather(state, seat, tile, t);
       }
@@ -2238,6 +2260,7 @@
         gainResources(state, seat, got);
         const bits = [`+${got.stone} Stone`];
         if (got.gold) bits.push(`+${got.gold} Gold`);
+        markHexGathered(state, seat, tile.id);
         log(state, seat, `Quarried ${bits.join(', ')}.`);
         gloryOnGather(state, seat, tile, t);
       }
@@ -2253,6 +2276,7 @@
         spendAp(state, AP_COST.gather_gold);
         const got = yieldGatherGold(state, seat, tile);
         gainResources(state, seat, got);
+        markHexGathered(state, seat, tile.id);
         log(state, seat, `Prospected +${got.gold} Gold.`);
         gloryOnGather(state, seat, tile, t);
       }
@@ -3413,6 +3437,7 @@
     canGatherStone,
     canGatherGold,
     GATHER_TYPES,
+    hexGatherUsedThisTurn,
     gatherTypesLegalOnTile,
     anyLegalGather,
     previewGatherYield,

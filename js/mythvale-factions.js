@@ -219,11 +219,11 @@
     },
     {
       title: 'Playing on the map',
-      body: 'Pick March or Muster above the map — your choice stays selected until you pick another tool or play a card. Legal targets pulse on the map (yellow dashed rings for marches, purple for muster sites, and cues for special powers). Chop wood, Quarry stone, and Prospect gold each cost 1 AP: your warrior must be standing on the resource hex (structures cannot gather). Tap Chop / Quarry / Prospect — if several warriors qualify, the game picks one automatically. Tap a Vale or Wayfarer card, pay its costs, then follow the highlights for its target.',
+      body: 'Pick March or Muster above the map — your choice stays selected until you pick another tool or play a card. Legal targets pulse on the map (yellow dashed rings for marches, purple for muster and gather sites, and cues for special powers). Chop, Quarry, and Prospect each cost 1 AP: tap the button, then tap a purple ring on a hex where your warrior stands (each hex pays out once per turn). Tap a Vale or Wayfarer card, pay its costs, then follow the highlights for its target.',
     },
     {
       title: 'Gathering Wood, Stone, and Gold',
-      body: 'During Deeds, gathering costs 1 AP from the hex where your warrior is standing (Heralds and structures do not gather). Wood: forest you own (Goblins may chop wild). Stone: mountain you own. Gold: prospect on Sparkle meadows, coastal shores, mountain passes, summits, Phoenix ash, or on a mountain beside a Dragon Hoard (bonuses vary by people). Owning a hex thanks only to a structure next door is not enough — march a warrior onto the terrain. You start with a small stash; most income comes from these map actions.',
+      body: 'During Deeds, gathering costs 1 AP and you choose the hex: your warrior must stand there (Heralds and structures do not gather). Each hex yields at most once per turn — after you chop, quarry, or prospect it, that hex is done until your next turn. Wood: forest you own (Goblins may chop wild). Stone: mountain you own. Gold: prospect on Sparkle meadows, coastal shores, mountain passes, summits, Phoenix ash, or on a mountain beside a Dragon Hoard (bonuses vary by people). March onto the terrain; structures alone do not qualify.',
     },
     {
       title: 'Wood, Stone, and Gold (spending)',
