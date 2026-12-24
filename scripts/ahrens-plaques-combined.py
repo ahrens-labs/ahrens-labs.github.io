@@ -56,16 +56,22 @@ def build_combined_scene() -> tuple[trimesh.Scene, dict[str, int]]:
     return scene, extruders
 
 
+def _default_out_dir() -> Path:
+    downloads = Path.home() / "Downloads"
+    return downloads if downloads.is_dir() else OUT_DIR
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Export both game plaques in one 3MF.")
-    ap.add_argument("--out-dir", type=Path, default=OUT_DIR)
+    ap.add_argument("--out-dir", type=Path, default=None, help=f"Default: {Path.home() / 'Downloads'}")
     ap.add_argument("--name", default="ahrens-plaques-combined")
     ap.add_argument("--stl", action="store_true", help="Also write one merged STL.")
     args = ap.parse_args()
-    args.out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = args.out_dir if args.out_dir is not None else _default_out_dir()
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     scene, extruders = build_combined_scene()
-    out_3mf = args.out_dir / f"{args.name}.3mf"
+    out_3mf = out_dir / f"{args.name}.3mf"
     export_plaque_3mf(
         scene,
         extruders,
@@ -79,7 +85,7 @@ def main() -> int:
     print("wrote", out_3mf, "size_mm", np.round(bounds, 2), "filaments", FILAMENTS_COMBINED)
 
     if args.stl:
-        stl_path = args.out_dir / f"{args.name}.stl"
+        stl_path = out_dir / f"{args.name}.stl"
         mesh.export(stl_path)
         print("wrote", stl_path)
     return 0
