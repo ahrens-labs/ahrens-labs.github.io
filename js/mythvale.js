@@ -239,7 +239,7 @@
   ]);
   let setup = {
     mode: 'ai',
-    rivalCount: 1,
+    rivalCount: 3,
     playerCount: 2,
     seats: [
       { name: (read('ahrenslabs_username') || 'You').slice(0, 18), factionId: 'dragon' },
