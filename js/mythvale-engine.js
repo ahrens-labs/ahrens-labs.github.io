@@ -604,6 +604,76 @@
     if (state.log.length > 80) state.log.shift();
   }
 
+  function freshActionStats(playerCount) {
+    return Array.from({ length: playerCount }, () => ({ structures: {} }));
+  }
+
+  function ensureActionStats(state) {
+    if (!state.players?.length) return;
+    if (!Array.isArray(state.actionStats) || state.actionStats.length !== state.players.length) {
+      state.actionStats = freshActionStats(state.players.length);
+    }
+    state.actionStats.forEach((st) => {
+      if (!st.structures) st.structures = {};
+    });
+  }
+
+  function recordActionStat(state, seat, action) {
+    if (!action?.t || !Number.isInteger(seat) || seat < 0) return;
+    ensureActionStats(state);
+    const st = state.actionStats[seat];
+    const inc = (key, n = 1) => { st[key] = (st[key] || 0) + n; };
+    const t = action.t;
+    if (t === 'battle_resolve') {
+      inc(action.advance ? 'battleAdvance' : 'battleHold');
+      return;
+    }
+    if (t === 'build') {
+      inc('build');
+      const subtype = STRUCTURE_BY_FACTION[state.players[seat]?.factionId];
+      if (subtype) st.structures[subtype] = (st.structures[subtype] || 0) + 1;
+      return;
+    }
+    const keyByType = {
+      muster: 'muster',
+      march: 'march',
+      battle: 'battle',
+      endTurn: 'endTurn',
+      reinforce: 'reinforce',
+      gather_wood: 'gatherWood',
+      gather_stone: 'gatherStone',
+      gather_gold: 'gatherGold',
+      playCard: 'playCard',
+      bless_grove: 'blessGrove',
+      gleam_rush: 'gleamRush',
+      crown_herald: 'crownHerald',
+      sparkle: 'sparkle',
+      tentacle: 'tentacle',
+      kindle: 'kindle',
+      flame_sweep: 'flameSweep',
+      peak_flight: 'peakFlight',
+      smash: 'smash',
+      soar: 'soar',
+      pixie_lift: 'pixieLift',
+      glamour_swap: 'glamourSwap',
+      undertow: 'undertow',
+      mob_shift: 'mobShift',
+      raid: 'raid',
+      prophesy: 'prophesy',
+      riddle_payout: 'riddlePayout',
+      bulwark: 'bulwark',
+      arrow_shot: 'arrowShot',
+    };
+    const key = keyByType[t] || t;
+    inc(key);
+  }
+
+  function applySucceeded(result, dry) {
+    if (dry) return false;
+    if (result === true) return true;
+    return !!(result && result.ok === true);
+  }
+
   function affordResources(state, seat, cost, dry, needMsg) {
     if (!Res()) return true;
     const c = cost || Res().zero();
@@ -1365,6 +1435,7 @@
     if (state.turnDeedTrack && !Array.isArray(state.turnDeedTrack.gatheredTileIds)) {
       state.turnDeedTrack.gatheredTileIds = [];
     }
+    ensureActionStats(state);
     return state;
   }
 
@@ -1728,6 +1799,12 @@
       };
       if (Res()) Res().initPlayer(p);
       state.players.push(p);
+    }
+    state.actionStats = freshActionStats(count);
+    for (let i = 0; i < count; i++) {
+      const p = state.players[i];
+      const factionId = p.factionId;
+      const def = Factions().byId[factionId];
       let sp = spawns[i];
       let tile = tileAt(state, sp.q, sp.r);
       let tries = 0;
@@ -1817,7 +1894,7 @@
     return r === true;
   }
 
-  function apply(state, seat, action, dry) {
+  function applyImpl(state, seat, action, dry) {
     if (state.phase !== 'play' || seat !== state.turnSeat) return dry ? false : { ok: false, error: 'Not your turn.' };
     const p = state.players[seat];
     const fid = p.factionId;
@@ -2402,6 +2479,12 @@
     }
 
     return dry ? false : { ok: false, error: 'Unknown action.' };
+  }
+
+  function apply(state, seat, action, dry) {
+    const result = applyImpl(state, seat, action, dry);
+    if (applySucceeded(result, dry)) recordActionStat(state, seat, action);
+    return result;
   }
 
   function actionsFor(state, seat) {
@@ -3114,7 +3197,7 @@
       strike(to);
     } else if (t === 'flame_sweep') {
       const from = action.fromId != null ? state.tiles[action.fromId] : null;
-      if (from) flameSweepAdjacentStructures(state, from, actorSeat).forEach((adj) => strike(adj));
+      if (from) flameSweepAdjacentStructures(state, from, seat).forEach((adj) => strike(adj));
       else strike(tile);
     } else if (t === 'march') {
       if (to?.piece && to.piece.seat !== seat) strike(to);
@@ -3609,6 +3692,7 @@
     legalReinforcePlacement,
     needsReinforceAtTurnStart,
     apply,
+    ensureActionStats,
     waitingOn,
     actionsFor,
     aiChoose,

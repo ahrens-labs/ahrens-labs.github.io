@@ -603,6 +603,104 @@
     ['🪙 Gold', 'gold'],
   ];
 
+  const MV_SIM_ACTIVITY_ROWS = [
+    ['Turns ended', 'endTurn'],
+    ['Musters', 'muster'],
+    ['Marches', 'march'],
+    ['Battles', 'battle'],
+    ['After victory — advanced', 'battleAdvance'],
+    ['After victory — held', 'battleHold'],
+    ['Structures built', 'build'],
+    ['Wood gathered', 'gatherWood'],
+    ['Stone gathered', 'gatherStone'],
+    ['Gold gathered', 'gatherGold'],
+    ['Cards played', 'playCard'],
+    ['Free reinforcements', 'reinforce'],
+  ];
+
+  const MV_SIM_POWER_ROWS = [
+    ['Bless forest', 'blessGrove'],
+    ['Gleam rush', 'gleamRush'],
+    ['Crown Herald', 'crownHerald'],
+    ['Sparkle meadow', 'sparkle'],
+    ['Tentacle / ink', 'tentacle'],
+    ['Kindle', 'kindle'],
+    ['Flame sweep', 'flameSweep'],
+    ['Peak flight', 'peakFlight'],
+    ['Smash', 'smash'],
+    ['Soar', 'soar'],
+    ['Pixie lift', 'pixieLift'],
+    ['Glamour swap', 'glamourSwap'],
+    ['Undertow', 'undertow'],
+    ['Mob shift', 'mobShift'],
+    ['Raid', 'raid'],
+    ['Prophesy', 'prophesy'],
+    ['Riddle payout', 'riddlePayout'],
+    ['Bulwark', 'bulwark'],
+    ['Arrow shot', 'arrowShot'],
+  ];
+
+  const MV_STRUCTURE_BUILD_LABELS = {
+    hoard: 'Hoards built',
+    warren: 'Warrens built',
+    outpost: 'Outposts built',
+    sanctum: 'Sanctums built',
+    obelisk: 'Obelisks built',
+    pool: 'Pools built',
+    pyre: 'Pyres built',
+  };
+
+  function simStatValue(stats, seat, key) {
+    return stats?.[seat]?.[key] || 0;
+  }
+
+  function simStructureBuilt(stats, seat, subtype) {
+    return stats?.[seat]?.structures?.[subtype] || 0;
+  }
+
+  function simAnalysisLead(vals) {
+    const best = Math.max(...vals);
+    return vals.map((v) => v === best && vals.filter((x) => x === best).length === 1);
+  }
+
+  function buildSimAnalysisHtml(s) {
+    if (E.ensureActionStats) E.ensureActionStats(s);
+    const stats = s.actionStats;
+    if (!stats) return '';
+    const n = s.players.length;
+    const structSubs = new Set();
+    stats.forEach((st) => {
+      Object.keys(st.structures || {}).forEach((sub) => structSubs.add(sub));
+    });
+    const structRows = [...structSubs].sort().map((sub) => ({
+      label: MV_STRUCTURE_BUILD_LABELS[sub] || `${sub} built`,
+      val: (seat) => simStructureBuilt(stats, seat, sub),
+    }));
+    const scalarRows = (pairs) => pairs.map(([label, key]) => ({
+      label,
+      val: (seat) => simStatValue(stats, seat, key),
+    }));
+    const sections = [
+      { title: 'Actions', rows: scalarRows(MV_SIM_ACTIVITY_ROWS) },
+      ...structRows.length ? [{ title: 'Structures by type', rows: structRows }] : [],
+      { title: 'Powers & specials', rows: scalarRows(MV_SIM_POWER_ROWS) },
+    ];
+    const renderSection = (sec) => {
+      const visible = sec.rows.filter((row) => s.players.some((_, i) => row.val(i) > 0));
+      if (!visible.length) return '';
+      const body = visible.map((row) => {
+        const vals = s.players.map((_, i) => row.val(i));
+        const leads = simAnalysisLead(vals);
+        return `<div class="hr-row sim"><small>${esc(row.label)}</small>${vals.map((v, i) =>
+          `<span class="${leads[i] ? 'lead' : ''}" style="--pc:${F.byId[s.players[i].factionId]?.color || '#6b3fa8'}">${v}</span>`).join('')}</div>`;
+      }).join('');
+      return `<h4 class="hr-sim-h">${esc(sec.title)}</h4><div class="hr-rows hr-sim-rows" style="--n:${n}">${body}</div>`;
+    };
+    const inner = sections.map(renderSection).filter(Boolean).join('');
+    if (!inner) return '';
+    return `<h3 class="hr-sim-title">Match analysis</h3>${inner}`;
+  }
+
   function confetti() {
     const box = document.createElement('div');
     box.className = 'confetti';
@@ -671,6 +769,7 @@
         <div class="hr-verdict" aria-live="polite"></div>
         <div class="hr-sub"></div>
         <div class="hr-rows" style="--n:${n}"></div>
+        <div class="hr-sim-report" hidden></div>
         <div class="hr-actions"><button class="btn" data-rv="close">🗺️ See the map</button>
         <button class="btn" data-rv="again">✨ New match</button>
         <a class="btn ghost" href="/"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""> Game lobby</a></div>
@@ -698,6 +797,15 @@
       el.querySelector('.hr-rows').innerHTML = MV_SCORE_ROWS.map(([label, k]) =>
         `<div class="hr-row"><small>${label}</small>${sc.map((x, i) =>
           `<span class="${lead(k, i) ? 'lead' : ''}" style="--pc:${F.byId[s.players[i].factionId]?.color || '#6b3fa8'}">${x[k]}</span>`).join('')}</div>`).join('');
+      const simRep = el.querySelector('.hr-sim-report');
+      if (G?.mode === 'sim' && simRep) {
+        const html = buildSimAnalysisHtml(s);
+        if (html) {
+          simRep.innerHTML = html;
+          simRep.hidden = false;
+          simRep.querySelectorAll('.hr-row').forEach((r) => r.classList.add('in'));
+        }
+      }
       const happy = tie || kind !== 'ai' || winSeat === viewerSeat();
       if (!instant && happy) confetti();
     };
