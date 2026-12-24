@@ -362,7 +362,16 @@
     )).length;
   }
 
-  /** Glory awarded the moment a Warren is built (warrenCount includes the new Warren). */
+  function warrenBuildTerrainOk(terrain) {
+    return terrain === 'wild' || terrain === 'plains';
+  }
+
+  /** Instant Glory only when building on wild (plains Warrens still count toward warren total). */
+  function warrenBuildGrantsGlory(terrain) {
+    return terrain === 'wild';
+  }
+
+  /** Glory awarded the moment a Warren is built on wild (warrenCount includes the new Warren). */
   function goblinGloryOnWarrenBuilt(warrenCountOnMap) {
     const n = warrenCountOnMap | 0;
     if (n < 1) return 0;
@@ -1769,7 +1778,7 @@
     if (subtype === 'hoard') return terrain === 'mountain';
     if (subtype === 'sanctum') return terrain === 'forest';
     if (subtype === 'outpost') return terrain === 'forest';
-    if (subtype === 'warren') return terrain === 'wild';
+    if (subtype === 'warren') return warrenBuildTerrainOk(terrain);
     if (subtype === 'pyre') return terrain === 'plains' || terrain === 'wild';
     if (subtype === 'aerie') return terrain === 'mountain';
     if (subtype === 'pool') return terrain === 'water';
@@ -2405,9 +2414,13 @@
         log(state, seat, `Built ${subtype}.`);
         if (fid === 'goblin' && subtype === 'warren') {
           const warrens = goblinWarrenCount(state, seat);
-          const g = goblinGloryOnWarrenBuilt(warrens);
-          const extra = warrens >= 3 ? ', +1 for your 3rd Warren or later' : '';
-          awardGlory(state, seat, g, `Warren built (+1 Glory${extra}).`);
+          if (warrenBuildGrantsGlory(tile.terrain)) {
+            const g = goblinGloryOnWarrenBuilt(warrens);
+            const extra = warrens >= 3 ? ', +1 for your 3rd Warren or later' : '';
+            awardGlory(state, seat, g, `Warren built on wild (+1 Glory${extra}).`);
+          } else {
+            log(state, seat, `Warren built on plains (${warrens} on the map — no Glory).`);
+          }
         }
         if (fid === 'unicorn' && subtype === 'sanctum') applySanctumBlessings(state, seat, tile);
         markPasses(state);
@@ -3130,7 +3143,7 @@
       return unicornHeraldOnBlessed(state, seat) ? 0 : 1;
     }
     if (t === 'build' && fid === 'dragon' && tile && emptyHex(tile) && tile.terrain === 'mountain') return 1;
-    if (t === 'build' && fid === 'goblin' && tile && emptyHex(tile) && tile.terrain === 'wild') {
+    if (t === 'build' && fid === 'goblin' && tile && emptyHex(tile) && warrenBuildTerrainOk(tile.terrain)) {
       const slots = warrenSpawnSlotCount(state, tile);
       if (slots <= 0) return 0;
       const dawns = 2;
@@ -3285,7 +3298,7 @@
       if (fid === 'elf' && tile.terrain === 'forest') return true;
       if (fid === 'sphinx' && tile.terrain === 'wild') return true;
       if (fid === 'dragon' && tile.terrain === 'mountain') return true;
-      if (fid === 'goblin' && tile.terrain === 'wild') return true;
+      if (fid === 'goblin' && warrenBuildTerrainOk(tile.terrain)) return true;
     }
     if (t === 'crown_herald' && fid === 'unicorn') return true;
     if (t === 'sparkle' && fid === 'fairy' && tile && !tile.markers?.sparkle) return true;
@@ -3341,12 +3354,16 @@
       const nextWarrenGlory = goblinGloryOnWarrenBuilt(warrens + 1);
       const warrenPush = warrens < 2 ? 20 : warrens < 3 ? 18 : 16;
       const hordePush = stack < 21 ? 14 : stack < 35 ? 11 : stack < 49 ? 8 : 5;
-      if (t === 'build' && tile?.terrain === 'wild' && emptyHex(tile)) {
+      if (t === 'build' && tile && emptyHex(tile) && warrenBuildTerrainOk(tile.terrain)) {
         const slots = warrenSpawnSlotCount(state, tile);
-        b += warrenPush + slots * 3.2 + nextWarrenGlory * 11;
-        if (warrens < 3) b += 15;
-        if (warrens === 2) b += 20;
-        else if (nextWarrenGlory >= 2) b += 12;
+        const onWild = warrenBuildGrantsGlory(tile.terrain);
+        b += slots * 3.2 + (onWild ? warrenPush : warrenPush * 0.4);
+        if (onWild) {
+          b += nextWarrenGlory * 11;
+          if (warrens < 3) b += 15;
+          if (warrens === 2) b += 20;
+          else if (nextWarrenGlory >= 2) b += 12;
+        }
       }
       if (t === 'muster') {
         if (warrens >= 3) b += hordePush * 1.85;
@@ -3510,7 +3527,7 @@
       if (isEnemyPiece(victim?.piece, seat)) return 2;
     }
     const fid = playerFactionId(state, seat);
-    if (t === 'build' && fid === 'goblin' && tile && emptyHex(tile) && tile.terrain === 'wild') {
+    if (t === 'build' && fid === 'goblin' && tile && emptyHex(tile) && warrenBuildGrantsGlory(tile.terrain)) {
       return goblinGloryOnWarrenBuilt(goblinWarrenCount(state, seat) + 1);
     }
     if (t === 'build' && fid === 'elf' && tile && emptyHex(tile) && tile.terrain === 'forest') return 1;
@@ -4058,12 +4075,17 @@
       if (instant > 0) v += instant * 5.5;
       if (fid === 'elf') v += 3;
       if (fid === 'dragon') v += 4.5;
-      if (fid === 'goblin' && tile?.terrain === 'wild') {
+      if (fid === 'goblin' && tile && warrenBuildTerrainOk(tile.terrain)) {
         const warrens = goblinWarrenCount(state, seat);
-        const nextG = goblinGloryOnWarrenBuilt(warrens + 1);
-        v += warrenSpawnSlotCount(state, tile) * 3.4 + nextG * 6;
-        if (warrens < 3) v += 9 + (3 - warrens) * 3;
-        else if (nextG >= 2) v += 12;
+        v += warrenSpawnSlotCount(state, tile) * 3.4;
+        if (warrenBuildGrantsGlory(tile.terrain)) {
+          const nextG = goblinGloryOnWarrenBuilt(warrens + 1);
+          v += nextG * 6;
+          if (warrens < 3) v += 9 + (3 - warrens) * 3;
+          else if (nextG >= 2) v += 12;
+        } else {
+          v += 2.5;
+        }
       }
       if (fid === 'unicorn' && tile?.terrain === 'forest') {
         const site = unicornSanctumSiteScore(state, seat, tile);

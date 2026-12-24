@@ -176,10 +176,10 @@
     },
     goblin: {
       opening: 'Warrens spill goblins; horde size pays Ledger; raids feed Wood and borders.',
-      structure: 'Warren — empty wild hex you own. Build: 2 AP + 2 Wood + 1 Gold. +1 Glory immediately; +1 more Glory from your 3rd Warren onward (4th, 5th, etc. each still pay +2 total).',
+      structure: 'Warren — empty wild or plains hex you own. Build: 2 AP + 2 Wood + 1 Gold. Glory only on wild: +1 immediately, +1 more from your 3rd Warren onward; plains Warrens count on the map but grant no Glory.',
       dawn: 'Each Warren places one warrior on every adjacent empty land hex (not water).',
       ledger: '+1 Glory per 7 warriors on the map at end turn (14 goblins = +2).',
-      instant: 'Warren builds pay Glory as above; raids and routine camps do not.',
+      instant: 'Warren builds on wild pay Glory as above; plains Warrens and raids do not.',
       powers: [
         'Mob Shift (2 AP): pick a hex with your goblins; each warrior there moves one hex in the direction you choose (legal moves; fights can stop the mob).',
         'Raid (1 AP, once per turn): warrior on wild hex you own → +1 Wood, then claim one neighboring empty land hex that is safe (no rival warrior or structure touches it), if any exist.',

@@ -1644,7 +1644,7 @@
       summary: 'Swarm the map; Ledger pays for horde size, raids feed Wood and borders.',
       steps: [
         { key: 'omen', title: 'Warren churn', lead: 'Each Warren spawns a goblin on every adjacent empty land hex.' },
-        { key: 'act', title: 'Mob & raid (5 AP)', lead: 'Build Warrens (+1 Glory each, +1 more from your 3rd); muster, mob shift, raid wilds.' },
+        { key: 'act', title: 'Mob & raid (5 AP)', lead: 'Wild Warrens pay Glory (+1, +1 more from 3rd); plains Warrens count but no Glory; muster, mob shift, raid.' },
         { key: 'ledger', title: 'End turn', lead: '+1 Glory per 7 warriors on the map.' },
       ],
     },
