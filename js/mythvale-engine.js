@@ -1493,7 +1493,6 @@
     state.apMax = DEFAULT_AP;
     state.freeSmash = fid === 'troll';
     state.raidUsed = false;
-    p.factionState.freeArrow = fid === 'elf';
     state.turnPhase = 'deeds';
     state.subPhase = 'actions';
     state.selected = { warriorTile: null, targetTile: null };
@@ -2784,13 +2783,10 @@
       if (axialDist(from, to) !== 2) return dry ? false : { ok: false, error: 'Two hexes away.' };
       if (!to.piece || to.piece.kind !== 'warrior' || to.piece.seat === seat) return dry ? false : { ok: false, error: 'Enemy warrior at range.' };
       if (to.piece.kind === 'structure') return dry ? false : { ok: false, error: 'Cannot shoot structure hex.' };
-      let arrowCost = AP_COST.arrow_shot;
-      if (p.factionState.freeArrow) arrowCost = 0;
-      const afford = affordAp(state, arrowCost, dry, 'Need 1 AP.');
+      const afford = affordAp(state, AP_COST.arrow_shot, dry, 'Need 1 AP.');
       if (afford !== true) return afford;
       if (!dry) {
-        spendAp(state, arrowCost);
-        if (arrowCost === 0) p.factionState.freeArrow = false;
+        spendAp(state, AP_COST.arrow_shot);
         const shot = executeElfArrowShot(state, seat, from, to);
         if (!shot) return { ok: false, error: 'No shot.' };
         return { ok: true, battle: shot };
@@ -2826,7 +2822,7 @@
     if (fid === 'dragon' && state.apLeft >= AP_COST.peak_flight) acts.push({ t: 'peak_flight', fromId: -1, toId: -1 });
     if (fid === 'troll' && state.apLeft >= 1) acts.push({ t: 'smash', fromId: -1, toId: -1 });
     if (fid === 'unicorn' && state.apLeft >= 2) acts.push({ t: 'gleam_rush', fromId: -1, toId: -1 });
-    if (fid === 'elf' && (state.apLeft >= 1 || p.factionState.freeArrow)) acts.push({ t: 'arrow_shot', fromId: -1, toId: -1 });
+    if (fid === 'elf' && state.apLeft >= AP_COST.arrow_shot) acts.push({ t: 'arrow_shot', fromId: -1, toId: -1 });
     if (fid === 'sphinx' && (p.factionState.riddles || 0) >= 5) acts.push({ t: 'riddle_payout' });
     if (fid === 'sphinx' && state.apLeft >= 1) acts.push({ t: 'prophesy' });
     if (fid === 'griffin' && state.apLeft >= 1) acts.push({ t: 'soar', fromId: -1, toId: -1 });
@@ -3317,10 +3313,8 @@
       if (t === 'build' && tile?.terrain === 'forest') b += opPush;
       if (t === 'arrow_shot') {
         const from = state.tiles[action.fromId];
-        const freeArrow = !!state.players[seat].factionState?.freeArrow;
         if (from && canElfArrowFrom(state, seat, from)) {
           b += 14 + press * 3;
-          if (freeArrow) b += 11;
           if (outposts >= 2) b += 2;
         } else b -= 10;
       }
@@ -3336,9 +3330,6 @@
       }
       if (t === 'muster' && tile && emptyHex(tile) && outpostAdjacent(state, seat, tile)) {
         b += 7 + elfArrowSnipeValueFromHex(state, seat, tile) * 0.45;
-      }
-      if (t === 'endTurn' && state.players[seat].factionState?.freeArrow && elfHasLegalArrowShot(state, seat)) {
-        b -= 14;
       }
       const plan = aiBestPendingBuild(state, seat);
       if (plan && !plan.canBuildNow && plan.gapTotal > 0) {
@@ -3815,9 +3806,8 @@
     if (playerFactionId(state, seat) === 'goblin' && ledger > 0) score += ledger * 2.8;
     if (need <= 4) score += 3.5;
     if (ledger + hoard >= need && need > 0) score += 6;
-    if (playerFactionId(state, seat) === 'elf') {
-      if (state.players[seat].factionState?.freeArrow && elfHasLegalArrowShot(state, seat)) score -= 16;
-      else if (elfHasLegalArrowShot(state, seat) && state.apLeft > 0) score -= state.apLeft * 1.8;
+    if (playerFactionId(state, seat) === 'elf' && elfHasLegalArrowShot(state, seat) && state.apLeft >= AP_COST.arrow_shot) {
+      score -= state.apLeft * 1.8;
     }
     score += aiFactionPlaybookBonus(state, seat, { t: 'endTurn' });
     const waste = Math.max(0, state.apLeft);
@@ -4028,12 +4018,11 @@
         score = 2 + (to ? aiTileGloryValue(state, seat, to) * 1.25 : 0) - AP_COST.gleam_rush * 0.35;
       }
     } else if (t === 'arrow_shot') {
-      const apCost = p.factionState?.freeArrow ? 0 : AP_COST.arrow_shot;
-      score = aiScoreCertainStrike(state, seat, state.tiles[action.toId], apCost);
+      score = aiScoreCertainStrike(state, seat, state.tiles[action.toId], AP_COST.arrow_shot);
       if (fid === 'elf') {
         const from = state.tiles[action.fromId];
         if (from && canElfArrowFrom(state, seat, from)) {
-          score = score * 0.5 + 8 + (p.factionState?.freeArrow ? 12 : 0);
+          score = score * 0.5 + 8;
           score += Math.min(6, elfOutpostCount(state, seat) * 1.5);
         } else score -= 25;
       }

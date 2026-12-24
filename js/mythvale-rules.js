@@ -113,7 +113,7 @@
         },
         {
           title: 'Dawn gifts (Omen)',
-          body: 'Dragon: +1 gem per Hoard (cap 6). Goblin: each Warren spawns a goblin on every adjacent empty land hex (not water). Griffin: +1 AP if a warrior stands on a summit. Kraken: tentacles may spread. Troll: Free Smash. Elf: one free Arrow Shot. Sphinx: sometimes +1 supply. Everyone draws Vale and Wayfarer cards.',
+          body: 'Dragon: +1 gem per Hoard (cap 6). Goblin: each Warren spawns a goblin on every adjacent empty land hex (not water). Griffin: +1 AP if a warrior stands on a summit. Kraken: tentacles may spread. Troll: Free Smash. Sphinx: sometimes +1 supply. Everyone draws Vale and Wayfarer cards.',
         },
       ],
     },
@@ -163,7 +163,7 @@
     elf: {
       opening: 'Hold the treeline with Outposts and snipe from the woods.',
       structure: 'Outpost — empty forest hex you own. Build: 2 AP + 1 Wood + 1 Stone.',
-      dawn: 'One free Arrow Shot this turn (still costs 1 AP if you already used the free shot).',
+      dawn: 'Draw Vale and Wayfarer cards.',
       ledger: '+1 Glory per Outpost on the map at end turn.',
       instant: '+2 Glory when you win a battle that seizes a summit hex.',
       powers: [

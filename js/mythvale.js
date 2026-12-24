@@ -2561,7 +2561,7 @@
     if (fid === 'elf') {
       btns.push({
         tool: 'arrow_shot',
-        label: `Arrow shot ${apTag(1, p.factionState.freeArrow)}`,
+        label: `Arrow shot ${apTag(E.AP_COST.arrow_shot)}`,
         title: 'Warrior adjacent to your Outpost; enemy 2 hexes away',
       });
     }

@@ -59,7 +59,7 @@
       color: '#27ae60',
       tagline: 'Hold the tree-line with outposts and striking at range.',
       scoring: `Reach ${GLORY_GOALS.elf} Glory. End turn: +1 per Outpost on the map. Now: +2 seize summits in battle.`,
-      turn: 'Free Arrow at dawn · Spend 5 AP on shots and outposts · End turn pays for each outpost you still hold.',
+      turn: 'Draw at dawn · Spend 5 AP on shots (1 AP each) and outposts · End turn pays for each outpost you still hold.',
       actions: ['march', 'muster', 'build_outpost', 'arrow_shot', 'fade_back'],
       unique: [
         'Arrow Shot (1 AP): warrior adjacent to your Outpost shoots an enemy 2 hexes away — roll d6; 4+ hits and removes them.',
