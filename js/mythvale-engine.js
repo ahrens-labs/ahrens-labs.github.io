@@ -2608,34 +2608,26 @@
     const t = action.t;
     const tile = action.tileId != null ? state.tiles[action.tileId] : null;
     const to = action.toId != null ? state.tiles[action.toId] : null;
-
-    if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing && tile.terrain === 'forest') return 1;
-    if (t === 'build' && fid === 'elf' && tile && emptyHex(tile) && tile.terrain === 'forest') return 1;
-    if (t === 'build' && fid === 'sphinx' && tile && emptyHex(tile) && tile.terrain === 'wild') return 1;
-    if (t === 'raid' && fid === 'goblin') {
-      if (!tile || tile.terrain !== 'wild' || tile.owner !== seat) return 0;
-      const claimables = neighborTiles(state, tile)
-        .filter((nt) => nt.terrain !== 'water' && emptyHex(nt) && !hexHasAdjacentOpponentPiece(state, nt, seat));
-      return fairyTerritoryBump(claimables.length ? 1 : 0);
-    }
-
     const ownedNow = state.tiles.filter((x) => x.owner === seat).length;
     const fairyTerritoryBump = (hexesGained) => {
       if (fid !== 'fairy' || hexesGained <= 0) return 0;
       const after = ownedNow + hexesGained;
       return Math.floor(after / FAIRY_LEDGER_HEX_CHUNK) - Math.floor(ownedNow / FAIRY_LEDGER_HEX_CHUNK);
     };
-
     const goblinHordeBump = (added) => {
       if (fid !== 'goblin' || added <= 0) return 0;
       const before = warriorCount(state, seat);
       return goblinLedgerGloryFromMovers(before + added) - goblinLedgerGloryFromMovers(before);
     };
-
     const trollPassBump = (dest) => {
       if (fid !== 'troll' || !dest?.markers?.pass) return 0;
       return dest.owner === seat ? 2 : 0;
     };
+
+    if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing && tile.terrain === 'forest') return 1;
+    if (t === 'build' && fid === 'elf' && tile && emptyHex(tile) && tile.terrain === 'forest') return 1;
+    if (t === 'build' && fid === 'sphinx' && tile && emptyHex(tile) && tile.terrain === 'wild') return 1;
+    if (t === 'raid' && fid === 'goblin') return 0;
 
     if (t === 'march' && to && emptyHex(to)) {
       return fairyTerritoryBump(1) + trollPassBump(to) + aiGriffinSummitLedgerBump(state, seat, to);
