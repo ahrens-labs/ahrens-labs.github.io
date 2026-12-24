@@ -667,9 +667,23 @@ button.mv-seat:hover { background: rgba(255,248,232,0.85); }
 .mv-rules-ul li { margin-bottom: 0.3rem; }
 .mv-glory-now { margin: 0.5rem 0 0; font-size: 0.9rem; }
 
+.mv-rules-intro {
+  margin: 0 0 1rem; font-size: 0.92rem; line-height: 1.5; color: #2a1838;
+}
+.mv-rules-chapter {
+  margin-bottom: 1.1rem; padding-bottom: 0.85rem;
+  border-bottom: 1px solid rgba(74, 47, 110, 0.18);
+}
+.mv-rules-chapter:last-of-type { border-bottom: none; }
+.mv-rules-chapter-title {
+  margin: 0 0 0.55rem; font-size: 1.05rem; font-weight: 800; color: #3d2066;
+  letter-spacing: 0.02em;
+}
 .mv-rules-section { margin-bottom: 0.65rem; }
 .mv-rules-section h4 { margin: 0 0 0.2rem; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.05em; color: #3d2066; }
 .mv-rules-section p { margin: 0; font-size: 0.88rem; line-height: 1.45; }
+.mv-rules-ref { font-size: 0.86rem; }
+.mv-rules-ref .mv-rules-dl dt { margin-top: 0.45rem; }
 
 .setup-wide { max-width: 720px; }
 .mv-setup-lead { margin: -0.25rem 0 0.75rem; font-size: 0.92rem; }

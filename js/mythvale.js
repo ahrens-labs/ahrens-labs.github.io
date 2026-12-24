@@ -1512,8 +1512,34 @@
     return m[t] || '#8a8a8a';
   }
 
+  const MR = () => window.MythvaleRules;
+
   function sharedRulesHtml() {
-    return (F.SHARED_RULES || []).map((s) => `<section class="mv-rules-section"><h4>${esc(s.title)}</h4><p>${esc(s.body)}</p></section>`).join('');
+    const book = MR()?.RULEBOOK || [];
+    return book.map((ch) => `<section class="mv-rules-chapter">
+        <h2 class="mv-rules-chapter-title">${esc(ch.title)}</h2>
+        ${(ch.sections || []).map((s) => `<section class="mv-rules-section"><h4>${esc(s.title)}</h4><p>${esc(s.body)}</p></section>`).join('')}
+      </section>`).join('');
+  }
+
+  function factionRulebookHtml(fac) {
+    if (!fac) return '';
+    const ref = MR()?.FACTION_REFERENCE?.[fac.id];
+    if (!ref) return factionRulesDetailHtml(fac, { gloryTarget: E.GLORY_WIN });
+    const pow = (ref.powers || []).map((p) => `<li>${esc(p)}</li>`).join('');
+    return `<article class="mv-rules-block mv-rules-ref" style="--fc:${fac.color}">
+      <p class="mv-rules-lead">${fac.icon} <b>${esc(fac.name)}</b> — ${esc(ref.opening || fac.tagline)}</p>
+      <dl class="mv-rules-dl">
+        <dt>Win at</dt><dd><b>${E.GLORY_WIN} Glory</b> (same goal for all peoples).</dd>
+        <dt>Structure</dt><dd>${esc(ref.structure)}</dd>
+        <dt>Dawn (Omen)</dt><dd>${esc(ref.dawn)}</dd>
+        <dt>Ledger (end turn)</dt><dd>${esc(ref.ledger)}</dd>
+        <dt>Instant Glory</dt><dd>${esc(ref.instant)}</dd>
+        <dt>Powers & tricks</dt><dd><ul class="mv-rules-ul">${pow}</ul></dd>
+        <dt>Gathering</dt><dd>${esc(ref.gather)}</dd>
+        <dt>Opening</dt><dd>${esc(ref.start)}</dd>
+      </dl>
+    </article>`;
   }
 
   function factionRulesDetailHtml(fac, opts = {}) {
@@ -1585,7 +1611,7 @@
   }
 
   function allPeoplesRulesHtml() {
-    return F.FACTIONS.map((fac) => factionRulesDetailHtml(fac, { gloryTarget: E.GLORY_WIN })).join('');
+    return F.FACTIONS.map((fac) => factionRulebookHtml(fac)).join('');
   }
 
   function openFullRulesModal() {
@@ -1594,9 +1620,14 @@
     GR.openPanel({
       gameId: GAME_ID,
       title: 'How to play Mythvale',
-      bodyHtml: `<div class="agr-rules-body mv-rules-doc">${sharedRulesHtml()}
-        <div class="mv-rules-all-factions"><h3>The ten peoples</h3>
-        <div class="mv-rules-faction-grid">${allPeoplesRulesHtml()}</div></div></div>`,
+      bodyHtml: `<div class="agr-rules-body mv-rules-doc">
+        <p class="mv-rules-intro">Claim the shared map, spend 5 action points each turn, and race to <b>25 Glory</b>. Use the chapters below for core gameplay; scroll to the bottom for a full reference on each people’s structures, Ledger, and powers.</p>
+        ${sharedRulesHtml()}
+        <div class="mv-rules-all-factions">
+          <h2 class="mv-rules-chapter-title">The ten peoples (detailed)</h2>
+          <p class="mv-rules-intro hint">In-game sidebar summaries stay short — this section is the complete reference.</p>
+          <div class="mv-rules-faction-grid">${allPeoplesRulesHtml()}</div>
+        </div></div>`,
       footHtml: G ? '' : `<a class="btn big" href="${esc(playUrl())}">▶ Start a match</a>`,
     });
   }
