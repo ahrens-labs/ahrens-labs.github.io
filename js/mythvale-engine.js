@@ -2805,6 +2805,11 @@
     } else if (fid === 'elf') {
       const opPush = stack < 2 ? 10 : stack < 5 ? 8 : stack < 9 ? 6 : 4;
       if (t === 'build' && tile?.terrain === 'forest') b += opPush;
+      const plan = aiBestPendingBuild(state, seat);
+      if (plan && !plan.canBuildNow && plan.gapTotal > 0) {
+        if (t === 'gather_wood' && plan.gap.wood > 0) b += 7 + plan.stackUrg;
+        if (t === 'gather_stone' && plan.gap.stone > 0) b += 6 + plan.stackUrg;
+      }
     } else if (fid === 'unicorn') {
       const blessPush = stack < 2 ? 9 : stack < 6 ? 7 : stack < 11 ? 5 : 3;
       if (t === 'bless_grove' && !tile?.markers?.blessing) b += blessPush;
@@ -2897,6 +2902,99 @@
   function aiMarginalResourceUtility(state, seat, got) {
     if (!got || (!got.wood && !got.stone && !got.gold)) return 0;
     return (got.wood || 0) * 0.06 + (got.stone || 0) * 0.08 + (got.gold || 0) * 0.1;
+  }
+
+  function aiPlayerStock(state, seat) {
+    const p = state.players[seat];
+    if (!p || !Res()) return { wood: 0, stone: 0, gold: 0 };
+    return Res().amounts(p);
+  }
+
+  /** Best structure the AI could place this turn if it had resources & AP (forward-looking build plan). */
+  function aiBestPendingBuild(state, seat) {
+    const fid = playerFactionId(state, seat);
+    const subtype = STRUCTURE_BY_FACTION[fid];
+    if (!subtype) return null;
+    const cost = buildSpec(subtype);
+    const have = aiPlayerStock(state, seat);
+    const gap = {
+      wood: Math.max(0, (cost.wood || 0) - have.wood),
+      stone: Math.max(0, (cost.stone || 0) - have.stone),
+      gold: Math.max(0, (cost.gold || 0) - have.gold),
+    };
+    const gapTotal = gap.wood + gap.stone + gap.gold;
+    let bestSite = 0;
+    let siteCount = 0;
+    state.tiles.forEach((tile) => {
+      if (!legalBuildPlacement(state, seat, tile.id)) return;
+      siteCount += 1;
+      const v = 2.5 + aiTileGloryValue(state, seat, tile)
+        + aiLedgerBumpFromAction(state, seat, { t: 'build', tileId: tile.id }) * 5.5;
+      if (v > bestSite) bestSite = v;
+    });
+    if (siteCount === 0) return null;
+    const p = state.players[seat];
+    const affordR = !Res() || Res().canAfford(p, buildResourceCost(subtype));
+    const affordA = state.apLeft >= buildApCost(subtype);
+    return {
+      fid,
+      subtype,
+      cost,
+      gap,
+      gapTotal,
+      bestSite,
+      siteCount,
+      canBuildNow: affordR && affordA,
+      stackUrg: aiLedgerStackUrgency(state, seat),
+    };
+  }
+
+  /** Score gathers that close the gap toward an imminent high-value build (outposts, hoards, etc.). */
+  function aiGatherPlanBonus(state, seat, got) {
+    const plan = aiBestPendingBuild(state, seat);
+    if (!plan || plan.canBuildNow || plan.gapTotal <= 0 || plan.bestSite < 3) return 0;
+    let b = 0;
+    ['wood', 'stone', 'gold'].forEach((t) => {
+      const need = plan.gap[t] || 0;
+      const gain = got[t] || 0;
+      if (need > 0 && gain > 0) {
+        b += Math.min(need, gain) * 3.2 + (gain >= need ? 5 : 0);
+      }
+    });
+    if (b <= 0) return 0;
+    const press = aiGloryPressure(state, seat);
+    return b * (0.6 + press * 0.4) * (0.8 + plan.stackUrg * 0.18) * (0.7 + plan.bestSite * 0.09);
+  }
+
+  /** Discourage burning AP on low-impact moves while a ledger build is one gather away. */
+  function aiSpendApWithoutPlanPenalty(state, seat, action) {
+    const t = action.t;
+    if (t === 'endTurn' || t === 'gather_wood' || t === 'gather_stone' || t === 'gather_gold' || t === 'build') {
+      return 0;
+    }
+    const plan = aiBestPendingBuild(state, seat);
+    if (!plan || plan.canBuildNow || plan.gapTotal <= 0 || plan.bestSite < 4) return 0;
+    const ledgerNow = aiLedgerBumpFromAction(state, seat, action);
+    if (ledgerNow > 0 && ledgerNow * 4.5 >= plan.bestSite * 0.55) return 0;
+    if (t === 'march' || t === 'battle' || t === 'smash') {
+      const to = action.toId != null ? state.tiles[action.toId] : null;
+      if (to && aiTileGloryValue(state, seat, to) >= plan.bestSite * 0.7) return 0;
+    }
+    if (t === 'muster') {
+      const tile = state.tiles[action.tileId];
+      const musterLedger = aiLedgerBumpFromAction(state, seat, action);
+      const goblinHorde = plan.fid === 'goblin' && musterLedger > 0 && plan.stackUrg > 1;
+      if (goblinHorde) return 0;
+      if (musterLedger >= 1 && plan.stackUrg >= 3 && plan.fid !== 'elf') return 0;
+      let pen = -4 - plan.stackUrg * 1.15 - plan.gapTotal;
+      if (plan.fid === 'elf') pen -= 4;
+      if (plan.fid === 'sphinx' || plan.fid === 'unicorn' || plan.fid === 'kraken') pen -= 1.5;
+      return pen;
+    }
+    if (t === 'march' && plan.fid === 'elf' && plan.gap.wood > 0) {
+      return -2 - plan.stackUrg * 0.5;
+    }
+    return 0;
   }
 
   function aiLeaderSeat(state) {
@@ -3161,7 +3259,7 @@
     else if (t === 'gather_wood' || t === 'gather_stone' || t === 'gather_gold') {
       const tile = state.tiles[action.tileId];
       const got = previewGatherYield(state, seat, tile, t);
-      score = aiMarginalResourceUtility(state, seat, got) - 0.5;
+      score = aiMarginalResourceUtility(state, seat, got) - 0.5 + aiGatherPlanBonus(state, seat, got);
     } else if (t === 'battle') {
       score = aiScoreBattleAction(state, seat, action.fromId, action.toId);
     } else if (t === 'march') {
@@ -3256,6 +3354,7 @@
     if (t === 'battle_resolve' && action.advance && score > -90) {
       score += aiOpponentDenyScore(state, seat, { t: 'march', fromId: state.pendingBattle?.fromId, toId: state.pendingBattle?.toId });
     }
+    if (score > -90 && t !== 'endTurn') score += aiSpendApWithoutPlanPenalty(state, seat, action);
     if (score > -90 && t !== 'endTurn') score += aiFutilityPenalty(state, seat, action);
     if (score > -90 && t !== 'endTurn') score += aiFactionPlaybookBonus(state, seat, action);
     if (score > -90 && t !== 'endTurn') score = aiApplyGloryLens(state, seat, action, score);
