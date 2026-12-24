@@ -24,19 +24,7 @@
   function tileCountForPlayers(count) {
     return hexCountForRadius(boardRadiusForPlayers(count));
   }
-  const GLORY_TARGET = {
-    dragon: 20,
-    unicorn: 20,
-    elf: 17,
-    goblin: 16,
-    phoenix: 18,
-    griffin: 17,
-    kraken: 19,
-    fairy: 16,
-    troll: 18,
-    sphinx: 15,
-    default: 20,
-  };
+  const GLORY_WIN = 25;
   /** Fairy end-of-turn Ledger: +1 per this many hexes you own (paint fights matter). */
   const FAIRY_LEDGER_HEX_CHUNK = 8;
   const DEFAULT_AP = 5;
@@ -127,9 +115,7 @@
   }
   const UNICORN_GLEAM_MAX_STEPS = 2;
 
-  const GLORY_MAX = Math.max(...Object.values(GLORY_TARGET));
-  /** Default win line when no per-people target applies. */
-  const GLORY_WIN = GLORY_TARGET.default;
+  const GLORY_MAX = GLORY_WIN;
 
   const AXIAL = [
     [1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1],
@@ -248,9 +234,8 @@
     return Factions() && p ? Factions().byId[p.factionId] : null;
   }
 
-  function gloryTarget(seat, state) {
-    const fid = state.players[seat]?.factionId;
-    return GLORY_TARGET[fid] || GLORY_WIN;
+  function gloryTarget(_seat, _state) {
+    return GLORY_WIN;
   }
 
   function awardGlory(state, seat, amount, message) {
@@ -3468,7 +3453,6 @@
     TERRAIN_RULES,
     AP_COST,
     GLORY_WIN,
-    GLORY_TARGET,
     ledgerGloryGain,
     hoardGemsReady,
     unicornGleamMaxSteps: UNICORN_GLEAM_MAX_STEPS,

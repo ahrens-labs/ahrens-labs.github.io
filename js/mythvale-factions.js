@@ -2,17 +2,18 @@
 (function (root) {
   'use strict';
 
+  const GLORY_WIN = 25;
   const GLORY_GOALS = {
-    dragon: 20,
-    unicorn: 20,
-    elf: 17,
-    goblin: 16,
-    phoenix: 18,
-    griffin: 17,
-    kraken: 19,
-    fairy: 16,
-    troll: 18,
-    sphinx: 15,
+    dragon: GLORY_WIN,
+    unicorn: GLORY_WIN,
+    elf: GLORY_WIN,
+    goblin: GLORY_WIN,
+    phoenix: GLORY_WIN,
+    griffin: GLORY_WIN,
+    kraken: GLORY_WIN,
+    fairy: GLORY_WIN,
+    troll: GLORY_WIN,
+    sphinx: GLORY_WIN,
   };
 
   const FACTIONS = [
@@ -244,9 +245,9 @@
     },
     {
       title: 'Glory & victory',
-      body: 'Each people races to their own Glory goal (see “Your powers” — roughly 15–20). End turn Ledger pays for the board you create (blessings, outposts, wild camps, hoard gems, and so on) without waiting on rivals to cooperate. Instant Glory still rewards fight payoffs — summits seized, hoards plundered, Unicorn defensive stands, and similar. Track progress on the standings strip. First player to their goal wins; the game then shows a scorecard reveal (skippable).',
+      body: 'Every people races to 25 Glory (same goal for all). End turn Ledger pays for the board you create (blessings, outposts, wild camps, hoard gems, and so on) without waiting on rivals to cooperate. Instant Glory still rewards fight payoffs — summits seized, hoards plundered, Unicorn defensive stands, and similar. Track progress on the standings strip. First player to 25 wins; the game then shows a scorecard reveal (skippable).',
     },
   ];
 
-  root.MythvaleFactions = { FACTIONS, byId, SHARED_RULES, GLORY_GOALS };
+  root.MythvaleFactions = { FACTIONS, byId, SHARED_RULES, GLORY_WIN, GLORY_GOALS };
 }(typeof globalThis !== 'undefined' ? globalThis : window));

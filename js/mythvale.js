@@ -1585,8 +1585,7 @@
   }
 
   function allPeoplesRulesHtml() {
-    const goals = F.GLORY_GOALS || {};
-    return F.FACTIONS.map((fac) => factionRulesDetailHtml(fac, { gloryTarget: goals[fac.id] || E.GLORY_WIN })).join('');
+    return F.FACTIONS.map((fac) => factionRulesDetailHtml(fac, { gloryTarget: E.GLORY_WIN })).join('');
   }
 
   function openFullRulesModal() {
