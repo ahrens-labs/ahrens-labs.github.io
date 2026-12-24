@@ -1854,6 +1854,48 @@ body {
   place-items: center;
   padding: 12px;
 }
+.vc-sim-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: rgba(8, 18, 32, 0.62);
+  backdrop-filter: blur(4px);
+  box-sizing: border-box;
+}
+.vc-sim-dialog-back {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.vc-sim-dialog-panel {
+  position: relative;
+  z-index: 1;
+  width: min(440px, 100%);
+  max-height: min(90vh, 620px);
+  overflow: auto;
+  margin: 0;
+  text-align: left;
+  box-shadow: 0 0 0 3px #1f4d8c, 0 18px 44px rgba(0, 0, 0, 0.42);
+}
+.vc-sim-dialog-panel > h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.35rem;
+  padding-right: 2rem;
+}
+.vc-sim-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 1.1rem;
+}
 .vc-card-modal-backdrop {
   position: absolute;
   inset: 0;

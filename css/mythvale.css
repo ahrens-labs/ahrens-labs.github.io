@@ -253,7 +253,8 @@ body {
 .mv-battle-outline { stroke: #ff4d5e; stroke-width: 3; stroke-dasharray: 7 5; fill: none; filter: drop-shadow(0 0 4px rgba(255, 70, 90, 0.85)); }
 .mv-cue-dot.battle { background: #ff5c6a; }
 #mv-modal-root { position: fixed; inset: 0; z-index: 85; pointer-events: none; }
-#mv-modal-root .mv-battle-back { pointer-events: auto; }
+#mv-modal-root .mv-battle-back,
+#mv-modal-root .mv-modal-overlay { pointer-events: auto; }
 .mv-battle-back {
   position: fixed; inset: 0; z-index: 85; display: flex; align-items: center; justify-content: center;
   padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
@@ -721,6 +722,13 @@ button.mv-seat:hover { background: rgba(255,248,232,0.85); }
 .mv-rules-pane h3 { margin: 0 0 0.5rem; font-size: 1rem; color: #3d2066; }
 .mv-rules-pane-you .mv-rules-block { max-height: 52vh; overflow: auto; }
 .mv-modal-body-one { grid-template-columns: 1fr !important; }
+.mv-sim-seat { margin: 0.65rem 0 0.85rem; }
+.mv-sim-seat .faction-pick-grid {
+  max-height: min(28vh, 200px);
+  overflow-y: auto;
+  margin-top: 0.35rem;
+}
+.mv-sim-peoples { margin-top: 0.5rem; }
 .mv-recap-modal .log-box { max-height: min(42vh, 320px); }
 .mv-recap-modal .mv-faction-card { margin-bottom: 0.5rem; }
 

@@ -2253,34 +2253,46 @@
     const seg = (k, opts) => `<div class="seg" data-k="${k}">${Object.keys(opts).map((v) => `<button type="button" data-v="${v}" class="${String(sim[k]) === String(v) ? 'on' : ''}">${opts[v]}</button>`).join('')}</div>`;
     closeSimModal();
     simOverlayEl = document.createElement('div');
-    simOverlayEl.className = 'vc-sim-setup';
-    simOverlayEl.style.cssText = 'position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:1rem;background:rgba(8,12,24,.65);backdrop-filter:blur(3px)';
-    simOverlayEl.innerHTML = `<div class="panel gh-card" style="max-width:420px;width:100%" role="dialog" aria-modal="true">
-      <h2>🧪 Computer vs computer</h2>
-      <p class="muted">Admin only. Schools play a full card season while you watch. Nothing is saved or added to game history.</p>
-      <div class="field"><span class="label">Schools</span>${seg('schools', { 2: '2 schools', 4: '4 schools' })}</div>
-      <div class="field"><span class="label">Speed label</span>${seg('speed', speeds)}<p class="muted field-hint">Turbo runs instantly; Fast and Watch step through rounds at normal pace.</p></div>
-      <button type="button" class="btn big" id="vc-sim-go">▶ Start</button>
-      <button type="button" class="btn ghost sm" id="vc-sim-x" style="margin-top:.5rem">Cancel</button>
-    </div>`;
+    simOverlayEl.className = 'vc-sim-dialog';
+    simOverlayEl.innerHTML = `<button type="button" class="vc-sim-dialog-back" aria-label="Close"></button>
+      <div class="vc-sim-dialog-panel setup-card gh-card panel" role="dialog" aria-modal="true" aria-labelledby="vc-sim-title">
+        <h2 id="vc-sim-title">🧪 Computer vs computer</h2>
+        <p class="muted">Admin only. Schools play a full card season while you watch. Nothing is saved or added to game history.</p>
+        <div class="field vc-setup-size">
+          <span class="label">Schools in the season</span>
+          <p class="field-hint muted">2 or 4 computer schools only.</p>
+          ${seg('schools', { 2: '2 schools', 4: '4 schools' })}
+        </div>
+        <div class="field">
+          <span class="label">Speed</span>
+          ${seg('speed', speeds)}
+          <p class="muted field-hint">Turbo runs instantly; Fast and Watch step through rounds at normal pace.</p>
+        </div>
+        <div class="vc-sim-dialog-actions">
+          <button type="button" class="btn big" id="vc-sim-go">▶ Start</button>
+          <button type="button" class="btn ghost" id="vc-sim-x">Cancel</button>
+        </div>
+      </div>`;
     document.body.appendChild(simOverlayEl);
+    const panel = simOverlayEl.querySelector('.vc-sim-dialog-panel');
+    simOverlayEl.querySelector('.vc-sim-dialog-back').onclick = () => closeSimModal();
+    panel.addEventListener('click', (e) => e.stopPropagation());
     simOverlayEl.addEventListener('click', (e) => {
-      if (e.target === simOverlayEl) closeSimModal();
+      if (e.target === simOverlayEl || e.target.classList.contains('vc-sim-dialog-back')) closeSimModal();
     });
-    simOverlayEl.querySelector('.gh-card').addEventListener('click', (e) => e.stopPropagation());
-    simOverlayEl.querySelector('#vc-sim-x').onclick = () => closeSimModal();
-    simOverlayEl.querySelector('#vc-sim-go').onclick = () => {
+    panel.querySelector('#vc-sim-x').onclick = () => closeSimModal();
+    panel.querySelector('#vc-sim-go').onclick = () => {
       if (!isAdmin) return;
       saveSimPrefs(sim);
       startSim(sim);
     };
-    simOverlayEl.addEventListener('click', (e) => {
-      const b = e.target.closest('.seg button');
-      if (!b) return;
-      const k = b.parentNode.dataset.k;
-      if (k === 'schools') sim.schools = Number(b.dataset.v);
-      else if (k === 'speed') sim.speed = b.dataset.v;
-      [...b.parentNode.children].forEach((x) => x.classList.toggle('on', x === b));
+    panel.querySelectorAll('.seg button').forEach((b) => {
+      b.onclick = () => {
+        const k = b.parentNode.dataset.k;
+        if (k === 'schools') sim.schools = Number(b.dataset.v);
+        else if (k === 'speed') sim.speed = b.dataset.v;
+        [...b.parentNode.children].forEach((x) => x.classList.toggle('on', x === b));
+      };
     });
   }
 

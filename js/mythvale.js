@@ -3117,56 +3117,128 @@
     render();
   }
 
+  let simModalState = null;
+
   function closeSimModal() {
+    simModalState = null;
     const root = document.getElementById('mv-modal-root');
     if (root) root.innerHTML = '';
   }
 
-  function openSimSetup() {
-    if (!isAdmin) return;
-    const sim = Object.assign({ players: 4, speed: 'fast' }, simPrefs());
-    sim.players = Math.min(4, Math.max(2, Number(sim.players) || 4));
+  function segOptionOn(sim, k, v) {
+    if (k === 'players') return Number(sim[k]) === Number(v);
+    return sim[k] === v;
+  }
+
+  function ensureSimFactions(sim) {
+    const n = sim.players;
+    if (!Array.isArray(sim.factionIds)) sim.factionIds = shuffleFactions(n);
+    if (sim.factionIds.length !== n || new Set(sim.factionIds).size !== n) {
+      sim.factionIds = shuffleFactions(n);
+    }
+  }
+
+  function simFactionsTaken(sim, exceptSeat) {
+    const used = new Set();
+    for (let i = 0; i < sim.players; i++) {
+      if (i !== exceptSeat && sim.factionIds[i]) used.add(sim.factionIds[i]);
+    }
+    return used;
+  }
+
+  function simFactionPickGrid(seatIndex, sim) {
+    const taken = simFactionsTaken(sim, seatIndex);
+    const cur = sim.factionIds[seatIndex];
+    return F.FACTIONS.map((fac) => {
+      const disabled = taken.has(fac.id) && fac.id !== cur;
+      return `<button type="button" class="faction-pick${cur === fac.id ? ' on' : ''}${disabled ? ' taken' : ''}" data-sim-fseat="${seatIndex}" data-fid="${fac.id}" ${disabled ? 'disabled' : ''}>
+        <span class="ico">${fac.icon}</span><b>${esc(fac.name)}</b><small>${esc(fac.tagline)}</small>
+      </button>`;
+    }).join('');
+  }
+
+  function paintSimModal() {
+    const sim = simModalState;
+    if (!sim || !isAdmin) return;
+    ensureSimFactions(sim);
     const speeds = Object.fromEntries(Object.keys(SIM_SPEEDS).map((k) => [k, SIM_SPEEDS[k].name]));
-    const seg = (k, opts) => `<div class="seg" data-k="${k}">${Object.keys(opts).map((v) => `<button type="button" data-v="${v}" class="${sim[k] === v ? 'on' : ''}">${opts[v]}</button>`).join('')}</div>`;
-    const html = `<div class="mv-modal-overlay" data-close-sim>
+    const seg = (k, opts) => `<div class="seg" data-k="${k}">${Object.keys(opts).map((v) => `<button type="button" data-v="${v}" class="${segOptionOn(sim, k, v) ? 'on' : ''}">${opts[v]}</button>`).join('')}</div>`;
+    const seatBlocks = [];
+    for (let i = 0; i < sim.players; i++) {
+      const fac = F.byId[sim.factionIds[i]];
+      seatBlocks.push(`<div class="mv-sim-seat">
+        <span class="label">Computer ${i + 1}${fac ? ` · ${fac.icon} ${esc(fac.name)}` : ''}</span>
+        <div class="faction-pick-grid">${simFactionPickGrid(i, sim)}</div>
+      </div>`);
+    }
+    const root = document.getElementById('mv-modal-root');
+    root.innerHTML = `<div class="mv-modal-overlay mv-sim-overlay">
       <div class="mv-modal panel" role="dialog" aria-modal="true" aria-labelledby="mv-sim-title">
-        <header class="mv-modal-head"><h2 id="mv-sim-title">🧪 Computer vs computer</h2><button type="button" class="btn ghost sm" data-close-sim aria-label="Close">✕</button></header>
+        <header class="mv-modal-head"><h2 id="mv-sim-title">🧪 Computer vs computer</h2><button type="button" class="btn ghost sm" id="mv-sim-close" aria-label="Close">✕</button></header>
         <div class="mv-modal-body mv-modal-body-one">
-          <p class="muted">Admin only. Mythic peoples play a full match while you watch. Nothing is saved or added to game history.</p>
+          <p class="muted">Admin only. Pick each computer’s people, then watch a full match. Nothing is saved or added to game history.</p>
           <div class="field"><span class="label">Players</span>${seg('players', { 2: '2', 3: '3', 4: '4' })}</div>
+          <div class="field mv-sim-peoples"><span class="label">Mythic peoples (one per seat)</span>${seatBlocks.join('')}</div>
           <div class="field"><span class="label">Speed</span>${seg('speed', speeds)}</div>
           <button type="button" class="btn big" id="mv-sim-go">▶ Start</button>
         </div>
       </div></div>`;
-    const root = document.getElementById('mv-modal-root');
-    root.innerHTML = html;
     const overlay = root.querySelector('.mv-modal-overlay');
+    const panel = overlay.querySelector('.mv-modal');
     overlay.addEventListener('click', (e) => {
-      if (e.target === overlay || e.target.closest('[data-close-sim]:not(.mv-modal-overlay)')) closeSimModal();
+      if (e.target === overlay) closeSimModal();
     });
-    overlay.querySelector('.mv-modal').addEventListener('click', (e) => e.stopPropagation());
-    overlay.querySelector('#mv-sim-go').onclick = () => {
+    panel.addEventListener('click', (e) => e.stopPropagation());
+    panel.querySelector('#mv-sim-close').onclick = () => closeSimModal();
+    panel.querySelector('#mv-sim-go').onclick = () => {
       if (!isAdmin) return;
-      saveSimPrefs(sim);
+      saveSimPrefs({ players: sim.players, speed: sim.speed, factionIds: sim.factionIds.slice() });
       startSim(sim);
     };
-    overlay.addEventListener('click', (e) => {
-      const b = e.target.closest('.seg button');
-      if (!b) return;
-      e.stopPropagation();
-      const k = b.parentNode.dataset.k;
-      if (k === 'players') sim.players = Number(b.dataset.v);
-      else if (k === 'speed') sim.speed = b.dataset.v;
-      [...b.parentNode.children].forEach((x) => x.classList.toggle('on', x === b));
+    panel.querySelectorAll('.seg button').forEach((b) => {
+      b.onclick = () => {
+        const k = b.parentNode.dataset.k;
+        if (k === 'players') {
+          const next = Number(b.dataset.v);
+          if (next !== sim.players) {
+            sim.players = next;
+            ensureSimFactions(sim);
+            paintSimModal();
+          }
+          return;
+        }
+        if (k === 'speed') sim.speed = b.dataset.v;
+        paintSimModal();
+      };
     });
+    panel.querySelectorAll('[data-sim-fseat]').forEach((btn) => {
+      btn.onclick = () => {
+        if (btn.disabled) return;
+        sim.factionIds[Number(btn.dataset.simFseat)] = btn.dataset.fid;
+        paintSimModal();
+      };
+    });
+  }
+
+  function openSimSetup() {
+    if (!isAdmin) return;
+    const sim = Object.assign({ players: 4, speed: 'fast', factionIds: null }, simPrefs());
+    sim.players = Math.min(4, Math.max(2, Number(sim.players) || 4));
+    ensureSimFactions(sim);
+    simModalState = sim;
+    paintSimModal();
   }
 
   function startSim(sim) {
     if (!isAdmin) return;
     closeSimModal();
     const n = Math.min(4, Math.max(2, sim.players | 0));
-    const factions = shuffleFactions(n);
-    const players = factions.map((factionId, i) => ({
+    const factionIds = (sim.factionIds || shuffleFactions(n)).slice(0, n);
+    if (factionIds.length !== n || new Set(factionIds).size !== n) {
+      toast('Each computer needs a different people.');
+      return;
+    }
+    const players = factionIds.map((factionId, i) => ({
       name: `Computer ${i + 1}`,
       ai: true,
       factionId,
@@ -3176,7 +3248,7 @@
       state: E.newGame({ players }),
       speed: sim.speed || 'fast',
       view: 0,
-      simOpts: { players: n },
+      simOpts: { players: n, factionIds },
     });
   }
 
