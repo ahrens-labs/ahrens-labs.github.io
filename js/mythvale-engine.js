@@ -263,16 +263,17 @@
     return state.tiles.filter((t) => t.markers?.ash && t.markers.ashFrom === seat);
   }
 
+  const GOBLIN_LEDGER_WARRIORS_PER_GLORY = 8;
+
   function goblinLedgerGloryFromMovers(n) {
-    return Math.floor((n || 0) / 5);
+    return Math.floor((n || 0) / GOBLIN_LEDGER_WARRIORS_PER_GLORY);
   }
 
-  /** Adjacent land hex for Warren dawn spawn, or null — never spawns on the warren or into water. */
-  function warrenSpawnHex(state, warrenTile) {
-    const opts = neighborTiles(state, warrenTile)
+  /** Every adjacent empty land hex a Warren can spill a goblin onto at dawn (not water). */
+  function warrenAdjacentSpawnHexes(state, warrenTile) {
+    return neighborTiles(state, warrenTile)
       .filter((nt) => nt.terrain !== 'water' && emptyHex(nt))
       .sort((a, b) => a.id - b.id);
-    return opts[0] || null;
   }
 
   function playerFactionId(state, seat) {
@@ -1118,11 +1119,11 @@
       let spawned = 0;
       state.tiles.forEach((t) => {
         if (t.piece?.kind !== 'structure' || t.piece.subtype !== 'warren' || t.piece.seat !== seat) return;
-        const nt = warrenSpawnHex(state, t);
-        if (!nt) return; /* no free adjacent land hex — this warren spawns nothing */
-        placeWarrior(nt, seat, { fresh: true });
-        setOwner(nt, seat);
-        spawned += 1;
+        warrenAdjacentSpawnHexes(state, t).forEach((nt) => {
+          placeWarrior(nt, seat, { fresh: true });
+          setOwner(nt, seat);
+          spawned += 1;
+        });
       });
       log(state, seat, spawned
         ? `Warrens spawned ${spawned} goblin${spawned === 1 ? '' : 's'} on adjacent land hexes.`
@@ -2716,7 +2717,7 @@
     if (fid === 'dragon') goal = Math.max(goal, 3);
     if (fid === 'goblin') {
       const horde = aiLedgerUnitCount(state, seat);
-      goal = Math.max(goal, Math.min(48, horde + 4, Math.max(10, Math.ceil(need) * 5 + 2)));
+      goal = Math.max(goal, Math.min(48, horde + 4, Math.max(10, Math.ceil(need) * GOBLIN_LEDGER_WARRIORS_PER_GLORY + 2)));
     }
     const caps = {
       elf: 16, unicorn: 16, goblin: 48, phoenix: 16, griffin: 8, kraken: 16,
