@@ -61,6 +61,7 @@
     tentacle: 1,
     kindle: 1,
     flame_sweep: 1,
+    peak_flight: 2,
     smash: 1,
     gleam_rush: 2,
     arrow_shot: 1,
@@ -316,6 +317,21 @@
         awardGlory(state, attackerSeat, 1, 'Bulwark broken (+1 Glory).');
       }
     }
+  }
+
+  function flameSweepAdjacentStructures(state, fromTile) {
+    const out = [];
+    neighbors(fromTile).forEach((n) => {
+      const t = tileAt(state, n.q, n.r);
+      if (t?.piece?.kind === 'structure') out.push(t);
+    });
+    return out;
+  }
+
+  function canFlameSweepFrom(state, seat, fromId) {
+    const from = state.tiles[fromId];
+    if (!from?.piece || from.piece.seat !== seat || !isMover(from.piece)) return false;
+    return flameSweepAdjacentStructures(state, from).length > 0;
   }
 
   function gloryOnStructureBurned(state, seat, tile, burnedPiece) {
@@ -1038,7 +1054,7 @@
   function moverStepFromAction(action) {
     if (!action) return null;
     const t = action.t;
-    const moverTypes = ['march', 'gleam_rush', 'soar', 'pixie_lift', 'mob_shift'];
+    const moverTypes = ['march', 'gleam_rush', 'soar', 'pixie_lift', 'peak_flight', 'mob_shift'];
     if (moverTypes.includes(t) && action.fromId != null && action.toId != null) {
       return { fromId: action.fromId, toId: action.toId };
     }
@@ -1091,7 +1107,7 @@
     if (fid === 'dragon') {
       state.tiles.forEach((t) => {
         if (t.piece && t.piece.kind === 'structure' && t.piece.subtype === 'hoard' && t.piece.seat === seat) {
-          t.piece.gems = Math.min(6, (t.piece.gems || 0) + 2);
+          t.piece.gems = Math.min(6, (t.piece.gems || 0) + 1);
         }
       });
       log(state, seat, 'Hoards gained gems.');
@@ -1989,20 +2005,54 @@
     }
 
     if (t === 'flame_sweep' && fid === 'dragon') {
-      const tile = state.tiles[action.tileId];
-      if (!tile || !tile.piece || tile.piece.kind !== 'structure') return dry ? false : { ok: false, error: 'No structure there.' };
-      if (tile.piece.seat === seat) return dry ? false : { ok: false, error: 'Enemy structure only.' };
       const from = state.tiles[action.fromId];
-      if (!from || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Need your adjacent warrior.' };
-      if (!neighbors(from).some((n) => n.q === tile.q && n.r === tile.r)) return dry ? false : { ok: false, error: 'Not adjacent.' };
+      if (!from || !from.piece || from.piece.seat !== seat || !isMover(from.piece)) {
+        return dry ? false : { ok: false, error: 'Select your warrior.' };
+      }
+      const targets = flameSweepAdjacentStructures(state, from);
+      if (!targets.length) return dry ? false : { ok: false, error: 'No structures on adjacent hexes.' };
       const afford = affordAp(state, AP_COST.flame_sweep, dry, 'Need 1 AP.');
       if (afford !== true) return afford;
       if (!dry) {
         spendAp(state, AP_COST.flame_sweep);
-        const burned = tile.piece;
-        tile.piece = null;
-        log(state, seat, 'Flame swept a structure.');
-        gloryOnStructureBurned(state, seat, tile, burned);
+        targets.forEach((tile) => {
+          const burned = tile.piece;
+          tile.piece = null;
+          gloryOnStructureBurned(state, seat, tile, burned);
+        });
+        log(state, seat, `Flame sweep scorched ${targets.length} adjacent structure${targets.length === 1 ? '' : 's'}.`);
+        afterBoardChange(state);
+      }
+      return dry ? true : { ok: true };
+    }
+
+    if (t === 'peak_flight' && fid === 'dragon') {
+      const from = state.tiles[action.fromId];
+      const to = state.tiles[action.toId];
+      if (!from || !to || !from.piece || from.piece.seat !== seat || !isMover(from.piece)) {
+        return dry ? false : { ok: false, error: 'Select your warrior on a mountain.' };
+      }
+      if (from.id === to.id) return dry ? false : { ok: false, error: 'Pick a different mountain.' };
+      if (from.terrain !== 'mountain' || to.terrain !== 'mountain') {
+        return dry ? false : { ok: false, error: 'Fly from one mountain hex to another.' };
+      }
+      if (to.piece?.kind === 'structure') return dry ? false : { ok: false, error: 'Structure blocks landing.' };
+      const afford = affordAp(state, AP_COST.peak_flight, dry, 'Need 2 AP.');
+      if (afford !== true) return afford;
+      if (!dry) {
+        spendAp(state, AP_COST.peak_flight);
+        const mover = from.piece;
+        let bout = null;
+        if (to.piece && to.piece.kind === 'warrior' && to.piece.seat !== seat) {
+          bout = battle(state, seat, from, to);
+          if (!bout.ok) return bout;
+        }
+        vacateHex(from);
+        to.piece = copyMoverForSeat(mover, seat);
+        log(state, seat, 'Wing flight between peaks (2 AP).');
+        trackMoverStep(state, seat, action.fromId, action.toId);
+        afterBoardChange(state);
+        return withBattleOnSuccess({ ok: true }, bout);
       }
       return dry ? true : { ok: true };
     }
@@ -2353,7 +2403,8 @@
     if (fid === 'fairy' && state.apLeft >= 1) acts.push({ t: 'sparkle', tileId: -1 });
     if (fid === 'kraken' && state.apLeft >= 1) acts.push({ t: 'tentacle', tileId: -1 });
     if (fid === 'phoenix' && state.apLeft >= 1) acts.push({ t: 'kindle', tileId: -1 });
-    if (fid === 'dragon' && state.apLeft >= 1) acts.push({ t: 'flame_sweep', fromId: -1, tileId: -1 });
+    if (fid === 'dragon' && state.apLeft >= 1) acts.push({ t: 'flame_sweep', fromId: -1 });
+    if (fid === 'dragon' && state.apLeft >= AP_COST.peak_flight) acts.push({ t: 'peak_flight', fromId: -1, toId: -1 });
     if (fid === 'troll' && state.apLeft >= 1) acts.push({ t: 'smash', fromId: -1, toId: -1 });
     if (fid === 'unicorn' && state.apLeft >= 2) acts.push({ t: 'gleam_rush', fromId: -1, toId: -1 });
     if (fid === 'elf' && (state.apLeft >= 1 || p.factionState.freeArrow)) acts.push({ t: 'arrow_shot', fromId: -1, toId: -1 });
@@ -2718,6 +2769,7 @@
         b += hoards < 2 ? 10 : hoards < 4 ? 7 : 4;
       }
       if (t === 'gather_gold' && tile && hoardAdjacent(state, seat, tile)) b += 3;
+      if (t === 'peak_flight' && to?.terrain === 'mountain') b += 5;
     } else if (fid === 'goblin') {
       if (t === 'raid') b += 3;
       const wildPush = stack < 3 ? 7 : stack < 7 ? 5 : 3;
@@ -2777,14 +2829,20 @@
       return 8 + (tile ? aiTileGloryValue(state, seat, tile) : 0);
     }
     if (t === 'riddle_payout') return 3;
-    if (t === 'flame_sweep' && isEnemyPiece(tile?.piece, seat) && tile?.piece?.subtype === 'hoard') return 2;
-    if (
-      t === 'flame_sweep'
-      && playerFactionId(state, seat) === 'dragon'
-      && isEnemyPiece(tile?.piece, seat)
-      && tile?.terrain === 'mountain'
-    ) return 2;
-    if (t === 'flame_sweep' && isEnemyPiece(tile?.piece, seat) && (tile?.piece?.shield || 0) > 0) return 1;
+    if (t === 'flame_sweep' && action.fromId != null) {
+      const from = state.tiles[action.fromId];
+      if (from) {
+        let g = 0;
+        flameSweepAdjacentStructures(state, from).forEach((adj) => {
+          const p = adj.piece;
+          if (!p || p.seat === seat) return;
+          if (p.subtype === 'hoard') g += 2;
+          else if (playerFactionId(state, seat) === 'dragon' && adj.terrain === 'mountain') g += 2;
+          else if ((p.shield || 0) > 0) g += 1;
+        });
+        return g;
+      }
+    }
     if (t === 'smash' && isEnemyPiece(to?.piece, seat) && (to?.summit || to?.markers?.pass)) return 1;
     if (t === 'battle' && isEnemyPiece(to?.piece, seat) && to?.piece?.kind === 'herald') return 2;
     if (t === 'battle' && isEnemyPiece(to?.piece, seat) && to?.summit) return 2;
@@ -2941,7 +2999,9 @@
     if (t === 'battle' || t === 'smash' || t === 'arrow_shot' || t === 'undertow' || t === 'gleam_rush') {
       strike(to);
     } else if (t === 'flame_sweep') {
-      strike(tile);
+      const from = action.fromId != null ? state.tiles[action.fromId] : null;
+      if (from) flameSweepAdjacentStructures(state, from).forEach((adj) => strike(adj));
+      else strike(tile);
     } else if (t === 'march') {
       if (to?.piece && to.piece.seat !== seat) strike(to);
       else bonus += aiOpponentTerritoryDeny(state, seat, to) * 1.1;
@@ -3119,7 +3179,15 @@
       const tile = state.tiles[action.tileId];
       score = 3.5 + (tile ? aiTileGloryValue(state, seat, tile) : 0) + aiLedgerBumpFromAction(state, seat, action) * 3;
     } else if (t === 'flame_sweep') {
-      score = aiScoreCertainStrike(state, seat, state.tiles[action.tileId], AP_COST.flame_sweep);
+      const from = state.tiles[action.fromId];
+      score = 1.5;
+      if (from) {
+        flameSweepAdjacentStructures(state, from).forEach((adj) => {
+          score += aiOpponentPieceDeny(state, seat, adj) * 0.55;
+          if (adj.piece && adj.piece.seat !== seat) score += 2;
+        });
+      }
+      score -= AP_COST.flame_sweep * 0.35;
     } else if (t === 'smash') {
       score = aiScoreCertainStrike(state, seat, state.tiles[action.toId], state.freeSmash ? 0 : AP_COST.smash);
     } else if (t === 'gleam_rush') {
@@ -3131,12 +3199,13 @@
       }
     } else if (t === 'arrow_shot') {
       score = aiScoreCertainStrike(state, seat, state.tiles[action.toId], p.factionState?.freeArrow ? 0 : AP_COST.arrow_shot);
-    } else if (t === 'soar' || t === 'pixie_lift') {
+    } else if (t === 'soar' || t === 'pixie_lift' || t === 'peak_flight') {
       const to = state.tiles[action.toId];
       if (to?.piece?.kind === 'warrior' && to.piece.seat !== seat) {
         score = aiScoreBattleAction(state, seat, action.fromId, action.toId);
       } else {
         score = 2 + (to ? aiTileGloryValue(state, seat, to) : 0) + aiLedgerBumpFromAction(state, seat, action) * 3;
+        if (t === 'peak_flight') score -= AP_COST.peak_flight * 0.3;
       }
     } else if (t === 'undertow') {
       score = aiScoreCertainStrike(state, seat, state.tiles[action.toId], AP_COST.undertow);
@@ -3260,11 +3329,17 @@
     }
     if (fid === 'dragon') {
       for (const from of state.tiles) {
-        if (!from.piece || from.piece.seat !== seat) continue;
-        neighbors(from).forEach((n) => {
-          const tile = tileAt(state, n.q, n.r);
-          if (tile) aiPushLegal(acts, state, seat, { t: 'flame_sweep', fromId: from.id, tileId: tile.id });
-        });
+        if (canFlameSweepFrom(state, seat, from.id)) {
+          aiPushLegal(acts, state, seat, { t: 'flame_sweep', fromId: from.id });
+        }
+      }
+      for (const from of state.tiles) {
+        if (!from.piece || from.piece.seat !== seat || from.terrain !== 'mountain') continue;
+        for (const dest of state.tiles) {
+          if (dest.terrain === 'mountain' && dest.id !== from.id) {
+            aiPushLegal(acts, state, seat, { t: 'peak_flight', fromId: from.id, toId: dest.id });
+          }
+        }
       }
     }
     if (fid === 'troll') {

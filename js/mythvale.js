@@ -204,7 +204,7 @@
     'muster', 'march', 'build', 'gather_wood', 'gather_stone', 'gather_gold',
     'bless_grove', 'sparkle', 'tentacle', 'kindle', 'bulwark', 'raid', 'prophesy',
     'riddle_payout', 'crown_herald', 'glamour_swap', 'mob_shift', 'flame_sweep',
-    'smash', 'arrow_shot', 'soar', 'pixie_lift', 'gleam_rush', 'undertow',
+    'smash', 'arrow_shot', 'soar', 'pixie_lift', 'peak_flight', 'gleam_rush', 'undertow',
     'battle_resolve', 'endTurn', 'playCard', 'reinforce',
   ]);
   let setup = {
@@ -1324,8 +1324,8 @@
     dragon: {
       summary: 'Burn rivals now; bank hoard gems on your Ledger.',
       steps: [
-        { key: 'omen', title: 'Hoard gleam', lead: 'Gems swell on each Hoard (for cards & flex).' },
-        { key: 'act', title: 'Burn & quarry', lead: 'Flame Sweep peaks (+2) or bulwarks (+1); Heralds & summits (+2).' },
+        { key: 'omen', title: 'Hoard gleam', lead: '+1 gem on each Hoard at dawn.' },
+        { key: 'act', title: 'Burn & quarry', lead: 'Flame Sweep all adjacent structures; Peak Flight between mountains (2 AP).' },
         { key: 'ledger', title: 'End turn', lead: 'Bank hoard gems + treasury; rivals race your peaks.' },
       ],
     },
@@ -1852,11 +1852,18 @@
       if (ui.swapA != null) hl.add(ui.swapA);
     }
     if (ui.tool === 'mob_shift' && ui.fromId != null) hl.add(ui.fromId);
-    if (ui.tool === 'flame_sweep' && sel != null) {
-      E.neighbors(state.tiles[sel]).forEach((n) => {
-        const t = E.tileAt(state, n.q, n.r);
-        if (t && E.legal(state, seat, { t: 'flame_sweep', fromId: sel, tileId: t.id })) hl.add(t.id);
+    if (ui.tool === 'flame_sweep') {
+      state.tiles.forEach((t) => {
+        if (E.legal(state, seat, { t: 'flame_sweep', fromId: t.id })) hl.add(t.id);
       });
+    }
+    const pickPeakFlight = ['peak_flight'];
+    if (pickPeakFlight.includes(ui.tool) && ui.fromId != null) {
+      const from = state.tiles[ui.fromId];
+      state.tiles.forEach((t) => {
+        if (t.terrain === 'mountain' && E.legal(state, seat, { t: 'peak_flight', fromId: ui.fromId, toId: t.id })) hl.add(t.id);
+      });
+      if (from) hl.add(from.id);
     }
     if (ui.tool === 'smash' && sel != null) {
       E.neighbors(state.tiles[sel]).forEach((n) => {
@@ -1883,6 +1890,14 @@
           (dest) => dest.id !== t.id && E.legal(state, seat, { t: 'march', fromId: t.id, toId: dest.id }),
         );
         if (can) s.add(t.id);
+      });
+    } else if (ui.tool === 'flame_sweep') {
+      state.tiles.forEach((t) => {
+        if (E.legal(state, seat, { t: 'flame_sweep', fromId: t.id })) s.add(t.id);
+      });
+    } else if (ui.tool === 'peak_flight') {
+      state.tiles.forEach((t) => {
+        if (t.piece?.kind === 'warrior' && t.piece.seat === seat && t.terrain === 'mountain') s.add(t.id);
       });
     } else if (ui.tool === 'battle') {
       state.tiles.forEach((t) => {
@@ -2032,7 +2047,7 @@
         ? `<p class="mv-map-cue"><span class="mv-cue-dot action"></span>Tap the <b>second adjacent warrior</b> (${Math.max(0, n - 1)} target${n === 1 ? '' : 's'}).</p>`
         : '<p class="mv-map-cue warn"><span class="mv-cue-dot action"></span>No adjacent warrior to swap with.</p>';
     }
-    if (['soar', 'pixie_lift', 'gleam_rush', 'undertow', 'flame_sweep', 'smash', 'arrow_shot'].includes(t)) {
+    if (['soar', 'pixie_lift', 'peak_flight', 'gleam_rush', 'undertow', 'flame_sweep', 'smash', 'arrow_shot'].includes(t)) {
       if (ui.fromId == null) return '<p class="mv-map-cue"><span class="mv-cue-dot action"></span>Tap <b>your warrior</b> for this power.</p>';
       return n
         ? `<p class="mv-map-cue"><span class="mv-cue-dot action"></span>Tap a <b>highlighted</b> destination (${Math.max(0, n - 1)}).</p>`
@@ -2209,7 +2224,10 @@
       btns.push({ tool: 'undertow', label: `Undertow ${apTag(2)}` });
     }
     if (fid === 'phoenix') btns.push({ tool: 'kindle', label: `Kindle ash ${apTag(1)}` });
-    if (fid === 'dragon') btns.push({ tool: 'flame_sweep', label: `Flame sweep ${apTag(1)}` });
+    if (fid === 'dragon') {
+      btns.push({ tool: 'flame_sweep', label: `Flame sweep ${apTag(1)}` });
+      btns.push({ tool: 'peak_flight', label: `Peak flight ${apTag(2)}` });
+    }
     if (fid === 'troll') {
       btns.push({ tool: 'smash', label: `Smash ${apTag(1, s.freeSmash)}` });
       btns.push({ tool: 'bulwark', label: `Bulwark ${apTag(1)}` });
@@ -2321,7 +2339,7 @@
         ? 'Mob shift <b>(2 AP)</b>: tap a hex with your goblin, then pick a direction.'
         : 'Pick a direction for the mob to shift.';
     }
-    if (['soar', 'pixie_lift', 'undertow', 'arrow_shot', 'flame_sweep', 'smash'].includes(ui.tool)) {
+    if (['soar', 'pixie_lift', 'peak_flight', 'undertow', 'arrow_shot', 'flame_sweep', 'smash'].includes(ui.tool)) {
       return ui.fromId == null
         ? `Select your warrior for <b>${esc(ui.tool.replace(/_/g, ' '))}</b>.`
         : 'Tap a highlighted target.';
@@ -2548,13 +2566,12 @@
       return;
     }
     if (ui.tool === 'flame_sweep') {
-      if (ui.fromId == null) {
-        if (tile.piece && tile.piece.seat === seat) ui.fromId = tileId;
-        else toast('Select your warrior adjacent to a structure.');
+      if (!E.legal(G.state, seat, { t: 'flame_sweep', fromId: tileId })) {
+        toast('Select your warrior with structures on adjacent hexes.');
         render();
         return;
       }
-      act({ t: 'flame_sweep', fromId: ui.fromId, tileId });
+      act({ t: 'flame_sweep', fromId: tileId });
       return;
     }
     if (ui.tool === 'smash') {
@@ -2575,10 +2592,16 @@
       act({ t: 'arrow_shot', fromId: ui.fromId, toId: tileId });
       return;
     }
-    if (['soar', 'pixie_lift', 'gleam_rush', 'undertow'].includes(ui.tool)) {
+    if (['soar', 'pixie_lift', 'peak_flight', 'gleam_rush', 'undertow'].includes(ui.tool)) {
       if (ui.fromId == null) {
-        if (tile.piece && tile.piece.seat === seat && tile.piece.kind === 'warrior') ui.fromId = tileId;
-        else toast('Select one of your warriors.');
+        if (tile.piece && tile.piece.seat === seat && tile.piece.kind === 'warrior') {
+          if (ui.tool === 'peak_flight' && tile.terrain !== 'mountain') {
+            toast('Peak flight starts on a mountain hex.');
+            render();
+            return;
+          }
+          ui.fromId = tileId;
+        } else toast('Select one of your warriors.');
         render();
         return;
       }
