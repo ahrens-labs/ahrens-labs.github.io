@@ -51,11 +51,17 @@ def build_model_settings_config(
         for aid, aname, leaf_ids in assemblies:
             lines.append(f'  <object id="{aid}">')
             lines.append(f'    <metadata key="name" value="{aname}"/>')
-            for pid, lid in enumerate(leaf_ids, start=1):
+            first_ext = object_extruders.get(leaf_ids[0], 1) if leaf_ids else 1
+            lines.append(f'    <metadata key="extruder" value="{first_ext}"/>')
+            for lid in leaf_ids:
+                # Part id must match the component mesh object id in 3dmodel.model (Bambu pairing).
                 part_name = (object_names or {}).get(lid) or leaf_names.get(lid, f"Part_{lid}")
                 ext = object_extruders.get(lid, 1)
-                lines.append(f'    <part id="{pid}" subtype="normal_part">')
+                lines.append(f'    <part id="{lid}" subtype="normal_part">')
                 lines.append(f'      <metadata key="name" value="{part_name}"/>')
+                lines.append(
+                    '      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>'
+                )
                 lines.append(f'      <metadata key="extruder" value="{ext}"/>')
                 lines.append("    </part>")
             lines.append("  </object>")
