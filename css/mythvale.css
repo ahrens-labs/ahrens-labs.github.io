@@ -836,6 +836,7 @@ button.mv-seat:hover { background: rgba(255,248,232,0.85); }
   margin: 0.65rem 0 0.25rem;
 }
 .mv-reveal .hr-sim-rows .hr-row.sim small { font-size: 0.8rem; }
+.mv-reveal .hr-row .na { opacity: 0.38; text-align: center; }
 .mv-reveal .hr-row {
   display: grid; grid-template-columns: minmax(7.5rem, 1.35fr) repeat(var(--n), minmax(0, 1fr)); align-items: center; gap: 0.35rem;
   padding: 0.32rem 0.55rem; border-radius: 12px; background: rgba(255, 248, 232, 0.07); opacity: 0; transform: translateY(8px);

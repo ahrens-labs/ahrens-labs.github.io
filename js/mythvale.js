@@ -685,14 +685,29 @@
       ...structRows.length ? [{ title: 'Structures by type', rows: structRows }] : [],
       { title: 'Powers & specials', rows: scalarRows(MV_SIM_POWER_ROWS) },
     ];
+    if (s.players.some((p) => p.factionId === 'elf')) {
+      sections.push({
+        title: 'Elf archery',
+        forceShow: true,
+        rows: [{
+          label: 'Arrow shots',
+          val: (seat) => (s.players[seat].factionId === 'elf' ? simStatValue(stats, seat, 'elfArrowShots') : -1),
+        }],
+      });
+    }
     const renderSection = (sec) => {
-      const visible = sec.rows.filter((row) => s.players.some((_, i) => row.val(i) > 0));
+      const visible = sec.forceShow
+        ? sec.rows
+        : sec.rows.filter((row) => s.players.some((_, i) => row.val(i) > 0));
       if (!visible.length) return '';
       const body = visible.map((row) => {
         const vals = s.players.map((_, i) => row.val(i));
-        const leads = simAnalysisLead(vals);
-        return `<div class="hr-row sim"><small>${esc(row.label)}</small>${vals.map((v, i) =>
-          `<span class="${leads[i] ? 'lead' : ''}" style="--pc:${F.byId[s.players[i].factionId]?.color || '#6b3fa8'}">${v}</span>`).join('')}</div>`;
+        const leadVals = vals.map((v) => (v < 0 ? 0 : v));
+        const leads = simAnalysisLead(leadVals);
+        return `<div class="hr-row sim"><small>${esc(row.label)}</small>${vals.map((v, i) => {
+          if (v < 0) return '<span class="na">—</span>';
+          return `<span class="${leads[i] ? 'lead' : ''}" style="--pc:${F.byId[s.players[i].factionId]?.color || '#6b3fa8'}">${v}</span>`;
+        }).join('')}</div>`;
       }).join('');
       return `<h4 class="hr-sim-h">${esc(sec.title)}</h4><div class="hr-rows hr-sim-rows" style="--n:${n}">${body}</div>`;
     };

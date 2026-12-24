@@ -844,6 +844,17 @@
       if (subtype) st.structures[subtype] = (st.structures[subtype] || 0) + 1;
       return;
     }
+    if (t === 'playCard') {
+      inc('playCard');
+      const card = Cards()?.byId[action.cardId];
+      if (card?.effect === 'arrow_shot' && state.players[seat]?.factionId === 'elf') inc('elfArrowShots');
+      return;
+    }
+    if (t === 'arrow_shot' && state.players[seat]?.factionId === 'elf') {
+      inc('arrowShot');
+      inc('elfArrowShots');
+      return;
+    }
     const keyByType = {
       muster: 'muster',
       march: 'march',
