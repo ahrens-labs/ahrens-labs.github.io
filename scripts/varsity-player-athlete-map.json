@@ -90,7 +90,7 @@
     "source": "athlete"
   },
   "pl_bbb_sf": {
-    "name": "Eli Brooks",
+    "name": "Eli Porter",
     "gender": "b",
     "pool": "boys",
     "look": 2,
@@ -230,7 +230,7 @@
     "source": "athlete"
   },
   "pl_chr_util": {
-    "name": "Destiny Park",
+    "name": "Destiny Flynn",
     "gender": "g",
     "pool": "girls",
     "look": 1,
@@ -320,7 +320,7 @@
     "source": "athlete"
   },
   "pl_fb_te": {
-    "name": "Grant Ellis",
+    "name": "Grant Holloway",
     "gender": "b",
     "pool": "boys",
     "look": 3,
@@ -370,7 +370,7 @@
     "source": "athlete"
   },
   "pl_gym_bars": {
-    "name": "Elena Park",
+    "name": "Elena Vasquez",
     "gender": "g",
     "pool": "girls",
     "look": 24,
@@ -460,7 +460,7 @@
     "source": "athlete"
   },
   "pl_sb_slap": {
-    "name": "Taylor Brooks",
+    "name": "Taylor Vance",
     "gender": "g",
     "pool": "girls",
     "look": 19,
@@ -700,7 +700,7 @@
     "source": "athlete"
   },
   "pl_util_d": {
-    "name": "Morgan Ellis",
+    "name": "Morgan Tate",
     "gender": "g",
     "pool": "girls",
     "look": 23,
@@ -720,7 +720,7 @@
     "source": "athlete"
   },
   "pl_util_f": {
-    "name": "Riley Brooks",
+    "name": "Riley Chan",
     "gender": "g",
     "pool": "girls",
     "look": 23,

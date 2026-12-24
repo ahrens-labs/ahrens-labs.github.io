@@ -29,7 +29,7 @@
     },
     {
       title: 'Cards',
-      body: 'The season deck is roughly three-quarters athletes (player cards); the rest is gear and coaches. Player cards carry sport stats used in contests. Gear and coach cards modify your lineup. Coaches sit on your sideline and can boost specific sports. After contests, played athletes and gear go to the recycle pile (not your stash).',
+      body: 'The season deck is roughly two-thirds athletes (player cards) — each athlete appears once, with no duplicate names in the pile; the rest is gear and coaches. Player cards carry sport stats used in contests. Gear and coach cards modify your lineup. Coaches sit on your sideline and can boost specific sports. After contests, played athletes and gear go to the recycle pile (not your stash).',
     },
   ];
 

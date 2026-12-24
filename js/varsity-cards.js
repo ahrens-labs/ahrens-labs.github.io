@@ -85,7 +85,7 @@
     p('pl_bb_pitch', 'Jack Sullivan', 8, ['baseball_b'], { k: 'dig', v: 1, text: '+1 if you lost last round.' }, 'Pitcher', 'b'),
     p('pl_bb_bat', 'Ryan Cooper', 7, ['baseball_b'], { k: 'win_bonus', text: 'If you win, +1 run on score roll step.' }, 'Designated hitter', 'b'),
     p('pl_bb_1b', 'Owen Blake', 6, ['baseball_b'], { k: 'ground', v: 1, text: '+1 vs low-strength foes.' }, 'First base', 'b'),
-    p('pl_sb_slap', 'Taylor Brooks', 7, ['softball_g'], { k: 'ground', v: 1, text: '+1 vs low-strength opponents.' }, 'Slapper', 'g'),
+    p('pl_sb_slap', 'Taylor Vance', 7, ['softball_g'], { k: 'ground', v: 1, text: '+1 vs low-strength opponents.' }, 'Slapper', 'g'),
     p('pl_sb_catch', 'Casey Lin', 6, ['softball_g'], { k: 'anti_event', v: 2, text: '+2 vs Coaches.' }, 'Catcher', 'g'),
     p('pl_sb_1b', 'Lily Blake', 6, ['softball_g'], { k: 'ground', v: 1, text: '+1 vs low-strength foes.' }, 'First base', 'g'),
     p('pl_trk_spr', 'Andre Wallace', 8, ['track_b'], { k: 'upset', v: 2, text: '+2 vs strength 8+ opponents.' }, 'Sprinter', 'b'),
@@ -103,17 +103,17 @@
     p('pl_util_a', 'Sam Ortiz', 5, null, { k: 'grit', v: 1, text: '+1 always.' }, 'Multi-sport', 'b'),
     p('pl_util_b', 'Chris Palmer', 6, null, null, 'Reserve', 'b'),
     p('pl_util_c', 'Derek Shaw', 7, null, { k: 'late', v: 1, text: '+1 in rounds 3–4.' }, 'Sixth man', 'b'),
-    p('pl_util_d', 'Morgan Ellis', 4, null, { k: 'upset', v: 3, text: '+3 if opponent strength ≥8.' }, 'Underdog', 'g'),
+    p('pl_util_d', 'Morgan Tate', 4, null, { k: 'upset', v: 3, text: '+3 if opponent strength ≥8.' }, 'Underdog', 'g'),
     p('pl_util_e', 'Jamie Wu', 5, null, { k: 'random', v: 2, text: '+0–2 random before roll.' }, 'Wildcard', 'g'),
-    p('pl_util_f', 'Riley Brooks', 5, null, { k: 'grit', v: 1, text: '+1 always.' }, 'Practice squad', 'g'),
+    p('pl_util_f', 'Riley Chan', 5, null, { k: 'grit', v: 1, text: '+1 always.' }, 'Practice squad', 'g'),
     p('pl_util_g', 'Evan Clarke', 6, null, null, 'JV call-up', 'b'),
     p('pl_fb_db', 'Jalen Fox', 6, ['football_b'], { k: 'low_roll', text: 'Opponent d6 counts as 1 lower (min 1).' }, 'Defensive back', 'b'),
     p('pl_fb_k', 'Miles Turner', 5, ['football_b'], { k: 'clutch', v: 1, text: '+1 in round 4.' }, 'Kicker', 'b'),
-    p('pl_fb_te', 'Grant Ellis', 7, ['football_b'], { k: 'hot_hand', v: 1, text: '+1 if your d6 is 5 or 6.' }, 'Tight end', 'b'),
+    p('pl_fb_te', 'Grant Holloway', 7, ['football_b'], { k: 'hot_hand', v: 1, text: '+1 if your d6 is 5 or 6.' }, 'Tight end', 'b'),
     p('pl_fb_dl', 'Nasir Cole', 7, ['football_b'], { k: 'wall', v: 1, text: '+1 when opponent has no Gear.' }, 'Defensive line', 'b'),
     p('pl_fb_cb', 'Wyatt Frost', 6, ['football_b'], { k: 'grit', v: 1, text: '+1 always.' }, 'Cornerback', 'b'),
     p('pl_bbb_pf', 'DeShawn Carter', 7, ['basketball_b'], { k: 'wall', v: 2, text: '+2 if opponent has no Gear.' }, 'Power forward', 'b'),
-    p('pl_bbb_sf', 'Eli Brooks', 6, ['basketball_b'], { k: 'late', v: 1, text: '+1 in rounds 3–4.' }, 'Small forward', 'b'),
+    p('pl_bbb_sf', 'Eli Porter', 6, ['basketball_b'], { k: 'late', v: 1, text: '+1 in rounds 3–4.' }, 'Small forward', 'b'),
     p('pl_bbg_sg3', 'Nina Patel', 6, ['basketball_g'], { k: 'paint', v: 2, text: '+2 vs opponents with strength 6 or less.' }, 'Shooting guard', 'g'),
     p('pl_bbg_pf', 'Amara Lewis', 7, ['basketball_g'], { k: 'late', v: 1, text: '+1 in rounds 3–4.' }, 'Power forward', 'g'),
     p('pl_soc_def_b', 'Ian Hughes', 6, ['soccer_b'], { k: 'grit', v: 1, text: '+1 always.' }, 'Center back', 'b'),
@@ -139,11 +139,11 @@
     p('pl_xc_mid_b', 'Sean Murphy', 6, ['xc_b'], { k: 'grit', v: 1, text: '+1 always.' }, 'Cross country runner', 'b'),
     p('pl_xc_mid_g', 'Lila Fontaine', 6, ['xc_g'], { k: 'ground', v: 1, text: '+1 vs low-strength opponents.' }, 'Cross country runner', 'g'),
     p('pl_gym_floor', 'Ruby Sutton', 7, ['gymnastics_g'], { k: 'upset', v: 2, text: '+2 vs strength 8+ opponents.' }, 'Floor', 'g'),
-    p('pl_gym_bars', 'Elena Park', 6, ['gymnastics_g'], { k: 'perfect', v: 1, text: '+1 if strength ≥8.' }, 'Uneven bars', 'g'),
+    p('pl_gym_bars', 'Elena Vasquez', 6, ['gymnastics_g'], { k: 'perfect', v: 1, text: '+1 if strength ≥8.' }, 'Uneven bars', 'g'),
     p('pl_gym_util', 'Mila Rosen', 5, ['gymnastics_g'], { k: 'grit', v: 1, text: '+1 always.' }, 'All-around', 'g'),
     p('pl_chr_tumb', 'Skylar James', 7, ['cheer_g'], { k: 'd6_high', v: 1, text: '+1 when d6 ≥5.' }, 'Tumbler', 'g'),
     p('pl_chr_stunt', 'Naomi Hart', 6, ['cheer_g'], { k: 'with_gear', v: 1, text: '+1 when paired with Gear.' }, 'Stunt flyer', 'g'),
-    p('pl_chr_util', 'Destiny Park', 5, ['cheer_g'], { k: 'grit', v: 1, text: '+1 always.' }, 'Sideline', 'g'),
+    p('pl_chr_util', 'Destiny Flynn', 5, ['cheer_g'], { k: 'grit', v: 1, text: '+1 always.' }, 'Sideline', 'g'),
     p('pl_util_h', 'Theo Nguyen', 5, null, { k: 'grit', v: 1, text: '+1 always.' }, 'Walk-on', 'b'),
     p('pl_util_i', 'Bruno Cates', 6, null, { k: 'late', v: 1, text: '+1 in rounds 3–4.' }, 'Captain', 'b'),
     p('pl_util_j', 'Oscar Kim', 5, null, { k: 'random', v: 2, text: '+0–2 random before roll.' }, 'Spark plug', 'b'),
@@ -155,6 +155,14 @@
     p('pl_util_p', 'Carmen Delgado', 4, null, { k: 'upset', v: 2, text: '+2 if opponent strength ≥8.' }, 'Underclassman', 'g'),
     p('pl_util_q', 'Harper Quinn', 6, null, null, 'Tryout', 'g'),
   ];
+
+  (function assertUniqueVarsityPlayerNames() {
+    const seen = new Set();
+    for (const pl of PLAYERS) {
+      if (seen.has(pl.name)) throw new Error(`Varsity player name duplicated: ${pl.name}`);
+      seen.add(pl.name);
+    }
+  })();
 
   /** Equipment — mostly generic; effects are situational tricks, not flat sport bonuses. */
   const GEARS = [
@@ -282,22 +290,17 @@
   ALL_DEFS.forEach((d) => { BY_ID[d.id] = d; });
 
   /**
-   * Season deck: ~75% player cards, remainder gear + coaches (not one copy of every gear).
-   * Extra player copies keep athletes flowing after weekly contests recycle the pile.
+   * Season deck: ~⅔ player cards (one copy per athlete — every name unique), remainder gear + coaches.
    */
-  const PLAYER_EXTRA_COPY_COUNT = Math.max(0, Math.round(PLAYERS.length * 0.5));
   const GEAR_SLOTS_IN_DECK = (() => {
-    const playerSlots = PLAYERS.length + PLAYER_EXTRA_COPY_COUNT;
-    const nonPlayer = Math.round(playerSlots / 3);
+    const playerSlots = PLAYERS.length;
+    const nonPlayer = Math.round(playerSlots / 2);
     return Math.max(12, nonPlayer - COACHES.length);
   })();
 
   function buildDeckList() {
     const out = [];
     PLAYERS.forEach((pl) => out.push(pl.id));
-    for (let i = 0; i < PLAYER_EXTRA_COPY_COUNT; i++) {
-      out.push(PLAYERS[(i * 7 + 3) % PLAYERS.length].id);
-    }
     GEARS.slice(0, GEAR_SLOTS_IN_DECK).forEach((ge) => out.push(ge.id));
     COACHES.forEach((co) => out.push(co.id));
     return out;
