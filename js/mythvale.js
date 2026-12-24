@@ -3309,12 +3309,42 @@
     return used;
   }
 
+  function seatPickerLabel(seatIndex) {
+    if (setup.mode === 'ai' && seatIndex === 0) return 'You';
+    return `Player ${seatIndex + 1}`;
+  }
+
+  /** Pick a people for a seat; if another seat already has it, they swap assignments. */
+  function assignSeatFaction(seatIndex, factionId) {
+    const prev = setup.seats[seatIndex].factionId;
+    if (factionId === prev) {
+      ui.setupPreviewSeat = seatIndex;
+      return false;
+    }
+    const n = activeSeatCount();
+    let swappedSeat = null;
+    for (let i = 0; i < n; i++) {
+      if (i !== seatIndex && setup.seats[i].factionId === factionId) {
+        setup.seats[i].factionId = prev;
+        swappedSeat = i;
+        break;
+      }
+    }
+    setup.seats[seatIndex].factionId = factionId;
+    ui.setupPreviewSeat = seatIndex;
+    if (swappedSeat != null) {
+      const fac = F.byId[prev];
+      toast(`${seatPickerLabel(swappedSeat)} now plays ${fac ? fac.name : prev}.`);
+    }
+    return true;
+  }
+
   function factionPickGrid(seatIndex) {
     const taken = factionsTaken(seatIndex);
     const cur = setup.seats[seatIndex].factionId;
     return F.FACTIONS.map((fac) => {
-      const disabled = taken.has(fac.id) && fac.id !== cur;
-      return `<button type="button" class="faction-pick${cur === fac.id ? ' on' : ''}${disabled ? ' taken' : ''}" data-fseat="${seatIndex}" data-fid="${fac.id}" ${disabled ? 'disabled' : ''}>
+      const heldElsewhere = taken.has(fac.id) && fac.id !== cur;
+      return `<button type="button" class="faction-pick${cur === fac.id ? ' on' : ''}${heldElsewhere ? ' taken' : ''}" data-fseat="${seatIndex}" data-fid="${fac.id}" title="${heldElsewhere ? 'Taken — tap to swap' : ''}">
         <span class="ico">${fac.icon}</span><b>${esc(fac.name)}</b><small>${esc(fac.tagline)}</small>
       </button>`;
     }).join('');
@@ -3411,12 +3441,26 @@
     return used;
   }
 
+  function assignSimFaction(sim, seatIndex, factionId) {
+    const ids = sim.factionIds;
+    const prev = ids[seatIndex];
+    if (factionId === prev) return;
+    const n = sim.players | 0;
+    for (let i = 0; i < n; i++) {
+      if (i !== seatIndex && ids[i] === factionId) {
+        ids[i] = prev;
+        break;
+      }
+    }
+    ids[seatIndex] = factionId;
+  }
+
   function simFactionPickGrid(seatIndex, sim) {
     const taken = simFactionsTaken(sim, seatIndex);
     const cur = sim.factionIds[seatIndex];
     return F.FACTIONS.map((fac) => {
-      const disabled = taken.has(fac.id) && fac.id !== cur;
-      return `<button type="button" class="faction-pick${cur === fac.id ? ' on' : ''}${disabled ? ' taken' : ''}" data-sim-fseat="${seatIndex}" data-fid="${fac.id}" ${disabled ? 'disabled' : ''}>
+      const heldElsewhere = taken.has(fac.id) && fac.id !== cur;
+      return `<button type="button" class="faction-pick${cur === fac.id ? ' on' : ''}${heldElsewhere ? ' taken' : ''}" data-sim-fseat="${seatIndex}" data-fid="${fac.id}" title="${heldElsewhere ? 'Taken — tap to swap' : ''}">
         <span class="ico">${fac.icon}</span><b>${esc(fac.name)}</b><small>${esc(fac.tagline)}</small>
       </button>`;
     }).join('');
@@ -3478,8 +3522,7 @@
     });
     panel.querySelectorAll('[data-sim-fseat]').forEach((btn) => {
       btn.onclick = () => {
-        if (btn.disabled) return;
-        sim.factionIds[Number(btn.dataset.simFseat)] = btn.dataset.fid;
+        assignSimFaction(sim, Number(btn.dataset.simFseat), btn.dataset.fid);
         paintSimModal();
       };
     });
@@ -3613,10 +3656,7 @@
     });
     app.querySelectorAll('[data-fid]').forEach((btn) => {
       btn.onclick = () => {
-        if (btn.disabled) return;
-        const si = Number(btn.dataset.fseat);
-        setup.seats[si].factionId = btn.dataset.fid;
-        ui.setupPreviewSeat = si;
+        assignSeatFaction(Number(btn.dataset.fseat), btn.dataset.fid);
         showSetup();
       };
     });

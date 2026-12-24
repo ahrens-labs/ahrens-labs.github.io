@@ -634,7 +634,7 @@ button.mv-seat:hover { background: rgba(255,248,232,0.85); }
   background: rgba(255,255,255,0.65); cursor: pointer; font: inherit; color: var(--ink);
 }
 .faction-pick.on { border-color: var(--mv-accent); background: #fff8e8; color: var(--ink); }
-.faction-pick.taken { opacity: 0.45; cursor: not-allowed; }
+.faction-pick.taken { opacity: 0.72; outline: 1px dashed rgba(74, 47, 110, 0.35); }
 .faction-pick b, .faction-pick small { color: inherit; }
 .faction-pick .ico { font-size: 1.4rem; }
 .faction-pick b { display: block; font-size: 0.92rem; }
