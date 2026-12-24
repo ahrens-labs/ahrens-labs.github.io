@@ -328,6 +328,8 @@
   const GOBLIN_LEDGER_WARRIORS_PER_GLORY = 7;
   const UNICORN_GLORY_PER_FOREST_BLESS = 2;
   const ELF_ARROW_HIT_D6_MIN = 4;
+  /** d6 hit chance for Elf Arrow Shot (and Hail Volley). */
+  const ELF_ARROW_HIT_CHANCE = (6 - ELF_ARROW_HIT_D6_MIN + 1) / 6;
 
   function goblinLedgerGloryFromMovers(n) {
     return Math.floor((n || 0) / GOBLIN_LEDGER_WARRIORS_PER_GLORY);
@@ -3075,13 +3077,28 @@
 
   function aiWarriorLossCost(state, seat, fromTile) {
     const fid = state.players[seat].factionId;
+    const n = aiWarriorCount(state, seat);
     let c = 4.2;
     if (fid === 'goblin' && fromTile?.terrain === 'wild') c += 2.5;
     if (fid === 'goblin' && warriorCount(state, seat) >= 18) c -= 1.2;
-    if (aiWarriorCount(state, seat) <= 2) c += 2.2;
+    if (n <= 2) c += 2.2;
+    if (fid === 'dragon') {
+      if (n <= 1) c += 9;
+      else if (n <= 2) c += 5;
+    }
+    if (fid === 'elf' && n <= 2) c += 3;
     const leader = aiLeaderSeat(state);
     if (seat === leader && (state.players[seat].glory || 0) > 0) c += 0.8;
     return c;
+  }
+
+  function aiScoreArrowShotAction(state, seat, fromId, toId) {
+    const to = state.tiles[toId];
+    const from = state.tiles[fromId];
+    let score = aiScoreCertainStrike(state, seat, to, AP_COST.arrow_shot);
+    if (!from || !canElfArrowFrom(state, seat, from)) return score - 25;
+    score = score * ELF_ARROW_HIT_CHANCE + 4 + Math.min(6, elfOutpostCount(state, seat) * 1.5);
+    return score;
   }
 
   function aiScoreBattleAction(state, seat, fromId, toId) {
@@ -3298,6 +3315,16 @@
       if (blessable > 0 && stillNeed > 0) u += Math.min(4, blessable * 0.35);
       return u;
     }
+    if (fid === 'elf') {
+      const outposts = elfOutpostCount(state, seat);
+      const need = aiGloryStillNeeded(state, seat);
+      const nextTier = elfOutpostGloryTier(outposts + 1);
+      let u = base;
+      if (need > 0 && outposts < 8) u += Math.min(12, (8 - outposts) * (nextTier + 1.25));
+      if (outposts < 2) u += 9;
+      else if (outposts < 4 && nextTier >= 2) u += 5;
+      return u;
+    }
     return base;
   }
 
@@ -3347,6 +3374,7 @@
     if (fid === 'dragon') {
       const hoards = stack;
       const gems = hoardGemsReady(state, seat);
+      const dragons = aiWarriorCount(state, seat);
       const hoardPush = hoards < 1 ? 15 : hoards < 2 ? 13 : hoards < 4 ? 10 : hoards < 6 ? 7 : 4;
       if (t === 'build' && tile?.terrain === 'mountain' && emptyHex(tile)) b += hoardPush;
       if (t === 'gather_gold' && tile && hoardAdjacent(state, seat, tile)) b += 6;
@@ -3354,11 +3382,18 @@
         const plan = aiBestPendingBuild(state, seat);
         if (plan?.fid === 'dragon' && plan.gapTotal > 0) b += 5 + plan.stackUrg;
       }
-      if (t === 'peak_flight' && to?.terrain === 'mountain') b += 6;
+      if (t === 'muster' || t === 'reinforce') {
+        if (dragons <= 1) b += 14;
+        else if (dragons <= 2) b += 8;
+        else if (dragons <= 3) b += 3;
+      }
+      if (t === 'peak_flight' && to?.terrain === 'mountain') b += dragons <= 1 ? 1 : 6;
       if (t === 'flame_sweep') b += 5 + press;
       if (t === 'battle' && to?.piece?.subtype === 'hoard') b += 9;
       if (t === 'battle' && to?.summit) b += 4;
+      if ((t === 'battle' || t === 'peak_flight') && dragons <= 1) b -= 12;
       if (t === 'endTurn' && gems >= 2) b += 4 + gems * 0.85;
+      if (t === 'endTurn' && gems >= 4 && dragons <= 1) b += 7;
     } else if (fid === 'goblin') {
       const warrens = goblinWarrenCount(state, seat);
       const ledgerNow = goblinLedgerGloryFromMovers(stack);
@@ -3375,6 +3410,8 @@
           if (warrens < 3) b += 15;
           if (warrens === 2) b += 20;
           else if (nextWarrenGlory >= 2) b += 12;
+        } else {
+          b += slots * 2.8;
         }
       }
       if (t === 'muster') {
@@ -3426,7 +3463,7 @@
     } else if (fid === 'kraken') {
       const inkPush = stack < 4 ? 7 : stack < 8 ? 5 : 3;
       if (t === 'tentacle') b += inkPush;
-      if (t === 'muster' && tile?.terrain === 'water') b += 2;
+      if (t === 'undertow' && to?.piece?.kind === 'warrior' && to.piece.seat !== seat) b += 6 + press;
     } else if (fid === 'elf') {
       const opPush = stack < 2 ? 10 : stack < 5 ? 8 : stack < 9 ? 6 : 4;
       const outposts = elfOutpostCount(state, seat);
@@ -3436,8 +3473,8 @@
       if (t === 'arrow_shot') {
         const from = state.tiles[action.fromId];
         if (from && canElfArrowFrom(state, seat, from)) {
-          b += 14 + press * 3;
-          if (outposts >= 2) b += 2;
+          b += (14 + press * 3) * ELF_ARROW_HIT_CHANCE;
+          if (outposts >= 2) b += 2 * ELF_ARROW_HIT_CHANCE;
         } else b -= 10;
       }
       if (t === 'march') {
@@ -3800,7 +3837,6 @@
       v += uncontested ? 9 : 4;
     }
     if (fid === 'kraken' && tile.terrain === 'water' && tile.markers.tentacle && tile.owner === ownerSeat) v += 3.5;
-    if (fid === 'kraken' && tile.terrain === 'water' && emptyHex(tile)) v += 2;
     if (fid === 'fairy') {
       if (tile.owner === ownerSeat) v += 0.8;
       if (tile.terrain === 'plains' && tile.markers.sparkle && tile.owner === ownerSeat) v += 2.5;
@@ -4000,7 +4036,8 @@
     else if (eff === 'forest_buff') s += 2.5;
     else if (eff === 'snare') s += 2.8;
     else if (eff === 'burn_structure') s += 5;
-    else if (eff === 'remove_warrior' || eff === 'smash' || eff === 'arrow_shot') s += 4.5;
+    else if (eff === 'remove_warrior' || eff === 'smash') s += 4.5;
+    else if (eff === 'arrow_shot') s += 4.5 * ELF_ARROW_HIT_CHANCE + (fid === 'elf' ? 2 : 0);
     else if (eff === 'tentacle' && tile) s += aiTileGloryValue(state, seat, tile) + 2;
     else if (eff === 'undertow') s += 4;
     else if (eff === 'gleam_n' || eff === 'march_wild_free') s += to ? aiTileGloryValue(state, seat, to) + 2 : 0;
@@ -4147,14 +4184,7 @@
         score = 2 + (to ? aiTileGloryValue(state, seat, to) * 1.25 : 0) - AP_COST.gleam_rush * 0.35;
       }
     } else if (t === 'arrow_shot') {
-      score = aiScoreCertainStrike(state, seat, state.tiles[action.toId], AP_COST.arrow_shot);
-      if (fid === 'elf') {
-        const from = state.tiles[action.fromId];
-        if (from && canElfArrowFrom(state, seat, from)) {
-          score = score * 0.5 + 8;
-          score += Math.min(6, elfOutpostCount(state, seat) * 1.5);
-        } else score -= 25;
-      }
+      score = aiScoreArrowShotAction(state, seat, action.fromId, action.toId);
     } else if (t === 'soar' || t === 'pixie_lift' || t === 'peak_flight') {
       const to = state.tiles[action.toId];
       if (to?.piece?.kind === 'warrior' && to.piece.seat !== seat) {
@@ -4165,6 +4195,11 @@
       }
     } else if (t === 'undertow') {
       score = aiScoreCertainStrike(state, seat, state.tiles[action.toId], AP_COST.undertow);
+      if (fid === 'kraken') score += aiImmediateGlory(state, seat, action) * 2.5;
+    } else if (t === 'reinforce') {
+      const tile = state.tiles[action.tileId];
+      score = 6 + (tile ? aiTileGloryValue(state, seat, tile) : 0);
+      if (fid === 'dragon' && aiWarriorCount(state, seat) <= 1) score += 14;
     }
     else if (t === 'glamour_swap') score = 2.5;
     else if (t === 'mob_shift') {
@@ -4405,7 +4440,8 @@
       const fid = playerFactionId(state, seat);
       const gems = fid === 'dragon' ? hoardGemsReady(state, seat) : 0;
       const dragonBank = gems >= 6 && endScore >= bestSpendScore + 0.25;
-      const mustUseAp = bestSpendScore > -14 && !dragonBank;
+      const dragonsLeft = fid === 'dragon' ? aiWarriorCount(state, seat) : 99;
+      const mustUseAp = bestSpendScore > -14 && !dragonBank && dragonsLeft > 1;
       if (mustUseAp && best.t === 'endTurn') best = bestSpend;
       if (mustUseAp && best.t === 'endTurn') {
         const gatherAlt = aiPickFallbackSpend(state, seat, acts, null);
@@ -4415,8 +4451,13 @@
     }
     if (playerFactionId(state, seat) === 'dragon') {
       const gems = hoardGemsReady(state, seat);
+      const dragonsLeft = aiWarriorCount(state, seat);
       if (apLeft > 0 && gems >= 6 && endScore >= bestSpendScore + 1) return endAct;
       if (apLeft <= 0 && gems >= 4 && endScore >= bestScore - 0.35) return endAct;
+      if (dragonsLeft <= 1 && bestSpend && ['battle', 'peak_flight'].includes(bestSpend.t)
+        && gems >= 2 && endScore >= bestSpendScore - 2) {
+        return endAct;
+      }
     }
     return best;
   }
