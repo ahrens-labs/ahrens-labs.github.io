@@ -25,7 +25,7 @@
     return hexCountForRadius(boardRadiusForPlayers(count));
   }
   const GLORY_WIN = 25;
-  const DRAGON_OMEN_GEMS_PER_HOARD = 2;
+  const DRAGON_OMEN_GEMS_PER_HOARD = 1;
   /** Fairy end-of-turn Ledger: +1 per this many hexes you own (paint fights matter). */
   const FAIRY_LEDGER_HEX_CHUNK = 8;
   const DEFAULT_AP = 5;

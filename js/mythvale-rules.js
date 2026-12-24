@@ -113,7 +113,7 @@
         },
         {
           title: 'Dawn gifts (Omen)',
-          body: 'Dragon: +2 gems per Hoard (cap 6). Goblin: each Warren spawns a goblin on every adjacent empty land hex (not water). Griffin: +1 AP if a warrior stands on a summit. Kraken: tentacles may spread. Troll: Free Smash. Elf: one free Arrow Shot. Sphinx: sometimes +1 supply. Everyone draws Vale and Wayfarer cards.',
+          body: 'Dragon: +1 gem per Hoard (cap 6). Goblin: each Warren spawns a goblin on every adjacent empty land hex (not water). Griffin: +1 AP if a warrior stands on a summit. Kraken: tentacles may spread. Troll: Free Smash. Elf: one free Arrow Shot. Sphinx: sometimes +1 supply. Everyone draws Vale and Wayfarer cards.',
         },
       ],
     },
@@ -136,7 +136,7 @@
     dragon: {
       opening: 'Raid peaks, bank gems, and burn rival works.',
       structure: 'Hoard — empty mountain hex you own, touching your line. Build: 2 AP + 1 Wood + 1 Stone + 1 Gold.',
-      dawn: 'Each Hoard gains 2 gems at Omen (max 6 per Hoard).',
+      dawn: 'Each Hoard gains 1 gem at Omen (max 6 per Hoard).',
       ledger: 'When you end turn, every gem on your Hoards becomes +1 Glory (gems reset to 0 after banking).',
       instant: 'Flame Sweep (1 AP): your warrior scorches every enemy structure on adjacent hexes — +2 Glory for hoards or works on mountains, +1 for shielded structures. Battle wins: +2 summit seized, +2 hoard plundered, +2 peak scorched on mountains, +1 break shielded works.',
       powers: [

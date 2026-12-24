@@ -1466,7 +1466,7 @@
     dragon: {
       summary: 'Burn rivals now; bank hoard gems on your Ledger.',
       steps: [
-        { key: 'omen', title: 'Hoard gleam', lead: '+2 gems on each Hoard at dawn.' },
+        { key: 'omen', title: 'Hoard gleam', lead: '+1 gem on each Hoard at dawn.' },
         { key: 'act', title: 'Burn & quarry', lead: 'Flame Sweep all adjacent structures; Peak Flight between mountains (2 AP).' },
         { key: 'ledger', title: 'End turn', lead: 'Bank hoard gems into Glory; rivals race your peaks.' },
       ],
