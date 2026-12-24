@@ -81,17 +81,20 @@
     if (!p) return;
     if (p.wins == null) p.wins = 0;
     if (p.losses == null) p.losses = 0;
+    if (p.ties == null) p.ties = 0;
     if (p.weekWins == null) p.weekWins = 0;
     if (p.weekLosses == null) p.weekLosses = 0;
+    if (p.weekTies == null) p.weekTies = 0;
   }
 
   function recordLabel(p) {
     ensureRecord(p);
-    return `${p.wins}–${p.losses}`;
+    return `${p.wins}–${p.losses}–${p.ties}`;
   }
 
   function weekRecordLabel(p) {
     ensureRecord(p);
+    if (p.weekTies) return `${p.weekWins}–${p.weekLosses}–${p.weekTies}`;
     return `${p.weekWins}–${p.weekLosses}`;
   }
 
@@ -101,7 +104,8 @@
       name: p.name,
       wins: p.wins || 0,
       losses: p.losses || 0,
-    })).sort((a, b) => b.wins - a.wins || a.losses - b.losses || a.seat - b.seat);
+      ties: p.ties || 0,
+    })).sort((a, b) => b.wins - a.wins || a.losses - b.losses || b.ties - a.ties || a.seat - b.seat);
   }
 
   function recordWeeklyFinalHistory(state) {
@@ -120,7 +124,7 @@
         week,
         sportId,
         weekPoints: p.weekScore || 0,
-        weekResult: p.weekWins ? 'W' : p.weekLosses ? 'L' : '—',
+        weekResult: p.weekWins ? 'W' : p.weekLosses ? 'L' : p.weekTies ? 'T' : '—',
         placement,
         playerCount: n,
       };
@@ -139,11 +143,13 @@
     const n = state.players.length;
     const winSeats = new Set();
     const loseSeats = new Set();
+    const tieSeats = new Set();
 
     state.players.forEach((p) => {
       ensureRecord(p);
       p.weekWins = 0;
       p.weekLosses = 0;
+      p.weekTies = 0;
     });
 
     const matchupLogs = [];
@@ -161,7 +167,9 @@
         loseSeats.add(a);
         matchupLogs.push(`${nb} ${scoreB} def. ${na} ${scoreA}`);
       } else {
-        matchupLogs.push(`${na} ${scoreA}–${scoreB} ${nb} (tie — no W/L)`);
+        tieSeats.add(a);
+        tieSeats.add(b);
+        matchupLogs.push(`${na} ${scoreA}–${scoreB} ${nb} (tie)`);
       }
     });
 
@@ -172,6 +180,9 @@
       } else if (loseSeats.has(seat)) {
         p.losses += 1;
         p.weekLosses = 1;
+      } else if (tieSeats.has(seat)) {
+        p.ties += 1;
+        p.weekTies = 1;
       }
     });
 
@@ -422,7 +433,7 @@
       name: p.name,
       color: p.color,
       weekScore: p.weekScore || 0,
-      weekResult: p.weekWins ? 'W' : p.weekLosses ? 'L' : '—',
+      weekResult: p.weekWins ? 'W' : p.weekLosses ? 'L' : p.weekTies ? 'T' : '—',
       seasonRecord: recordLabel(p),
     })).sort((x, y) => y.weekScore - x.weekScore || x.seat - y.seat);
     return {
@@ -459,7 +470,7 @@
       const final = rankBySeasonRecord(state.players);
       state.result = { ranked: final };
       state.phase = 'over';
-      log(state, `${final[0].name} wins the Varsity Cup (${final[0].wins}–${final[0].losses})!`);
+      log(state, `${final[0].name} wins the Varsity Cup (${recordLabel(final[0])})!`);
       return;
     }
     startBuildPhase(state);
@@ -1022,6 +1033,7 @@
       p.weekScore = 0;
       p.weekWins = 0;
       p.weekLosses = 0;
+      p.weekTies = 0;
       p._played = [];
       p._ready = false;
     });
@@ -1157,9 +1169,11 @@
       coaches: [],
       wins: 0,
       losses: 0,
+      ties: 0,
       weekScore: 0,
       weekWins: 0,
       weekLosses: 0,
+      weekTies: 0,
       gameLog: [],
     }));
     if (players.length !== 2 && players.length !== 4) {

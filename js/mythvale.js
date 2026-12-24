@@ -60,7 +60,7 @@
   }
 
   function syncGameUrl() {
-    if (G?.mode === 'online' || !history.replaceState || nav()?.isRulesPath(GAME_ID)) return;
+    if (G?.mode === 'online' || G?.mode === 'sim' || !history.replaceState || nav()?.isRulesPath(GAME_ID)) return;
     if (G && G.gid) {
       const q = `?local=${encodeURIComponent(G.gid)}`;
       if (location.search !== q) history.replaceState(null, '', location.pathname + q);
@@ -100,13 +100,13 @@
     return `<header class="topbar">
       <div class="brand">
         <img src="${ART.icon96}" alt="" class="brand-logo" width="46" height="46">
-        <div><h1 class="display">Mythvale</h1><small>Turn ${s.turn} · ${esc(active?.name || '—')}</small></div>
+        <div><h1 class="display">Mythvale</h1><small>${G.mode === 'sim' ? `🧪 ${(SIM_SPEEDS[G.speed] || SIM_SPEEDS.watch).name} · computer vs computer · ` : ''}Turn ${s.turn} · ${esc(active?.name || '—')}</small></div>
       </div>
       <div class="top-mid"><div class="top-chips"><span class="chip">${fac ? `${fac.icon} ${esc(fac.name)}` : '—'} acts</span><span class="chip">${s.apLeft} AP left</span></div></div>
       <div class="top-actions">
         ${musicBtn()}
         ${playTopNav()}
-        <button type="button" class="btn ghost sm" data-act="home" title="Return to setup">✨<span class="bt"> New game</span></button>
+        <button type="button" class="btn ghost sm" data-act="home" title="${G.mode === 'sim' ? 'Stop the simulation' : 'Return to setup'}">${G.mode === 'sim' ? '⏹<span class="bt"> Stop</span>' : '✨<span class="bt"> New game</span>'}</button>
         <a class="btn ghost sm" href="/settings" title="Ahrens Games settings">⚙️<span class="bt"> Settings</span></a>
         <a class="btn ghost sm" href="/" title="Back to the game lobby"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""><span class="bt"> Lobby</span></a>
       </div>
@@ -165,11 +165,41 @@
   };
 
   const REPLAY_SPEEDS = { slow: 2200, normal: 1300, fast: 650, off: 0 };
+  const SIM_SPEEDS = {
+    turbo: { name: '⚡ Turbo', mul: 0 },
+    fast: { name: '⏩ Fast', mul: 0.45 },
+    watch: { name: '👀 Watch', mul: 1 },
+  };
 
   function aiDelayMs(msAtNormal = 700) {
+    if (G?.mode === 'sim') {
+      const spec = SIM_SPEEDS[G.speed] || SIM_SPEEDS.watch;
+      if (spec.mul === 0) return 0;
+      msAtNormal = Math.round(msAtNormal * spec.mul);
+    }
     const speed = REPLAY_SPEEDS[gamesSettings().replaySpeed] ?? REPLAY_SPEEDS.normal;
     if (!speed) return 0;
     return Math.round(msAtNormal * (speed / REPLAY_SPEEDS.normal));
+  }
+
+  function simPrefs() {
+    try {
+      return JSON.parse(read('mythvale.simPrefs') || '{}') || {};
+    } catch {
+      return {};
+    }
+  }
+  function saveSimPrefs(p) {
+    try { localStorage.setItem('mythvale.simPrefs', JSON.stringify(p)); } catch { /* ignore */ }
+  }
+
+  function shuffleFactions(n) {
+    const ids = F.FACTIONS.map((fac) => fac.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    return ids.slice(0, n);
   }
 
   function resetMapTool() {
@@ -285,6 +315,7 @@
   /** Seat whose hand, stock, and “your territory” the UI represents. */
   function viewerSeat() {
     if (!G?.state?.players) return 0;
+    if (G.mode === 'sim') return G.view != null ? G.view : G.state.turnSeat;
     if (G.mode === 'online' && G.me != null) return G.me;
     const humans = G.state.players.map((p, i) => (p && !p.ai ? i : -1)).filter((i) => i >= 0);
     if (humans.length === 1) return humans[0];
@@ -2920,6 +2951,10 @@
     const home = app.querySelector('[data-act="home"]');
     if (home) {
       home.onclick = async () => {
+        if (G.mode === 'sim') {
+          stopSim();
+          return;
+        }
         if (!(await askLeaveSetup())) return;
         if (G.mode === 'online' && Online) {
           Online.forgetOnline();
@@ -2975,13 +3010,18 @@
   }
 
   function render() {
+    if (G?.mode === 'sim' && !isAdmin) {
+      G = null;
+      return showSetup();
+    }
     if (!G) return showSetup();
     if (G.state && E.afterBoardChange) E.afterBoardChange(G.state);
     syncGameUrl();
     app.innerHTML = renderPlay();
     bindPlay();
     if (G.mode === 'online') Online?.rememberOnline();
-    else save();
+    else if (G.mode !== 'sim') save();
+    if (G.mode === 'sim') G.view = G.state.turnSeat;
     scheduleAi();
     maybeResetToolForNewTurn();
     maybeFlashTurnBanner();
@@ -3053,19 +3093,100 @@
   }
 
   function startFrom(data) {
+    if (data.mode === 'sim' && !isAdmin) {
+      toast('Computer vs computer is admin only.');
+      showSetup();
+      return;
+    }
     E.normalizeState(data.state);
+    const sim = data.mode === 'sim';
     G = {
-      mode: 'local',
-      gid: data.gid || newId(),
+      mode: sim ? 'sim' : 'local',
+      gid: sim ? null : (data.gid || newId()),
       state: data.state,
-      moved: data.moved !== false,
+      moved: sim ? false : data.moved !== false,
+      speed: sim ? (data.speed || 'fast') : undefined,
+      view: sim ? (data.view ?? 0) : undefined,
+      simOpts: sim ? (data.simOpts || null) : undefined,
     };
     lastUiTurnKey = '';
     ui = { tool: '', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, rosterPeekSeat: null, aiNote: null, yourTurnFlash: false };
     cancelAi();
-    save();
+    if (!sim) save();
     syncGameUrl();
     render();
+  }
+
+  function closeSimModal() {
+    const root = document.getElementById('mv-modal-root');
+    if (root) root.innerHTML = '';
+  }
+
+  function openSimSetup() {
+    if (!isAdmin) return;
+    const sim = Object.assign({ players: 4, speed: 'fast' }, simPrefs());
+    sim.players = Math.min(4, Math.max(2, Number(sim.players) || 4));
+    const speeds = Object.fromEntries(Object.keys(SIM_SPEEDS).map((k) => [k, SIM_SPEEDS[k].name]));
+    const seg = (k, opts) => `<div class="seg" data-k="${k}">${Object.keys(opts).map((v) => `<button type="button" data-v="${v}" class="${sim[k] === v ? 'on' : ''}">${opts[v]}</button>`).join('')}</div>`;
+    const html = `<div class="mv-modal-overlay" data-close-sim>
+      <div class="mv-modal panel" role="dialog" aria-modal="true" aria-labelledby="mv-sim-title">
+        <header class="mv-modal-head"><h2 id="mv-sim-title">🧪 Computer vs computer</h2><button type="button" class="btn ghost sm" data-close-sim aria-label="Close">✕</button></header>
+        <div class="mv-modal-body mv-modal-body-one">
+          <p class="muted">Admin only. Mythic peoples play a full match while you watch. Nothing is saved or added to game history.</p>
+          <div class="field"><span class="label">Players</span>${seg('players', { 2: '2', 3: '3', 4: '4' })}</div>
+          <div class="field"><span class="label">Speed</span>${seg('speed', speeds)}</div>
+          <button type="button" class="btn big" id="mv-sim-go">▶ Start</button>
+        </div>
+      </div></div>`;
+    const root = document.getElementById('mv-modal-root');
+    root.innerHTML = html;
+    const overlay = root.querySelector('.mv-modal-overlay');
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay || e.target.closest('[data-close-sim]:not(.mv-modal-overlay)')) closeSimModal();
+    });
+    overlay.querySelector('.mv-modal').addEventListener('click', (e) => e.stopPropagation());
+    overlay.querySelector('#mv-sim-go').onclick = () => {
+      if (!isAdmin) return;
+      saveSimPrefs(sim);
+      startSim(sim);
+    };
+    overlay.addEventListener('click', (e) => {
+      const b = e.target.closest('.seg button');
+      if (!b) return;
+      e.stopPropagation();
+      const k = b.parentNode.dataset.k;
+      if (k === 'players') sim.players = Number(b.dataset.v);
+      else if (k === 'speed') sim.speed = b.dataset.v;
+      [...b.parentNode.children].forEach((x) => x.classList.toggle('on', x === b));
+    });
+  }
+
+  function startSim(sim) {
+    if (!isAdmin) return;
+    closeSimModal();
+    const n = Math.min(4, Math.max(2, sim.players | 0));
+    const factions = shuffleFactions(n);
+    const players = factions.map((factionId, i) => ({
+      name: `Computer ${i + 1}`,
+      ai: true,
+      factionId,
+    }));
+    startFrom({
+      mode: 'sim',
+      state: E.newGame({ players }),
+      speed: sim.speed || 'fast',
+      view: 0,
+      simOpts: { players: n },
+    });
+  }
+
+  function stopSim() {
+    cancelAi();
+    closeSimModal();
+    document.querySelectorAll('.mv-reveal').forEach((x) => x.remove());
+    G = null;
+    syncGameUrl();
+    showSetup();
   }
 
   function setupModeClass() {
@@ -3135,7 +3256,7 @@
         </div>
         <div class="online-only field" id="online-box"></div>
         <button type="button" class="btn big offline-only" id="start">Enter Mythvale <span class="gh-arrow" aria-hidden="true">»</span></button>
-        <div class="gh-links"><button type="button" class="btn ghost sm" data-game-rules-open="${GAME_ID}">📖 Rules</button><a class="btn ghost sm" href="/"><span class="gh-arrow" aria-hidden="true">«</span> Game lobby</a></div>
+        <div class="gh-links"><button type="button" class="btn ghost sm" data-game-rules-open="${GAME_ID}">📖 Rules</button>${isAdmin ? '<button type="button" class="btn ghost sm" id="sim">🧪 Computer vs computer</button>' : ''}<a class="btn ghost sm" href="/"><span class="gh-arrow" aria-hidden="true">«</span> Game lobby</a></div>
       </div>
     </div>`;
 
@@ -3163,6 +3284,8 @@
       };
     });
     $('#start').onclick = startGame;
+    const simBtn = $('#sim');
+    if (simBtn) simBtn.onclick = () => openSimSetup();
     const resume = $('#resume');
     if (resume) resume.onclick = () => startFrom(saved);
     if (Online && mode === 'online') Online.showLobby();

@@ -2612,7 +2612,12 @@
     if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing && tile.terrain === 'forest') return 1;
     if (t === 'build' && fid === 'elf' && tile && emptyHex(tile) && tile.terrain === 'forest') return 1;
     if (t === 'build' && fid === 'sphinx' && tile && emptyHex(tile) && tile.terrain === 'wild') return 1;
-    if (t === 'raid' && fid === 'goblin') return 0;
+    if (t === 'raid' && fid === 'goblin') {
+      if (!tile || tile.terrain !== 'wild' || tile.owner !== seat) return 0;
+      const claimables = neighborTiles(state, tile)
+        .filter((nt) => nt.terrain !== 'water' && emptyHex(nt) && !hexHasAdjacentOpponentPiece(state, nt, seat));
+      return fairyTerritoryBump(claimables.length ? 1 : 0);
+    }
 
     const ownedNow = state.tiles.filter((x) => x.owner === seat).length;
     const fairyTerritoryBump = (hexesGained) => {
@@ -2653,7 +2658,7 @@
     return 0;
   }
 
-  /** Primary stackable Ledger pieces (outposts, blessings, wild camps, etc.). */
+  /** Primary stackable Ledger sources (outposts, blessings, goblin horde size, etc.). */
   function aiLedgerUnitCount(state, seat) {
     const fid = playerFactionId(state, seat);
     if (fid === 'unicorn') {
@@ -2710,8 +2715,12 @@
     }
     if (fid === 'sphinx') goal = Math.max(goal, Math.ceil(tgt * 0.45));
     if (fid === 'dragon') goal = Math.max(goal, 3);
+    if (fid === 'goblin') {
+      const horde = aiLedgerUnitCount(state, seat);
+      goal = Math.max(goal, Math.min(48, horde + 4, Math.max(10, Math.ceil(need) * 5 + 2)));
+    }
     const caps = {
-      elf: 16, unicorn: 16, goblin: 22, phoenix: 16, griffin: 8, kraken: 16,
+      elf: 16, unicorn: 16, goblin: 48, phoenix: 16, griffin: 8, kraken: 16,
       fairy: 64, troll: 10, sphinx: 12, dragon: 6,
     };
     const cap = caps[fid];
@@ -2774,11 +2783,12 @@
       if (t === 'gather_gold' && tile && hoardAdjacent(state, seat, tile)) b += 3;
       if (t === 'peak_flight' && to?.terrain === 'mountain') b += 5;
     } else if (fid === 'goblin') {
-      const hordePush = stack < 10 ? 8 : stack < 15 ? 6 : 4;
+      const ledgerNow = goblinLedgerGloryFromMovers(stack);
+      const hordePush = stack < 15 ? 9 : stack < 25 ? 7 : stack < 35 ? 5 : 3;
       if (t === 'muster') b += hordePush;
-      if (t === 'build' && tile?.terrain === 'wild') b += hordePush;
-      if (t === 'raid') b += 3;
-      if (t === 'mob_shift') b += 2;
+      if (t === 'build' && tile?.terrain === 'wild' && emptyHex(tile)) b += hordePush + 1;
+      if (t === 'raid') b += hordePush * 0.45 + (ledgerNow < 4 ? 3 : 1.5);
+      if (t === 'mob_shift') b += hordePush * 0.35;
     } else if (fid === 'phoenix') {
       const ashPush = stack < 4 ? 8 : stack < 8 ? 5 : 3;
       if (t === 'kindle') b += ashPush;
@@ -2934,7 +2944,11 @@
     const fid = state.players[ownerSeat]?.factionId;
     if (!fid) return 0;
     let v = tile.owner === ownerSeat ? 0.3 : tile.owner == null ? 1.2 : 2;
-    if (fid === 'goblin' && tile.terrain === 'wild' && tile.owner === ownerSeat) v += 2;
+    if (fid === 'goblin') {
+      if (tile.piece?.kind === 'structure' && tile.piece.subtype === 'warren' && tile.piece.seat === ownerSeat) v += 5;
+      if (tile.piece?.kind === 'warrior' && tile.piece.seat === ownerSeat) v += 0.35;
+      if (tile.terrain === 'wild' && tile.owner === ownerSeat) v += 0.8;
+    }
     if (fid === 'unicorn' && tile.terrain === 'forest' && tile.owner === ownerSeat) {
       v += tile.markers.blessing ? 2.5 : 1.2;
     }
@@ -3139,7 +3153,18 @@
       if (!action.advance) score = to && to.terrain === 'water' ? 2 : 0.8;
       else score = 2.8 + tileVal * 1.35 + aiLedgerBumpFromAction(state, seat, { t: 'march', toId: to?.id });
     } else if (t === 'riddle_payout') score = 14 + aiGloryPressure(state, seat) * 4;
-    else if (t === 'raid') score = 5 + aiMarginalResourceUtility(state, seat, { wood: 1, stone: 0, gold: 0 });
+    else if (t === 'raid') {
+      const rTile = state.tiles[action.tileId];
+      score = 4 + aiMarginalResourceUtility(state, seat, { wood: 1, stone: 0, gold: 0 })
+        + aiLedgerBumpFromAction(state, seat, action) * 3.5;
+      if (rTile) {
+        const claimables = neighborTiles(state, rTile)
+          .filter((nt) => nt.terrain !== 'water' && emptyHex(nt) && !hexHasAdjacentOpponentPiece(state, nt, seat));
+        if (claimables.length) {
+          score += 2.5 + aiOpponentTerritoryDeny(state, seat, claimables[0]) * 0.35;
+        }
+      }
+    }
     else if (t === 'playCard') score = aiScoreCardPlay(state, seat, action);
     else if (t === 'gather_wood' || t === 'gather_stone' || t === 'gather_gold') {
       const tile = state.tiles[action.tileId];

@@ -677,14 +677,14 @@
     return `<header class="topbar">
       <div class="brand">
         <img src="/img/varsity-logo.png?v=4" alt="" class="brand-logo" width="46" height="46">
-        <div><h1 class="display">Varsity Cup</h1><small>Week ${s.week} · ${esc(phaseLabel)}</small></div>
+        <div><h1 class="display">Varsity Cup</h1><small>${G.mode === 'sim' ? `🧪 ${(SIM_SPEEDS[G.speed] || SIM_SPEEDS.fast).name} · computer vs computer · ` : ''}Week ${s.week} · ${esc(phaseLabel)}</small></div>
       </div>
-      <div class="top-mid"><div class="top-chips"><span class="chip">${esc(G.state.players[humanSeat()].name)}</span></div></div>
+      <div class="top-mid"><div class="top-chips"><span class="chip">${esc(G.state.players[uiSeat()].name)}</span></div></div>
       <div class="top-actions">
         ${topTabs('play')}
         <button type="button" class="btn ghost sm vc-top-scores" data-open-scores title="Your game scores" aria-label="Your game scores this season">📊<span class="bt"> Scores</span></button>
         <button type="button" class="btn ghost sm vc-top-log" data-open-log title="Season log" aria-label="Open season log">📜<span class="bt"> Log</span></button>
-        <button type="button" class="btn ghost sm" data-act="home" title="Return to setup">🏆<span class="bt"> New season</span></button>
+        <button type="button" class="btn ghost sm" data-act="home" title="${G.mode === 'sim' ? 'Stop the simulation' : 'Return to setup'}">${G.mode === 'sim' ? '⏹<span class="bt"> Stop</span>' : '🏆<span class="bt"> New season</span>'}</button>
         <a class="btn ghost sm" href="/" title="Lobby"><img class="gh-dice" src="/img/board-games-favicon-48.png?v=10" alt=""><span class="bt"> Lobby</span></a>
       </div>
     </header>`;
@@ -759,6 +759,22 @@
     if (hs >= 0) state.players[hs].name = stored;
   };
   const LEAGUE_SIZES = [2, 4];
+  const SIM_SPEEDS = {
+    turbo: { name: '⚡ Turbo' },
+    fast: { name: '⏩ Fast' },
+    watch: { name: '👀 Watch' },
+  };
+
+  function simPrefs() {
+    try {
+      return JSON.parse(read('varsity.simPrefs') || '{}') || {};
+    } catch {
+      return {};
+    }
+  }
+  function saveSimPrefs(p) {
+    try { localStorage.setItem('varsity.simPrefs', JSON.stringify(p)); } catch { /* ignore */ }
+  }
 
   function normalizeLeagueSize(n) {
     return n === 4 ? 4 : 2;
@@ -818,7 +834,7 @@
       if (G?.mode === 'online') Online?.rememberOnline();
       return;
     }
-    if (G.mode !== 'local') return;
+    if (G.mode !== 'local') return; // sim seasons are never persisted
     G.gid = G.gid || newId();
     const data = { mode: 'local', state: G.state, gid: G.gid, moved: G.moved !== false };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* ignore */ }
@@ -952,6 +968,11 @@
   /** Whose hand and controls to show — human only when vs computers. */
   function uiSeat() {
     if (!G) return 0;
+    if (G.mode === 'sim') {
+      const wait = E.waitingOn(G.state);
+      if (G.view != null && wait.includes(G.view)) return G.view;
+      return wait[0] != null ? wait[0] : 0;
+    }
     return isPassAndPlay() ? activeSeat() : humanSeat();
   }
 
@@ -1229,26 +1250,28 @@
   const VC_SCORE_ROWS = [
     ['🏆 Wins', 'wins'],
     ['📉 Losses', 'losses'],
+    ['🤝 Ties', 'ties'],
   ];
 
   function showGameOver(instant) {
     const ranked = G.state.result?.ranked || E.rankBySeasonRecord(G.state.players);
     const n = ranked.length;
-    const tie = n > 1 && ranked[1].wins === ranked[0].wins && ranked[1].losses === ranked[0].losses;
+    const tie = n > 1 && ranked[1].wins === ranked[0].wins && ranked[1].losses === ranked[0].losses
+      && ranked[1].ties === ranked[0].ties;
     const champSeat = tie ? -1 : ranked[0].seat;
     const kind = playKind();
     let head;
     if (tie) head = '🤝 Tie for the Varsity Cup!';
     else if (kind === 'ai' && ranked[0].seat === humanSeat()) head = '🏆 You win the Varsity Cup!';
     else head = `🏆 ${esc(ranked[0].name)} wins the cup!`;
-    const rec = (r) => `${r.wins}–${r.losses}`;
+    const rec = (r) => `${r.wins}–${r.losses}–${r.ties || 0}`;
     const margin = n > 1 ? ranked[0].wins - ranked[1].wins : 0;
     const sub = tie
       ? 'Same season record — what a rivalry.'
-      : margin === 0 ? 'Same wins — fewer losses takes the cup.'
+      : margin === 0 ? 'Same wins — fewer losses, then fewer ties, takes the cup.'
         : margin === 1 ? 'By one win in the standings!' : `${rec(ranked[0])} beats the field.`;
     const lead = (k, idx) => {
-      const vals = ranked.map((r) => r[k]);
+      const vals = ranked.map((r) => r[k] || 0);
       const best = k === 'losses' ? Math.min(...vals) : Math.max(...vals);
       const pick = k === 'losses' ? (v) => v === best : (v) => v === best;
       return pick(vals[idx]) && vals.filter(pick).length === 1;
@@ -1348,7 +1371,7 @@
   function tick() {
     const prevOver = G.state?.phase === 'over';
     if (G.mode !== 'online') E.runComputers(G.state);
-    save();
+    if (G.mode !== 'sim') save();
     render();
     if (G.state.phase === 'over') maybeShowVictory(prevOver);
   }
@@ -1903,7 +1926,7 @@
     const you = humanIx >= 0 ? ranked[humanIx] : null;
     const place = humanIx >= 0 ? humanIx + 1 : null;
     const placeOrd = place === 1 ? '1st' : place === 2 ? '2nd' : place === 3 ? '3rd' : place === 4 ? '4th' : '';
-    const rec = (r) => `${r.wins}–${r.losses}`;
+    const rec = (r) => `${r.wins}–${r.losses}–${r.ties || 0}`;
     const youLine = you
       ? `<p class="vc-finals-you">You finished <b>${placeOrd}</b> at <b>${rec(you)}</b>.</p>`
       : '';
@@ -1921,8 +1944,16 @@
   }
 
   function render() {
+    if (G?.mode === 'sim' && !isAdmin) {
+      G = null;
+      return showSetup();
+    }
     if (!G) return showSetup();
     syncGameUrl();
+    if (G.mode === 'sim') {
+      const wait = E.waitingOn(G.state);
+      G.view = wait[0] != null ? wait[0] : (G.view ?? 0);
+    }
     if (E.healCompeteState) E.healCompeteState(G.state);
     applyStoredSchoolName(G.state);
     let body = '';
@@ -2151,7 +2182,15 @@
     }
 
     const home = app.querySelector('[data-act="home"]');
-    if (home) home.onclick = async () => { if (await askLeaveSetup()) showSetup(); };
+    if (home) {
+      home.onclick = async () => {
+        if (G.mode === 'sim') {
+          stopSim();
+          return;
+        }
+        if (await askLeaveSetup()) showSetup();
+      };
+    }
     const again = app.querySelector('[data-act="again"]');
     if (again) again.onclick = () => showSetup();
     const finalsReplay = app.querySelector('[data-act="finals-replay"]');
@@ -2161,6 +2200,12 @@
   /** Each local game has its own ?local=id URL so refresh reopens this season. */
   function syncGameUrl() {
     if (!history.replaceState) return;
+    if (G?.mode === 'sim') {
+      if (new URLSearchParams(location.search).has('local')) {
+        history.replaceState(null, '', location.pathname);
+      }
+      return;
+    }
     if (G && G.gid && G.state && G.state.phase !== 'over') {
       const q = `?local=${encodeURIComponent(G.gid)}`;
       if (location.search !== q) history.replaceState(null, '', location.pathname + q);
@@ -2172,11 +2217,95 @@
   }
 
   function startFrom(data) {
-    G = { mode: 'local', gid: data.gid || newId(), state: data.state, moved: data.moved !== false };
+    if (data.mode === 'sim' && !isAdmin) {
+      toast('Computer vs computer is admin only.');
+      showSetup();
+      return;
+    }
+    const sim = data.mode === 'sim';
+    G = {
+      mode: sim ? 'sim' : 'local',
+      gid: sim ? null : (data.gid || newId()),
+      state: data.state,
+      moved: sim ? false : data.moved !== false,
+      speed: sim ? (data.speed || 'fast') : undefined,
+      view: sim ? (data.view ?? 0) : undefined,
+    };
     if (E.migrateState) E.migrateState(G.state);
-    save();
+    if (!sim) save();
     syncGameUrl();
     tick();
+  }
+
+  let simOverlayEl = null;
+
+  function closeSimModal() {
+    if (simOverlayEl) {
+      simOverlayEl.remove();
+      simOverlayEl = null;
+    }
+  }
+
+  function openSimSetup() {
+    if (!isAdmin) return;
+    const sim = Object.assign({ schools: 4, speed: 'fast' }, simPrefs());
+    const speeds = Object.fromEntries(Object.keys(SIM_SPEEDS).map((k) => [k, SIM_SPEEDS[k].name]));
+    const seg = (k, opts) => `<div class="seg" data-k="${k}">${Object.keys(opts).map((v) => `<button type="button" data-v="${v}" class="${String(sim[k]) === String(v) ? 'on' : ''}">${opts[v]}</button>`).join('')}</div>`;
+    closeSimModal();
+    simOverlayEl = document.createElement('div');
+    simOverlayEl.className = 'vc-sim-setup';
+    simOverlayEl.style.cssText = 'position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:1rem;background:rgba(8,12,24,.65);backdrop-filter:blur(3px)';
+    simOverlayEl.innerHTML = `<div class="panel gh-card" style="max-width:420px;width:100%" role="dialog" aria-modal="true">
+      <h2>🧪 Computer vs computer</h2>
+      <p class="muted">Admin only. Schools play a full card season while you watch. Nothing is saved or added to game history.</p>
+      <div class="field"><span class="label">Schools</span>${seg('schools', { 2: '2 schools', 4: '4 schools' })}</div>
+      <div class="field"><span class="label">Speed label</span>${seg('speed', speeds)}<p class="muted field-hint">Turbo runs instantly; Fast and Watch step through rounds at normal pace.</p></div>
+      <button type="button" class="btn big" id="vc-sim-go">▶ Start</button>
+      <button type="button" class="btn ghost sm" id="vc-sim-x" style="margin-top:.5rem">Cancel</button>
+    </div>`;
+    document.body.appendChild(simOverlayEl);
+    simOverlayEl.addEventListener('click', (e) => {
+      if (e.target === simOverlayEl) closeSimModal();
+    });
+    simOverlayEl.querySelector('.gh-card').addEventListener('click', (e) => e.stopPropagation());
+    simOverlayEl.querySelector('#vc-sim-x').onclick = () => closeSimModal();
+    simOverlayEl.querySelector('#vc-sim-go').onclick = () => {
+      if (!isAdmin) return;
+      saveSimPrefs(sim);
+      startSim(sim);
+    };
+    simOverlayEl.addEventListener('click', (e) => {
+      const b = e.target.closest('.seg button');
+      if (!b) return;
+      const k = b.parentNode.dataset.k;
+      if (k === 'schools') sim.schools = Number(b.dataset.v);
+      else if (k === 'speed') sim.speed = b.dataset.v;
+      [...b.parentNode.children].forEach((x) => x.classList.toggle('on', x === b));
+    });
+  }
+
+  function startSim(sim) {
+    if (!isAdmin) return;
+    closeSimModal();
+    const n = normalizeLeagueSize(sim.schools);
+    const players = [];
+    for (let i = 0; i < n; i++) {
+      players.push({ name: E.SCHOOL_NAMES[i] || `School ${i + 1}`, ai: true });
+    }
+    startFrom({
+      mode: 'sim',
+      state: E.newGame({ players }),
+      speed: sim.speed || 'fast',
+      view: 0,
+    });
+  }
+
+  function stopSim() {
+    closeSimModal();
+    document.querySelectorAll('.vc-finals-reveal').forEach((x) => x.remove());
+    G = null;
+    syncGameUrl();
+    showSetup();
   }
 
   function setupModeClass() {
@@ -2277,7 +2406,7 @@
         <div class="seats local-only">${seatRows(localRows)}</div>
         <div class="online-only field" id="online-box"></div>
         <button type="button" class="btn big offline-only" id="start">Deal in »</button>
-        <div class="gh-links"><button type="button" class="btn ghost sm" data-game-rules-open="${GAME_ID}">📖 Rules</button><a class="btn ghost sm" href="/">Lobby</a></div>
+        <div class="gh-links"><button type="button" class="btn ghost sm" data-game-rules-open="${GAME_ID}">📖 Rules</button>${isAdmin ? '<button type="button" class="btn ghost sm" id="sim">🧪 Computer vs computer</button>' : ''}<a class="btn ghost sm" href="/">Lobby</a></div>
       </div></div>`;
 
     app.querySelectorAll('#mode [data-v]').forEach((b) => { b.onclick = () => { setup.mode = b.dataset.v; showSetup(); }; });
@@ -2291,6 +2420,8 @@
       inp.oninput = on; inp.onchange = on;
     });
     $('#start').onclick = startGame;
+    const simBtn = $('#sim');
+    if (simBtn) simBtn.onclick = () => openSimSetup();
     const resume = $('#resume');
     if (resume) resume.onclick = () => startFrom(saved);
     if (Online && mode === 'online') Online.showLobby();
