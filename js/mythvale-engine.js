@@ -1190,6 +1190,12 @@
       gain = state.tiles.filter((t) => (
         t.owner === seat && t.terrain === 'forest' && t.markers?.blessing
       )).length;
+      if (state.tiles.some((t) => (
+        t.piece?.kind === 'herald' && t.piece.seat === seat
+        && t.owner === seat && t.terrain === 'forest' && t.markers?.blessing
+      ))) {
+        gain += 1;
+      }
     } else if (fid === 'elf') {
       gain = state.tiles.filter((t) => (
         t.piece?.kind === 'structure' && t.piece.subtype === 'outpost' && t.piece.seat === seat
@@ -1259,6 +1265,7 @@
 
   function endTurn(state) {
     const seat = state.turnSeat;
+    state.turnsElapsed = (state.turnsElapsed | 0) + 1;
     releaseFreshWarriors(state);
     afterBoardChange(state);
     if (state.players[seat].factionId === 'dragon') bankDragon(state, seat);

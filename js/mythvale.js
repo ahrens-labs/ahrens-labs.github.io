@@ -641,10 +641,13 @@
     else head = `🏆 ${esc(s.players[order[0]].name)} claims the vale!`;
     const second = n > 1 ? sc[order[1]].glory : topGlory;
     const margin = topGlory - second;
-    const sub = tie
+    let sub = tie
       ? 'Same Glory — count territory and stock for bragging rights.'
       : margin === 0 ? 'Level on Glory — won on territory!'
         : margin <= 3 ? `By just ${margin} Glory!` : `By ${margin} Glory.`;
+    if (G?.mode === 'sim' && Number.isFinite(s.turnsElapsed) && s.turnsElapsed > 0) {
+      sub = `${sub} Game lasted ${s.turnsElapsed} turn${s.turnsElapsed === 1 ? '' : 's'}.`;
+    }
     const place = (i) => 1 + sc.filter((x) => x.glory > sc[i].glory || (x.glory === sc[i].glory && x.tiles > sc[i].tiles)).length;
     const lead = (k, i) => {
       const vals = sc.map((x) => x[k]);
@@ -1365,7 +1368,7 @@
       steps: [
         { key: 'omen', title: 'Sanctum wake', lead: 'Draw Vale & Wayfarer cards.' },
         { key: 'act', title: 'Bless & gleam', lead: 'Bless forest; +1 Glory when you hold the line in defense.' },
-        { key: 'ledger', title: 'End turn', lead: '+1 per blessed forest you own.' },
+        { key: 'ledger', title: 'End turn', lead: '+1 per blessed forest; +1 more with Herald on blessed forest.' },
       ],
     },
     elf: {

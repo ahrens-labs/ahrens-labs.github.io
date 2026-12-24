@@ -40,7 +40,7 @@
       icon: '🦄',
       color: '#9b59b6',
       tagline: 'Bless the deep woods and outrun foes through the wildwood.',
-      scoring: `Reach ${GLORY_GOALS.unicorn} Glory. End turn: +1 per blessed forest you still own. Now: +1 each time you win a battle as defender.`,
+      scoring: `Reach ${GLORY_GOALS.unicorn} Glory. End turn: +1 per blessed forest you still own, +1 more while your Herald stands on one. Now: +1 each time you win a battle as defender.`,
       turn: 'Draw at dawn · Spend 5 AP painting and blessing forest · End turn tallies blessed woods (rivals contest your border).',
       actions: ['march', 'muster', 'bless_grove', 'gleam_rush', 'build_sanctum'],
       unique: [
