@@ -22,7 +22,7 @@
       icon: '🐉',
       color: '#c0392b',
       tagline: 'Hoard gems on peaks and scorch rival works.',
-      scoring: `Reach ${GLORY_GOALS.dragon} Glory. End turn: bank hoard gems. Now: +2 scorch a rival work on mountains (Flame Sweep or assault); +2 slay Heralds or seize summits; +1 break shielded works; upset wins.`,
+      scoring: `Reach ${GLORY_GOALS.dragon} Glory. End turn: bank hoard gems. Now: +2 scorch rival works on mountains (Flame Sweep or assault); +2 seize summits; +1 break shielded works; upset wins.`,
       turn: 'Each Hoard gains 1 gem at dawn · Spend 5 AP raiding the map · End turn banks hoard gems and scores your Ledger.',
       actions: ['march', 'muster', 'build_hoard', 'flame_sweep', 'peak_flight', 'gather_gold'],
       unique: [
@@ -39,7 +39,7 @@
       icon: '🦄',
       color: '#9b59b6',
       tagline: 'Bless the deep woods and outrun foes through the wildwood.',
-      scoring: `Reach ${GLORY_GOALS.unicorn} Glory. End turn: +1 per blessed forest you still own. Now: +2 slay a rival Herald; upset battle wins.`,
+      scoring: `Reach ${GLORY_GOALS.unicorn} Glory. End turn: +1 per blessed forest you still own. Now: +1 each time you win a battle as defender; upset victories as attacker (+1).`,
       turn: 'Draw at dawn · Spend 5 AP painting and blessing forest · End turn tallies blessed woods (rivals contest your border).',
       actions: ['march', 'muster', 'bless_grove', 'gleam_rush', 'build_sanctum'],
       unique: [
@@ -56,7 +56,7 @@
       icon: '🏹',
       color: '#27ae60',
       tagline: 'Hold the tree-line with outposts and striking at range.',
-      scoring: `Reach ${GLORY_GOALS.elf} Glory. End turn: +1 per Outpost on the map. Now: +2 slay Heralds or seize summits; upset wins.`,
+      scoring: `Reach ${GLORY_GOALS.elf} Glory. End turn: +1 per Outpost on the map. Now: +2 seize summits in battle; upset wins.`,
       turn: 'Free Arrow at dawn · Spend 5 AP on shots and outposts · End turn pays for each outpost you still hold.',
       actions: ['march', 'muster', 'build_outpost', 'arrow_shot', 'fade_back'],
       unique: [
@@ -106,7 +106,7 @@
       icon: '🦅',
       color: '#2980b9',
       tagline: 'Strike from the sky and lock the high passes.',
-      scoring: `Reach ${GLORY_GOALS.griffin} Glory. End turn: +2 per summit hex you occupy. Now: +2 win a battle on a summit; +2 slay Heralds.`,
+      scoring: `Reach ${GLORY_GOALS.griffin} Glory. End turn: +2 per summit hex you occupy. Now: +2 win a battle on a summit.`,
       turn: 'Summit warriors gain +1 AP · Spend 5 AP soaring between peaks · End turn pays for each summit you hold.',
       actions: ['march', 'muster', 'soar', 'build_aerie', 'talon_grab'],
       unique: [
@@ -170,7 +170,7 @@
       icon: '🦁',
       color: '#d4ac0d',
       tagline: 'Hoard riddles won from battle and prophesy the next clash.',
-      scoring: `Reach ${GLORY_GOALS.sphinx} Glory. End turn: +1 per Obelisk. Now: trade 5 Riddle tokens for +3; +2 slay Heralds; plunder hoards.`,
+      scoring: `Reach ${GLORY_GOALS.sphinx} Glory. End turn: +1 per Obelisk. Now: trade 5 Riddle tokens for +3; plunder hoards.`,
       turn: 'Whispers at dawn · Spend 5 AP on riddles and omens · End turn scores your vault.',
       actions: ['march', 'muster', 'build_obelisk', 'prophesy', 'riddle_payout'],
       unique: [
@@ -244,7 +244,7 @@
     },
     {
       title: 'Glory & victory',
-      body: 'Each people races to their own Glory goal (see “Your powers” — roughly 15–20). End turn Ledger pays for the board you create (blessings, outposts, wild camps, hoard gems, and so on) without waiting on rivals to cooperate. Instant Glory still rewards striking blows — plunder hoards, slay Heralds, upset wins, and similar fight payoffs. Track progress on the standings strip. First player to their goal wins; the game then shows a scorecard reveal (skippable).',
+      body: 'Each people races to their own Glory goal (see “Your powers” — roughly 15–20). End turn Ledger pays for the board you create (blessings, outposts, wild camps, hoard gems, and so on) without waiting on rivals to cooperate. Instant Glory still rewards fight payoffs — summits seized, hoards plundered, Unicorn defensive stands, upset wins, and similar. Track progress on the standings strip. First player to their goal wins; the game then shows a scorecard reveal (skippable).',
     },
   ];
 

@@ -298,9 +298,6 @@
     const defSeat = defPiece?.seat;
     if (defSeat == null || defSeat === attackerSeat) return;
     if (result.kind === 'warrior') {
-      if (defPiece?.kind === 'herald') {
-        awardGlory(state, attackerSeat, 2, 'Herald struck down (+2 Glory).');
-      }
       if (toTile.summit) {
         awardGlory(state, attackerSeat, 2, 'Summit seized in battle (+2 Glory).');
       }
@@ -317,6 +314,13 @@
         awardGlory(state, attackerSeat, 1, 'Bulwark broken (+1 Glory).');
       }
     }
+  }
+
+  function gloryOnBattleDefended(state, defenderSeat, fromTile, toTile, result) {
+    if (!result || result.won || defenderSeat == null) return;
+    if (playerFactionId(state, defenderSeat) !== 'unicorn') return;
+    if (result.kind !== 'warrior' && result.kind !== 'structure') return;
+    awardGlory(state, defenderSeat, 1, 'Defended against attack (+1 Glory).');
   }
 
   function flameSweepAdjacentStructures(state, fromTile) {
@@ -979,6 +983,7 @@
       log(state, attackerSeat, result.kind === 'structure' ? 'Assault succeeded.' : 'Battle won.');
       return { ok: true, battle: result, needsAdvance: true };
     }
+    gloryOnBattleDefended(state, result.def, fromTile, toTile, result);
     removeWarrior(state, fromTile, result.def);
     afterBoardChange(state);
     const err = result.kind === 'structure'
@@ -2844,7 +2849,6 @@
       }
     }
     if (t === 'smash' && isEnemyPiece(to?.piece, seat) && (to?.summit || to?.markers?.pass)) return 1;
-    if (t === 'battle' && isEnemyPiece(to?.piece, seat) && to?.piece?.kind === 'herald') return 2;
     if (t === 'battle' && isEnemyPiece(to?.piece, seat) && to?.summit) return 2;
     if (t === 'battle' && isEnemyPiece(to?.piece, seat) && to?.piece?.subtype === 'hoard') return 2;
     if (

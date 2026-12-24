@@ -1315,7 +1315,7 @@
     summary: 'Vale cards at dawn. Fight for scoring ground, then bank your Ledger.',
     steps: [
       { key: 'omen', title: 'Dawn', lead: 'Powers refreshed; cards drawn.' },
-      { key: 'act', title: 'On the map', lead: 'Spend 5 AP — Glory only for rare rival-breaking deeds (hoards, Heralds, upsets).' },
+      { key: 'act', title: 'On the map', lead: 'Spend 5 AP — Glory from contested fights, holdings, and people powers.' },
       { key: 'ledger', title: 'End turn', lead: 'Ledger pays for what you still hold; then play passes.' },
     ],
   };
@@ -1333,7 +1333,7 @@
       summary: 'Bless and hold forest; crown a Herald for a burst.',
       steps: [
         { key: 'omen', title: 'Sanctum wake', lead: 'Draw Vale & Wayfarer cards.' },
-        { key: 'act', title: 'Bless & gleam', lead: 'Bless safe forest, gleam, crown Herald (no Glory — rivals hunt it).' },
+        { key: 'act', title: 'Bless & gleam', lead: 'Bless forest; +1 Glory when you hold the line in defense.' },
         { key: 'ledger', title: 'End turn', lead: '+1 per blessed forest you own.' },
       ],
     },
@@ -1395,7 +1395,7 @@
       summary: 'Riddles and obelisk fights now; gold vault on Ledger.',
       steps: [
         { key: 'omen', title: 'Whisper', lead: 'May gain supply from dreams.' },
-        { key: 'act', title: 'Riddle & march', lead: 'Hunt Heralds and hoards; cash 5 riddles for +3 Glory.' },
+        { key: 'act', title: 'Riddle & march', lead: 'Hunt hoards; cash 5 riddles for +3 Glory.' },
         { key: 'ledger', title: 'End turn', lead: '+1 per Obelisk; cash 5 riddles for +3 anytime.' },
       ],
     },
@@ -2323,7 +2323,7 @@
       const bc = buildCostCue(s.players[seat]?.factionId);
       return `Build: <b>amber rings</b> = hexes your people may build on (terrain rules). Your structure costs <b>${bc}</b>. See Rules.`;
     }
-    if (ui.tool === 'crown_herald') return 'Crown Herald <b>(2 AP + 1 Wood + 1 Gold)</b>: convert your warrior on <b>blessed forest you own</b> — strong piece, no Glory (enemies score +2 if they slay it).';
+    if (ui.tool === 'crown_herald') return 'Crown Herald <b>(2 AP + 1 Wood + 1 Gold)</b>: convert your warrior on <b>blessed forest you own</b> — strong piece, no Glory for crowning.';
     if (ui.tool === 'gleam_rush') {
       return ui.fromId == null
         ? 'Gleam rush <b>(2 AP)</b>: tap your warrior in forest, then destination up to 2 forest steps away.'
