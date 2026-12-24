@@ -418,15 +418,31 @@
     return sanctumBlessTargets(state, sanctumTile).filter((t) => !t.markers?.blessing).length;
   }
 
+  /** @returns {boolean} newly blessed */
+  function blessForestHex(state, seat, tile, opts = {}) {
+    if (!tile || tile.terrain !== 'forest') return false;
+    const fresh = !tile.markers?.blessing;
+    tile.markers.blessing = true;
+    const award = opts.awardGlory !== false;
+    if (fresh && award && playerFactionId(state, seat) === 'unicorn') {
+      awardGlory(state, seat, 1, 'Forest blessed (+1 Glory).');
+    }
+    return fresh;
+  }
+
   function applySanctumBlessings(state, seat, sanctumTile) {
     const targets = sanctumBlessTargets(state, sanctumTile);
     let n = 0;
     targets.forEach((t) => {
-      if (!t.markers?.blessing) n++;
-      t.markers.blessing = true;
+      if (blessForestHex(state, seat, t, { awardGlory: false })) n++;
     });
     if (n > 0) {
-      log(state, seat, `Sanctum consecrated ${n} forest hex${n === 1 ? '' : 'es'} (here and adjacent forests).`);
+      awardGlory(
+        state,
+        seat,
+        n,
+        n === 1 ? 'Sanctum blessed a forest (+1 Glory).' : `Sanctum blessed ${n} forests (+${n} Glory).`,
+      );
     } else if (targets.length) {
       log(state, seat, 'Sanctum raised (those forests were already blessed).');
     }
@@ -1420,15 +1436,7 @@
     const fid = p.factionId;
     let gain = 0;
     if (fid === 'unicorn') {
-      gain = state.tiles.filter((t) => (
-        t.owner === seat && t.terrain === 'forest' && t.markers?.blessing
-      )).length;
-      if (state.tiles.some((t) => (
-        t.piece?.kind === 'herald' && t.piece.seat === seat
-        && t.owner === seat && t.terrain === 'forest' && t.markers?.blessing
-      ))) {
-        gain += 1;
-      }
+      if (unicornHeraldOnBlessed(state, seat)) gain = 1;
     } else if (fid === 'elf') {
       gain = state.tiles.filter((t) => (
         t.piece?.kind === 'structure' && t.piece.subtype === 'outpost' && t.piece.seat === seat
@@ -1619,7 +1627,7 @@
     }
     if (eff === 'bless_forest') {
       if (!tile || tile.terrain !== 'forest' || tile.owner !== seat) return dry ? false : { ok: false, error: 'Need your forest.' };
-      if (!dry) tile.markers.blessing = true;
+      if (!dry) blessForestHex(state, seat, tile);
       return true;
     }
     if (eff === 'sparkle') {
@@ -2200,8 +2208,8 @@
       if (afford !== true) return afford;
       if (!dry) {
         spendAp(state, AP_COST.bless_grove);
-        tile.markers.blessing = true;
-        log(state, seat, 'Blessed the forest.');
+        if (blessForestHex(state, seat, tile)) log(state, seat, 'Blessed the forest.');
+        else log(state, seat, 'Forest was already blessed.');
       }
       return dry ? true : { ok: true };
     }
@@ -2888,12 +2896,8 @@
       return dest.owner === seat ? 2 : 0;
     };
 
-    if (t === 'build' && fid === 'unicorn' && tile && emptyHex(tile) && tile.terrain === 'forest') {
-      return sanctumNewBlessingCount(state, tile);
-    }
-    if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing && tile.terrain === 'forest') return 1;
     if (t === 'crown_herald' && fid === 'unicorn' && tile?.markers?.blessing && tile?.terrain === 'forest') {
-      return unicornHeraldOnBlessed(state, seat) ? 0 : 2;
+      return unicornHeraldOnBlessed(state, seat) ? 0 : 1;
     }
     if (t === 'build' && fid === 'dragon' && tile && emptyHex(tile) && tile.terrain === 'mountain') return 1;
     if (t === 'build' && fid === 'goblin' && tile && emptyHex(tile) && tile.terrain === 'wild') {
@@ -2935,11 +2939,7 @@
   /** Primary stackable Ledger sources (outposts, blessings, goblin horde size, etc.). */
   function aiLedgerUnitCount(state, seat) {
     const fid = playerFactionId(state, seat);
-    if (fid === 'unicorn') {
-      return state.tiles.filter((t) => (
-        t.owner === seat && t.terrain === 'forest' && t.markers?.blessing
-      )).length;
-    }
+    if (fid === 'unicorn') return unicornHeraldOnBlessed(state, seat) ? 1 : 0;
     if (fid === 'elf') {
       return state.tiles.filter((t) => (
         t.piece?.kind === 'structure' && t.piece.subtype === 'outpost' && t.piece.seat === seat
@@ -2978,8 +2978,8 @@
     if (need > 0) goal = Math.max(goal, Math.ceil(need * 0.55));
     if (fid === 'elf' || fid === 'kraken') goal = Math.max(goal, Math.ceil(tgt * 0.65));
     if (fid === 'unicorn') {
-      goal = Math.max(goal, Math.ceil(tgt * 0.72), Math.ceil(need * 0.9) + 2);
-      if (!heraldAlive(state, seat) && goal >= 4) goal = Math.max(goal, 6);
+      goal = Math.max(goal, 1);
+      if (!heraldAlive(state, seat)) goal = Math.max(goal, 1);
     }
     if (fid === 'phoenix') goal = Math.max(goal, Math.ceil(need * 1.1), 6);
     if (fid === 'griffin') {
@@ -3033,10 +3033,14 @@
       return base + warrenUrg + nearLedger + spawnCap * 0.22;
     }
     if (fid === 'unicorn') {
+      const stillNeed = aiGloryStillNeeded(state, seat);
       let u = base;
-      const blessed = aiLedgerUnitCount(state, seat);
-      if (blessed >= 2 && !heraldAlive(state, seat)) u += 5;
-      if (heraldAlive(state, seat) && !unicornHeraldOnBlessed(state, seat)) u += 6;
+      if (!heraldAlive(state, seat)) u += 6;
+      if (heraldAlive(state, seat) && !unicornHeraldOnBlessed(state, seat)) u += 8;
+      const blessable = state.tiles.filter((t) => (
+        t.owner === seat && t.terrain === 'forest' && !t.markers?.blessing
+      )).length;
+      if (blessable > 0 && stillNeed > 0) u += Math.min(4, blessable * 0.35);
       return u;
     }
     return base;
@@ -3053,9 +3057,7 @@
       if (fid === 'dragon' && tile.terrain === 'mountain') return true;
       if (fid === 'goblin' && tile.terrain === 'wild') return true;
     }
-    if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing) return true;
     if (t === 'crown_herald' && fid === 'unicorn') return true;
-    if (t === 'build' && fid === 'unicorn' && tile?.terrain === 'forest') return true;
     if (t === 'sparkle' && fid === 'fairy' && tile && !tile.markers?.sparkle) return true;
     if (t === 'tentacle' && fid === 'kraken') return true;
     if (t === 'kindle' && fid === 'phoenix') return true;
@@ -3177,7 +3179,10 @@
     } else if (fid === 'unicorn') {
       const hasHerald = heraldAlive(state, seat);
       const heraldGrove = unicornHeraldOnBlessed(state, seat);
-      const blessPush = stack < 2 ? 13 : stack < 5 ? 11 : stack < 9 ? 8 : stack < 13 ? 5 : 3;
+      const blessedOwned = state.tiles.filter((t) => (
+        t.owner === seat && t.terrain === 'forest' && t.markers?.blessing
+      )).length;
+      const blessPush = blessedOwned < 2 ? 13 : blessedOwned < 5 ? 11 : blessedOwned < 9 ? 8 : blessedOwned < 13 ? 5 : 3;
       if (t === 'bless_grove' && tile?.terrain === 'forest' && tile.owner === seat && !tile.markers?.blessing) {
         b += blessPush + (hasHerald && !heraldGrove ? 4 : 0);
       }
@@ -3259,6 +3264,10 @@
     }
     if (t === 'build' && fid === 'elf' && tile && emptyHex(tile) && tile.terrain === 'forest') return 1;
     if (t === 'build' && fid === 'sphinx' && tile && emptyHex(tile) && tile.terrain === 'wild') return 1;
+    if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing && tile.terrain === 'forest') return 1;
+    if (t === 'build' && fid === 'unicorn' && tile && emptyHex(tile) && tile.terrain === 'forest') {
+      return sanctumNewBlessingCount(state, tile);
+    }
     return 0;
   }
 
@@ -3533,7 +3542,9 @@
         if (oppWarrens >= 3) extra += 5;
       }
       if (tile.piece.subtype === 'obelisk') extra += 4;
-      if (tile.piece.subtype === 'sanctum') extra += 3.5;
+      if (tile.piece.subtype === 'sanctum') {
+        extra += 5 + sanctumBlessTargets(state, tile).filter((t) => t.markers?.blessing && t.owner === opp).length * 1.4;
+      }
       if (tile.piece.subtype === 'pyre') extra += 2.5;
       if (tile.piece.subtype === 'pool') extra += 3.5;
     }
@@ -3559,7 +3570,7 @@
     if (painted == null || painted === actorSeat) return 0;
     let v = aiTileScoringValue(state, painted, tile) * aiOpponentThreatMul(state, actorSeat, painted) * 0.92;
     const pfid = playerFactionId(state, painted);
-    if (pfid === 'unicorn' && tile.terrain === 'forest' && tile.markers?.blessing && tile.owner === painted) v += 2.5;
+    if (pfid === 'unicorn' && tile.terrain === 'forest' && tile.markers?.blessing && tile.owner === painted) v += 1.1;
     if (pfid === 'fairy' && tile.owner === painted) v += 0.35;
     return v;
   }

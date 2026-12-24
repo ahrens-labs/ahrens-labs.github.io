@@ -109,7 +109,7 @@
         },
         {
           title: 'Ledger by people (end turn)',
-          body: 'Dragon: bank each gem on your Hoards (+1 Glory per gem). Unicorn: +1 per blessed forest hex you own, plus +1 more while your Herald stands on a blessed forest you own. Elf: +1 per Outpost. Goblin: +1 per every 7 warriors on the map. Phoenix: +1 per pair of fallen-Ash markers from your warriors (not card Ash). Griffin: +2 per summit hex you occupy. Kraken: +1 per water hex with your tentacle and your paint. Fairy: +1 per 8 hexes you own. Troll: +2 per mountain pass in your territory. Sphinx: +1 per Obelisk. See the detailed people section below for powers and timings.',
+          body: 'Dragon: bank each gem on your Hoards (+1 Glory per gem). Unicorn: +1 Glory immediately when you bless a forest; at end turn +1 Ledger while your Herald stands on a blessed forest you own (not per blessed forest). Elf: +1 per Outpost. Goblin: +1 per every 7 warriors on the map. Phoenix: +1 per pair of fallen-Ash markers from your warriors (not card Ash). Griffin: +2 per summit hex you occupy. Kraken: +1 per water hex with your tentacle and your paint. Fairy: +1 per 8 hexes you own. Troll: +2 per mountain pass in your territory. Sphinx: +1 per Obelisk. See the detailed people section below for powers and timings.',
         },
         {
           title: 'Dawn gifts (Omen)',
@@ -150,8 +150,8 @@
       opening: 'Bless forests, crown a Herald, and earn defensive glory.',
       structure: 'Sanctum — forest you own. Build: 2 AP + 2 Wood + 1 Gold. When it is built, bless that forest hex and every adjacent forest hex.',
       dawn: 'Draw Vale and Wayfarer cards (no special resource gift).',
-      ledger: '+1 Glory per blessed forest hex you still own at end turn, and +1 more while your Herald stands on a blessed forest you own.',
-      instant: '+1 Glory each time you win a battle as defender (failed attacks and ties against you).',
+      ledger: '+1 Glory at end turn if your Herald stands on a blessed forest hex you own.',
+      instant: '+1 Glory each time you newly bless a forest (Bless Forest, Sanctum, or cards). +1 Glory when you win a battle as defender.',
       powers: [
         'Bless Forest (3 AP): place a Blessing marker on a forest hex you own (Ledger +1 while you keep it).',
         'Gleam Rush (2 AP): move one warrior up to two forest steps without fighting mid-path.',
