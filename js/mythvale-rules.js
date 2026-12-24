@@ -109,7 +109,7 @@
         },
         {
           title: 'Ledger by people (end turn)',
-          body: 'Dragon: bank each gem on your Hoards (+1 Glory per gem). Unicorn: +2 Glory immediately when you bless a forest; at end turn +1 Ledger while your Herald stands on a blessed forest you own (not per blessed forest). Elf: +1 per Outpost. Goblin: +1 per every 7 warriors on the map. Phoenix: +1 per pair of fallen-Ash markers from your warriors (not card Ash). Griffin: +2 per summit hex you occupy. Kraken: +1 per water hex with your tentacle and your paint. Fairy: +1 per 8 hexes you own. Troll: +2 per mountain pass in your territory. Sphinx: +1 per Obelisk. See the detailed people section below for powers and timings.',
+          body: 'Dragon: bank each gem on your Hoards (+1 Glory per gem). Unicorn: +2 Glory immediately when you bless a forest; at end turn +1 Ledger while your Herald stands on a blessed forest you own (not per blessed forest). Elf: +N Glory immediately when you build an Outpost (N = Outposts on the map after the build — 1st 1, 2nd 2, etc.; destroyed Outposts no longer count). Goblin: +1 per every 7 warriors on the map. Phoenix: +1 per pair of fallen-Ash markers from your warriors (not card Ash). Griffin: +2 per summit hex you occupy. Kraken: +1 per water hex with your tentacle and your paint. Fairy: +1 per 8 hexes you own. Troll: +2 per mountain pass in your territory. Sphinx: +1 per Obelisk. See the detailed people section below for powers and timings.',
         },
         {
           title: 'Dawn gifts (Omen)',
@@ -164,8 +164,8 @@
       opening: 'Hold the treeline with Outposts and snipe from the woods.',
       structure: 'Outpost — empty forest hex you own. Build: 2 AP + 1 Wood + 1 Stone.',
       dawn: 'Draw Vale and Wayfarer cards.',
-      ledger: '+1 Glory per Outpost on the map at end turn.',
-      instant: '+2 Glory when you win a battle that seizes a summit hex.',
+      ledger: 'No end-turn pay for Outposts — Glory is only when you build them (see Instant).',
+      instant: '+N Glory when you build an Outpost (N = how many you have on the map after it lands). +2 Glory when you win a battle that seizes a summit hex.',
       powers: [
         'Arrow Shot (1 AP): warrior adjacent to your Outpost shoots an enemy exactly two hexes away — roll d6, 4+ hits and removes them.',
         'Fade Back (1 AP, once per turn after battle): retreat your surviving warrior one hex.',

@@ -1636,8 +1636,8 @@
     elf: {
       summary: 'Outposts pay each turn; arrows and forest fights score now.',
       steps: [
-        { key: 'act', title: 'Forest vigil (5 AP)', lead: 'Build outposts, snipe (+1), win in forest (+1).' },
-        { key: 'ledger', title: 'End turn', lead: '+1 per Outpost still standing.' },
+        { key: 'act', title: 'Forest vigil (5 AP)', lead: 'Each Outpost pays +N Glory when built (N = Outposts on the map); arrow shots; +2 summit fights.' },
+        { key: 'ledger', title: 'End turn', lead: 'Bank your turn — Outposts no longer pay at end turn.' },
       ],
     },
     goblin: {
