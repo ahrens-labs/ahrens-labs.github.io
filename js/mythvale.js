@@ -1326,7 +1326,7 @@
       steps: [
         { key: 'omen', title: 'Hoard gleam', lead: '+1 gem on each Hoard at dawn.' },
         { key: 'act', title: 'Burn & quarry', lead: 'Flame Sweep all adjacent structures; Peak Flight between mountains (2 AP).' },
-        { key: 'ledger', title: 'End turn', lead: 'Bank hoard gems + treasury; rivals race your peaks.' },
+        { key: 'ledger', title: 'End turn', lead: 'Bank hoard gems into Glory; rivals race your peaks.' },
       ],
     },
     unicorn: {
@@ -1377,10 +1377,10 @@
       ],
     },
     fairy: {
-      summary: 'Paint the map; Ledger pays realm size and Sparkled meadows.',
+      summary: 'Paint the map wide; Ledger pays realm size (Sparkles are for gold, not Glory).',
       steps: [
         { key: 'act', title: 'Glamour & sparkle', lead: 'Sparkle plains you own; swap to steal ground.' },
-        { key: 'ledger', title: 'End turn', lead: '+1 per 8 hexes owned + Sparkles on your plains.' },
+        { key: 'ledger', title: 'End turn', lead: '+1 per 8 hexes you own.' },
       ],
     },
     troll: {
@@ -1392,7 +1392,7 @@
       ],
     },
     sphinx: {
-      summary: 'Riddles and obelisk fights now; gold vault on Ledger.',
+      summary: 'Riddles and obelisk fights now; Obelisks pay each Ledger.',
       steps: [
         { key: 'omen', title: 'Whisper', lead: 'May gain supply from dreams.' },
         { key: 'act', title: 'Riddle & march', lead: 'Hunt hoards; cash 5 riddles for +3 Glory.' },
@@ -2679,7 +2679,7 @@
         return `<button type="button" class="btn sm mv-build-btn${ui.tool === 'build' ? ' on' : ''}" data-tool="build" title="Empty owned hex ${apTag(ap)}${res && R.formatCost(res, 'glyph') ? ` + ${R.formatCost(res, 'glyph')}` : ' + materials'}">Build ${apTag(ap)}${br ? ` ${br}` : ''}</button>`;
       })() : ''}
           ${specials.map((b) => (b.tool
-        ? `<button type="button" class="btn sm${ui.tool === b.tool ? ' on' : ''}" data-tool="${b.tool}">${esc(b.label)}</button>`
+        ? `<button type="button" class="btn sm${ui.tool === b.tool ? ' on' : ''}" data-tool="${b.tool}"${b.title ? ` title="${esc(b.title)}"` : ''}>${esc(b.label)}</button>`
         : `<button type="button" class="btn sm" data-act-key="${b.act?.t === 'prophesy' ? 'prophesy' : 'riddle'}">${esc(b.label)}</button>`
       )).join('')}
           <button type="button" class="btn sm ghost${ui.tool ? '' : ' on'}" data-tool="" title="Deselect map tool ${apTag(0, true)}">Clear ${apTag(0, true)}</button>

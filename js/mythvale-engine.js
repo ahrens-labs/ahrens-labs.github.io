@@ -282,10 +282,6 @@
     return state.players[seat]?.factionId;
   }
 
-  function gloryOnGather() {
-    /* Stock pays for builds and cards; Glory comes from Ledger and contested deeds. */
-  }
-
   function tileTouchedByRivalForce(state, tile, seat) {
     if (!tile) return false;
     return neighborTiles(state, tile).some((t) => t.piece && t.piece.seat !== seat);
@@ -1189,7 +1185,7 @@
     }
   }
 
-  /** Expected Ledger Glory at end of turn (read-only; mirrors scoreFaction). */
+  /** Expected Ledger Glory at end of turn (read-only; mirrors scoreFaction). Map holdings only — never wallet/stock totals. */
   function ledgerGloryGain(state, seat) {
     const p = state.players[seat];
     if (!p) return 0;
@@ -2304,7 +2300,6 @@
         gainResources(state, seat, got);
         markHexGathered(state, seat, tile.id);
         log(state, seat, `Gathered +${got.wood} Wood.`);
-        gloryOnGather(state, seat, tile, t);
       }
       return dry ? true : { ok: true };
     }
@@ -2322,7 +2317,6 @@
         if (got.gold) bits.push(`+${got.gold} Gold`);
         markHexGathered(state, seat, tile.id);
         log(state, seat, `Quarried ${bits.join(', ')}.`);
-        gloryOnGather(state, seat, tile, t);
       }
       return dry ? true : { ok: true };
     }
@@ -2338,7 +2332,6 @@
         gainResources(state, seat, got);
         markHexGathered(state, seat, tile.id);
         log(state, seat, `Prospected +${got.gold} Gold.`);
-        gloryOnGather(state, seat, tile, t);
       }
       return dry ? true : { ok: true };
     }
@@ -2899,9 +2892,10 @@
     return s;
   }
 
-  function aiMarginalResourceGlory(state, seat, got) {
+  /** Build/card affordance only — stock amounts never award Ledger Glory. */
+  function aiMarginalResourceUtility(state, seat, got) {
     if (!got || (!got.wood && !got.stone && !got.gold)) return 0;
-    return 0.12;
+    return (got.wood || 0) * 0.06 + (got.stone || 0) * 0.08 + (got.gold || 0) * 0.1;
   }
 
   function aiLeaderSeat(state) {
@@ -3103,7 +3097,7 @@
       s += 0.75 * (card.amount || 1) + (r >= 3 ? 8 : r === 2 ? 3.5 : 1.2);
     }
     else if (eff === 'supply_lore') s += (card.loreGain === 'wood' ? 1.5 : 2) + (card.amount || 1) * 0.4;
-    else if (eff === 'gain_stock') s += aiMarginalResourceGlory(state, seat, { wood: 1, stone: 1, gold: 1 });
+    else if (eff === 'gain_stock') s += aiMarginalResourceUtility(state, seat, { wood: 1, stone: 1, gold: 1 });
     else if (eff === 'claim_pulse' && tile) {
       let best = 0;
       for (const n of neighbors(tile)) {
@@ -3152,7 +3146,7 @@
     else if (t === 'gather_wood' || t === 'gather_stone' || t === 'gather_gold') {
       const tile = state.tiles[action.tileId];
       const got = previewGatherYield(state, seat, tile, t);
-      score = aiMarginalResourceGlory(state, seat, got) - 0.5;
+      score = aiMarginalResourceUtility(state, seat, got) - 0.5;
     } else if (t === 'battle') {
       score = aiScoreBattleAction(state, seat, action.fromId, action.toId);
     } else if (t === 'march') {
@@ -3232,7 +3226,7 @@
         score = 2 + (dest ? aiTileGloryValue(state, seat, dest) : 0)
           + aiLedgerBumpFromAction(state, seat, { t: 'march', toId: dest?.id }) - shiftAp * 0.3;
       }
-    } else if (t === 'prophesy') score = aiMarginalResourceGlory(state, seat, { gold: 1 }) + 1;
+    } else if (t === 'prophesy') score = aiMarginalResourceUtility(state, seat, { gold: 1 }) + 1;
     else if (t === 'bulwark') score = 2;
     else if (t === 'crown_herald') {
       const tile = state.tiles[action.tileId];

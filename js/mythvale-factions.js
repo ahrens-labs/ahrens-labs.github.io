@@ -171,7 +171,7 @@
       color: '#d4ac0d',
       tagline: 'Hoard riddles won from battle and prophesy the next clash.',
       scoring: `Reach ${GLORY_GOALS.sphinx} Glory. End turn: +1 per Obelisk. Now: trade 5 Riddle tokens for +3; plunder hoards.`,
-      turn: 'Whispers at dawn · Spend 5 AP on riddles and omens · End turn scores your vault.',
+      turn: 'Whispers at dawn · Spend 5 AP on riddles and omens · End turn scores each Obelisk.',
       actions: ['march', 'muster', 'build_obelisk', 'prophesy', 'riddle_payout'],
       unique: [
         'When you remove an enemy warrior in battle, gain 1 Riddle token.',
@@ -228,7 +228,7 @@
     },
     {
       title: 'Wood, Stone, and Gold (spending)',
-      body: 'All players use Wood, Stone, and Gold (icon meters at the top of play). Builds and many cards cost specific types shown with the same icons on each card. Stock fuels builds and cards; Glory comes from your Ledger at end turn and from bold deeds in battle.',
+      body: 'All players use Wood, Stone, and Gold (icon meters at the top of play). Builds and many cards cost specific types shown with the same icons on each card. Stock fuels builds and cards only — how much you hold never adds Ledger Glory (no bonuses for “15+ Wood” or similar). Glory comes from the map you create at end turn and from bold deeds in battle.',
     },
     {
       title: 'Vale & Wayfarer cards',
