@@ -1347,7 +1347,7 @@
     goblin: {
       summary: 'Swarm the map; Ledger pays for horde size, raids feed Wood and borders.',
       steps: [
-        { key: 'omen', title: 'Warren churn', lead: 'Each Warren spawns one goblin on an adjacent land hex.' },
+        { key: 'omen', title: 'Warren churn', lead: 'Each Warren spawns on an adjacent land hex if one is empty; otherwise it waits.' },
         { key: 'act', title: 'Mob & raid (5 AP)', lead: 'Muster, mob shift, raid wilds for Wood + border grabs.' },
         { key: 'ledger', title: 'End turn', lead: '+1 Glory per 5 warriors (and Heralds) on the map.' },
       ],

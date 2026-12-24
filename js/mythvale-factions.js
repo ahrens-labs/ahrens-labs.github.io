@@ -78,7 +78,7 @@
       turn: 'Each Warren spawns on an adjacent land hex at dawn · Spend 5 AP mustering and raiding · End turn pays +1 per 5 warriors you field.',
       actions: ['march', 'muster', 'build_warren', 'mob_shift', 'raid'],
       unique: [
-        'Warren on wild hexes: at dawn, each warren places one warrior on an adjacent empty land hex (not water); skips if none is free.',
+        'Warren on wild hexes: at dawn, each warren places one warrior on an adjacent empty land hex (not water). If no neighbor is free, that warren does not spawn.',
         'Mob Shift (2 AP): every warrior on one hex steps one hex the same direction (legal paths; battles can interrupt).',
         'Raid (1 AP, once per turn): warrior on wild you own → +1 Wood and claim one safe neighboring empty land hex if possible (no Glory).',
         'Chop wild hexes for Wood (+1 bonus); ignore wild march/muster surcharges.',
@@ -221,7 +221,7 @@
     },
     {
       title: 'Omen — dawn powers (by people)',
-      body: 'Dragon: each Hoard you own gains 1 gem (gems bank into Glory when you end turn). Goblin: each Warren spawns one warrior on an adjacent empty land hex (not water; if every neighbor is blocked, that warren waits). Goblin Warrens run before your free Return placement if you had zero warriors. Griffin: each warrior standing on a summit at dawn gains +1 AP that turn. Kraken: tentacles may spread to a neighboring water hex (random). Sphinx: sometimes +1 supply. Troll: Free Smash is charged. Elf: one free Arrow Shot is ready. Everyone else: powers refresh and you draw cards. Phoenix and others without a listed gift still draw both cards at Omen.',
+      body: 'Dragon: each Hoard you own gains 1 gem (gems bank into Glory when you end turn). Goblin: each Warren spawns one warrior on an adjacent empty land hex (not water). If no neighbor is free, that warren does not place a warrior at all. Warren spawns run before your free Return placement if you had zero warriors. Griffin: each warrior standing on a summit at dawn gains +1 AP that turn. Kraken: tentacles may spread to a neighboring water hex (random). Sphinx: sometimes +1 supply. Troll: Free Smash is charged. Elf: one free Arrow Shot is ready. Everyone else: powers refresh and you draw cards. Phoenix and others without a listed gift still draw both cards at Omen.',
     },
     {
       title: 'Ledger — what pays at end turn',
@@ -229,7 +229,7 @@
     },
     {
       title: 'Goblins — Warrens, Mob Shift, and Raid',
-      body: 'Warrens are structures on wild hexes you own. At the start of your turn, each Warren tries to place a new warrior on one neighboring empty hex that is not water (first available neighbor in map order if several are open). Mob Shift (2 AP): choose a hex where you have warriors; each warrior there moves one step in the direction you pick, following normal march rules (Goblins ignore wild surcharges). Battles can trigger mid-shift. Raid (1 AP, once per Deeds phase): your warrior must stand on a wild hex you own. You gain +1 Wood immediately. You also claim one neighboring empty land hex that is “safe” — no rival warrior or structure touches that empty hex — which expands your paint like a normal border grab. Raid never awards Glory. Goblins chop wild hexes for +1 bonus Wood and ignore the extra AP cost other peoples pay to enter wild terrain.',
+      body: 'Warrens are structures on wild hexes you own. At the start of your turn, each Warren places one warrior on one neighboring empty hex that is not water (first open neighbor in map order if several qualify). If every neighbor is blocked or water, that Warren spawns nothing. Mob Shift (2 AP): choose a hex where you have warriors; each warrior there moves one step in the direction you pick, following normal march rules (Goblins ignore wild surcharges). Battles can trigger mid-shift. Raid (1 AP, once per Deeds phase): your warrior must stand on a wild hex you own. You gain +1 Wood immediately. You also claim one neighboring empty land hex that is “safe” — no rival warrior or structure touches that empty hex — which expands your paint like a normal border grab. Raid never awards Glory. Goblins chop wild hexes for +1 bonus Wood and ignore the extra AP cost other peoples pay to enter wild terrain.',
     },
     {
       title: 'Playing on the map',

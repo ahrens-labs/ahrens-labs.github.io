@@ -267,7 +267,7 @@
     return Math.floor((n || 0) / 5);
   }
 
-  /** First legal adjacent spawn site (stable pick) for a Warren at dawn. */
+  /** Adjacent land hex for Warren dawn spawn, or null — never spawns on the warren or into water. */
   function warrenSpawnHex(state, warrenTile) {
     const opts = neighborTiles(state, warrenTile)
       .filter((nt) => nt.terrain !== 'water' && emptyHex(nt))
@@ -1119,7 +1119,7 @@
       state.tiles.forEach((t) => {
         if (t.piece?.kind !== 'structure' || t.piece.subtype !== 'warren' || t.piece.seat !== seat) return;
         const nt = warrenSpawnHex(state, t);
-        if (!nt) return;
+        if (!nt) return; /* no free adjacent land hex — this warren spawns nothing */
         placeWarrior(nt, seat, { fresh: true });
         setOwner(nt, seat);
         spawned += 1;
