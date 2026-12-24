@@ -22,7 +22,7 @@
       icon: '🐉',
       color: '#c0392b',
       tagline: 'Hoard gems on peaks and scorch rival works.',
-      scoring: `Reach ${GLORY_GOALS.dragon} Glory. End turn: bank hoard gems. Now: +2 scorch rival works on mountains (Flame Sweep or assault); +2 seize summits; +1 break shielded works; upset wins.`,
+      scoring: `Reach ${GLORY_GOALS.dragon} Glory. End turn: bank hoard gems. Now: +2 scorch rival works on mountains (Flame Sweep or assault); +2 seize summits; +1 break shielded works.`,
       turn: 'Each Hoard gains 1 gem at dawn · Spend 5 AP raiding the map · End turn banks hoard gems and scores your Ledger.',
       actions: ['march', 'muster', 'build_hoard', 'flame_sweep', 'peak_flight', 'gather_gold'],
       unique: [
@@ -39,7 +39,7 @@
       icon: '🦄',
       color: '#9b59b6',
       tagline: 'Bless the deep woods and outrun foes through the wildwood.',
-      scoring: `Reach ${GLORY_GOALS.unicorn} Glory. End turn: +1 per blessed forest you still own. Now: +1 each time you win a battle as defender; upset victories as attacker (+1).`,
+      scoring: `Reach ${GLORY_GOALS.unicorn} Glory. End turn: +1 per blessed forest you still own. Now: +1 each time you win a battle as defender.`,
       turn: 'Draw at dawn · Spend 5 AP painting and blessing forest · End turn tallies blessed woods (rivals contest your border).',
       actions: ['march', 'muster', 'bless_grove', 'gleam_rush', 'build_sanctum'],
       unique: [
@@ -56,11 +56,11 @@
       icon: '🏹',
       color: '#27ae60',
       tagline: 'Hold the tree-line with outposts and striking at range.',
-      scoring: `Reach ${GLORY_GOALS.elf} Glory. End turn: +1 per Outpost on the map. Now: +2 seize summits in battle; upset wins.`,
+      scoring: `Reach ${GLORY_GOALS.elf} Glory. End turn: +1 per Outpost on the map. Now: +2 seize summits in battle.`,
       turn: 'Free Arrow at dawn · Spend 5 AP on shots and outposts · End turn pays for each outpost you still hold.',
       actions: ['march', 'muster', 'build_outpost', 'arrow_shot', 'fade_back'],
       unique: [
-        'Arrow Shot (1 AP): remove a lone enemy warrior 2 hexes away (no structure there).',
+        'Arrow Shot (1 AP): from a warrior adjacent to your Outpost, remove an enemy warrior 2 hexes away.',
         'Outposts in forest; warriors adjacent to your outpost may march into forest for 0 extra cost.',
         'Fade Back (1 AP): after battle, retreat surviving warrior 1 hex (once per turn).',
         'Chop forest: +1 extra Wood per gather.',
@@ -244,7 +244,7 @@
     },
     {
       title: 'Glory & victory',
-      body: 'Each people races to their own Glory goal (see “Your powers” — roughly 15–20). End turn Ledger pays for the board you create (blessings, outposts, wild camps, hoard gems, and so on) without waiting on rivals to cooperate. Instant Glory still rewards fight payoffs — summits seized, hoards plundered, Unicorn defensive stands, upset wins, and similar. Track progress on the standings strip. First player to their goal wins; the game then shows a scorecard reveal (skippable).',
+      body: 'Each people races to their own Glory goal (see “Your powers” — roughly 15–20). End turn Ledger pays for the board you create (blessings, outposts, wild camps, hoard gems, and so on) without waiting on rivals to cooperate. Instant Glory still rewards fight payoffs — summits seized, hoards plundered, Unicorn defensive stands, and similar. Track progress on the standings strip. First player to their goal wins; the game then shows a scorecard reveal (skippable).',
     },
   ];
 

@@ -13,7 +13,7 @@
     { id: 'unicorn_star_charm', factionId: 'unicorn', name: 'Star Charm', cost: 0, res: 1, target: 'own_forest', text: 'Bless a forest you own (1 Material).', effect: 'bless_forest' },
     { id: 'unicorn_healing_hoof', factionId: 'unicorn', name: 'Healing Hoof', cost: 1, res: 1, target: 'own_empty_adj_warrior', text: 'Muster 1 warrior on owned hex by your warriors.', effect: 'muster_free' },
     { id: 'unicorn_moon_trail', factionId: 'unicorn', name: 'Moon Trail', cost: 1, res: 1, target: 'gleam_two', text: 'Gleam rush up to 2 forest hexes.', effect: 'gleam_n', amount: 2 },
-    { id: 'elf_volley', factionId: 'elf', name: 'Hail Volley', cost: 1, target: 'arrow_two', text: 'Remove enemy warrior 2 hexes away.', effect: 'arrow_shot' },
+    { id: 'elf_volley', factionId: 'elf', name: 'Hail Volley', cost: 1, target: 'arrow_two', text: 'From a warrior beside your Outpost, remove an enemy 2 hexes away.', effect: 'arrow_shot' },
     { id: 'elf_root_snare', factionId: 'elf', name: 'Root Snare', cost: 0, res: 1, target: 'enemy_warrior', text: 'Enemy cannot march next turn (1 Material).', effect: 'snare' },
     { id: 'elf_canopy_veil', factionId: 'elf', name: 'Canopy Veil', cost: 1, res: 1, target: 'own_forest_warrior', text: '+1 battle on forest until your next turn.', effect: 'forest_buff' },
     { id: 'goblin_scrap_bomb', factionId: 'goblin', name: 'Scrap Bomb', cost: 1, target: 'adj_enemy_structure', text: 'Destroy adjacent enemy structure (no shield).', effect: 'burn_structure' },

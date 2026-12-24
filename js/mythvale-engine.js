@@ -301,9 +301,6 @@
       if (toTile.summit) {
         awardGlory(state, attackerSeat, 2, 'Summit seized in battle (+2 Glory).');
       }
-      if ((result.dBonus || 0) >= (result.aBonus || 0) + 2) {
-        awardGlory(state, attackerSeat, 1, 'Upset victory (+1 Glory).');
-      }
     } else if (result.kind === 'structure' && defPiece) {
       const atkFid = playerFactionId(state, attackerSeat);
       if (defPiece.subtype === 'hoard') {
@@ -495,6 +492,13 @@
       const t = tileAt(state, n.q, n.r);
       return t && t.piece && t.piece.kind === 'structure' && t.piece.subtype === 'outpost' && t.piece.seat === seat;
     });
+  }
+
+  /** Elf Arrow Shot (and Hail Volley): shooter must stand next to your Outpost. */
+  function canElfArrowFrom(state, seat, fromTile) {
+    if (!fromTile?.piece || fromTile.piece.seat !== seat || fromTile.piece.kind !== 'warrior') return false;
+    if (playerFactionId(state, seat) !== 'elf') return false;
+    return outpostAdjacent(state, seat, fromTile);
   }
 
   function coastal(tile, state) {
@@ -1545,6 +1549,7 @@
     }
     if (eff === 'arrow_shot') {
       if (!from || !to || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your warrior.' };
+      if (!canElfArrowFrom(state, seat, from)) return dry ? false : { ok: false, error: 'Warrior must be adjacent to your Outpost.' };
       if (axialDist(from, to) !== 2) return dry ? false : { ok: false, error: 'Two hexes away.' };
       if (!to.piece || to.piece.kind !== 'warrior' || to.piece.seat === seat) return dry ? false : { ok: false, error: 'Enemy at range.' };
       if (!dry) {
@@ -2374,6 +2379,7 @@
       const from = state.tiles[action.fromId];
       const to = state.tiles[action.toId];
       if (!from || !to || !from.piece || from.piece.seat !== seat) return dry ? false : { ok: false, error: 'Your warrior.' };
+      if (!canElfArrowFrom(state, seat, from)) return dry ? false : { ok: false, error: 'Warrior must be adjacent to your Outpost.' };
       if (axialDist(from, to) !== 2) return dry ? false : { ok: false, error: 'Two hexes away.' };
       if (!to.piece || to.piece.kind !== 'warrior' || to.piece.seat === seat) return dry ? false : { ok: false, error: 'Enemy warrior at range.' };
       if (to.piece.kind === 'structure') return dry ? false : { ok: false, error: 'Cannot shoot structure hex.' };
