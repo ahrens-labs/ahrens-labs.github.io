@@ -24,7 +24,7 @@
       color: '#c0392b',
       tagline: 'Hoard gems on peaks and scorch rival works.',
       scoring: `Reach ${GLORY_GOALS.dragon} Glory. End turn: bank hoard gems. Now: +2 scorch rival works on mountains (Flame Sweep or assault); +2 seize summits; +1 break shielded works.`,
-      turn: 'Each Hoard gains 1 gem at dawn · Spend 5 AP raiding the map · End turn banks hoard gems and scores your Ledger.',
+      turn: 'Each Hoard gains 2 gems at dawn · Spend 5 AP raiding the map · End turn banks hoard gems and scores your Ledger.',
       actions: ['march', 'muster', 'build_hoard', 'flame_sweep', 'peak_flight', 'gather_gold'],
       unique: [
         'Build Hoard only on mountain hexes you own.',

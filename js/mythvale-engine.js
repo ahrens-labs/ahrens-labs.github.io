@@ -25,6 +25,7 @@
     return hexCountForRadius(boardRadiusForPlayers(count));
   }
   const GLORY_WIN = 25;
+  const DRAGON_OMEN_GEMS_PER_HOARD = 2;
   /** Fairy end-of-turn Ledger: +1 per this many hexes you own (paint fights matter). */
   const FAIRY_LEDGER_HEX_CHUNK = 8;
   const DEFAULT_AP = 5;
@@ -1180,7 +1181,7 @@
     if (fid === 'dragon') {
       state.tiles.forEach((t) => {
         if (t.piece && t.piece.kind === 'structure' && t.piece.subtype === 'hoard' && t.piece.seat === seat) {
-          t.piece.gems = Math.min(6, (t.piece.gems || 0) + 1);
+          t.piece.gems = Math.min(6, (t.piece.gems || 0) + DRAGON_OMEN_GEMS_PER_HOARD);
         }
       });
       log(state, seat, 'Hoards gained gems.');
