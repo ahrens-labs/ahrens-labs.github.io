@@ -1345,11 +1345,11 @@
       ],
     },
     goblin: {
-      summary: 'Camp wild hexes under pressure for Ledger; raid for map control, not Glory.',
+      summary: 'Swarm the map; Ledger pays for horde size, raids feed Wood and borders.',
       steps: [
-        { key: 'omen', title: 'Warren churn', lead: 'Warrens spawn warriors on the wild border.' },
-        { key: 'act', title: 'Mob & raid (5 AP)', lead: 'Mob shift, raid wilds, and camp warriors on bog hexes.' },
-        { key: 'ledger', title: 'End turn', lead: '+1 per warrior on wild hexes.' },
+        { key: 'omen', title: 'Warren churn', lead: 'Each Warren spawns one goblin on an adjacent land hex.' },
+        { key: 'act', title: 'Mob & raid (5 AP)', lead: 'Muster, mob shift, raid wilds for Wood + border grabs.' },
+        { key: 'ledger', title: 'End turn', lead: '+1 Glory per 5 warriors (and Heralds) on the map.' },
       ],
     },
     phoenix: {
@@ -2241,7 +2241,13 @@
     if (fid === 'griffin') btns.push({ tool: 'soar', label: `Soar ${apTag(1)}` });
     if (fid === 'goblin') {
       btns.push({ tool: 'mob_shift', label: `Mob shift ${apTag(2)}` });
-      if (!s.raidUsed) btns.push({ tool: 'raid', label: `Raid wild ${apTag(1)}` });
+      if (!s.raidUsed) {
+        btns.push({
+          tool: 'raid',
+          label: `Raid wild ${apTag(1)}`,
+          title: 'Your warrior on wild you own: +1 Wood and claim one safe neighboring empty land hex (once per turn; no Glory)',
+        });
+      }
     }
     if (fid === 'sphinx') {
       btns.push({ act: { t: 'prophesy' }, label: `Prophesy ${apTag(1)}` });

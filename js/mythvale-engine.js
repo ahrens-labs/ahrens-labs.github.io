@@ -263,6 +263,18 @@
     return state.tiles.filter((t) => t.markers?.ash && t.markers.ashFrom === seat);
   }
 
+  function goblinLedgerGloryFromMovers(n) {
+    return Math.floor((n || 0) / 5);
+  }
+
+  /** First legal adjacent spawn site (stable pick) for a Warren at dawn. */
+  function warrenSpawnHex(state, warrenTile) {
+    const opts = neighborTiles(state, warrenTile)
+      .filter((nt) => nt.terrain !== 'water' && emptyHex(nt))
+      .sort((a, b) => a.id - b.id);
+    return opts[0] || null;
+  }
+
   function playerFactionId(state, seat) {
     return state.players[seat]?.factionId;
   }
@@ -1103,20 +1115,18 @@
       log(state, seat, 'Hoards gained gems.');
     }
     if (fid === 'goblin') {
+      let spawned = 0;
       state.tiles.forEach((t) => {
-        if (t.piece && t.piece.kind === 'structure' && t.piece.subtype === 'warren' && t.piece.seat === seat) {
-          const adj = neighbors(t).find((n) => {
-            const nt = tileAt(state, n.q, n.r);
-            return nt && emptyHex(nt);
-          });
-          if (adj) {
-            const nt = tileAt(state, adj.q, adj.r);
-            placeWarrior(nt, seat, { fresh: true });
-            setOwner(nt, seat);
-          }
-        }
+        if (t.piece?.kind !== 'structure' || t.piece.subtype !== 'warren' || t.piece.seat !== seat) return;
+        const nt = warrenSpawnHex(state, t);
+        if (!nt) return;
+        placeWarrior(nt, seat, { fresh: true });
+        setOwner(nt, seat);
+        spawned += 1;
       });
-      log(state, seat, 'Warrens spawned goblins.');
+      log(state, seat, spawned
+        ? `Warrens spawned ${spawned} goblin${spawned === 1 ? '' : 's'} on adjacent land hexes.`
+        : 'Warrens could not spawn (no adjacent empty land hexes).');
     }
     if (fid === 'phoenix' && p.factionState.pendingPyre) {
       /* structure placed at start */
@@ -1185,9 +1195,7 @@
         t.piece?.kind === 'structure' && t.piece.subtype === 'outpost' && t.piece.seat === seat
       )).length;
     } else if (fid === 'goblin') {
-      gain = state.tiles.filter((t) => (
-        t.terrain === 'wild' && t.piece && isMover(t.piece) && t.piece.seat === seat
-      )).length;
+      gain = goblinLedgerGloryFromMovers(warriorCount(state, seat));
     } else if (fid === 'phoenix') {
       gain = Math.floor(phoenixFallenAshMarkers(state, seat).length / 2);
     } else if (fid === 'griffin') {
@@ -2245,6 +2253,17 @@
       if (!dry) {
         spendAp(state, AP_COST.raid);
         state.raidUsed = true;
+        gainResources(state, seat, { wood: 1, stone: 0, gold: 0 });
+        const claimables = neighborTiles(state, tile)
+          .filter((nt) => nt.terrain !== 'water' && emptyHex(nt) && !hexHasAdjacentOpponentPiece(state, nt, seat))
+          .sort((a, b) => a.id - b.id);
+        let claimMsg = '';
+        if (claimables.length) {
+          setOwner(claimables[0], seat);
+          claimMsg = ' Claimed a safe neighboring hex.';
+        }
+        afterBoardChange(state);
+        log(state, seat, `Raid (1 AP): +1 Wood.${claimMsg}`);
       }
       return dry ? true : { ok: true };
     }
@@ -2602,10 +2621,10 @@
       return Math.floor(after / FAIRY_LEDGER_HEX_CHUNK) - Math.floor(ownedNow / FAIRY_LEDGER_HEX_CHUNK);
     };
 
-    const goblinWildWarriorBump = (dest) => {
-      if (fid !== 'goblin' || !dest || dest.terrain !== 'wild') return 0;
-      if (dest.piece && isMover(dest.piece) && dest.piece.seat === seat) return 0;
-      return 1;
+    const goblinHordeBump = (added) => {
+      if (fid !== 'goblin' || added <= 0) return 0;
+      const before = warriorCount(state, seat);
+      return goblinLedgerGloryFromMovers(before + added) - goblinLedgerGloryFromMovers(before);
     };
 
     const trollPassBump = (dest) => {
@@ -2614,15 +2633,14 @@
     };
 
     if (t === 'march' && to && emptyHex(to)) {
-      return fairyTerritoryBump(1) + goblinWildWarriorBump(to) + trollPassBump(to)
-        + aiGriffinSummitLedgerBump(state, seat, to);
+      return fairyTerritoryBump(1) + trollPassBump(to) + aiGriffinSummitLedgerBump(state, seat, to);
     }
     if (t === 'muster' && tile && emptyHex(tile)) {
-      return goblinWildWarriorBump(tile) + fairyTerritoryBump(1) + trollPassBump(tile)
+      return goblinHordeBump(1) + fairyTerritoryBump(1) + trollPassBump(tile)
         + aiGriffinSummitLedgerBump(state, seat, tile);
     }
     if (t === 'kindle' && fid === 'phoenix' && tile) {
-      return aiPhoenixAshPairBump(state, seat, 0, 1) + goblinWildWarriorBump(tile);
+      return aiPhoenixAshPairBump(state, seat, 0, 1);
     }
     if ((t === 'soar' || t === 'pixie_lift') && fid === 'griffin') {
       return aiGriffinSummitLedgerBump(state, seat, to);
@@ -2630,7 +2648,7 @@
     if (t === 'playCard' && fid === 'phoenix') {
       const card = Cards()?.byId[action.cardId];
       if (card?.effect === 'place_ash') return 0;
-      if (card?.effect === 'kindle_ash' && tile) return aiPhoenixAshPairBump(state, seat, 0, 1) + goblinWildWarriorBump(tile);
+      if (card?.effect === 'kindle_ash' && tile) return aiPhoenixAshPairBump(state, seat, 0, 1);
     }
     return 0;
   }
@@ -2648,11 +2666,7 @@
         t.piece?.kind === 'structure' && t.piece.subtype === 'outpost' && t.piece.seat === seat
       )).length;
     }
-    if (fid === 'goblin') {
-      return state.tiles.filter((t) => (
-        t.terrain === 'wild' && t.piece && isMover(t.piece) && t.piece.seat === seat
-      )).length;
-    }
+    if (fid === 'goblin') return warriorCount(state, seat);
     if (fid === 'phoenix') return phoenixFallenAshMarkers(state, seat).length;
     if (fid === 'griffin') {
       return state.tiles.filter((t) => t.summit && t.piece && t.piece.seat === seat).length;
@@ -2697,7 +2711,7 @@
     if (fid === 'sphinx') goal = Math.max(goal, Math.ceil(tgt * 0.45));
     if (fid === 'dragon') goal = Math.max(goal, 3);
     const caps = {
-      elf: 16, unicorn: 16, goblin: 14, phoenix: 16, griffin: 8, kraken: 16,
+      elf: 16, unicorn: 16, goblin: 22, phoenix: 16, griffin: 8, kraken: 16,
       fairy: 64, troll: 10, sphinx: 12, dragon: 6,
     };
     const cap = caps[fid];
@@ -2725,7 +2739,7 @@
     if (t === 'tentacle' && fid === 'kraken') return true;
     if (t === 'kindle' && fid === 'phoenix') return true;
     const dest = action.toId != null ? state.tiles[action.toId] : tile;
-    if ((t === 'march' || t === 'muster' || t === 'mob_shift') && fid === 'goblin' && dest?.terrain === 'wild') return true;
+    if ((t === 'muster' || t === 'build') && fid === 'goblin') return true;
     if ((t === 'soar' || t === 'march' || t === 'muster' || t === 'pixie_lift') && fid === 'griffin' && dest?.summit) {
       return true;
     }
@@ -2760,11 +2774,11 @@
       if (t === 'gather_gold' && tile && hoardAdjacent(state, seat, tile)) b += 3;
       if (t === 'peak_flight' && to?.terrain === 'mountain') b += 5;
     } else if (fid === 'goblin') {
+      const hordePush = stack < 10 ? 8 : stack < 15 ? 6 : 4;
+      if (t === 'muster') b += hordePush;
+      if (t === 'build' && tile?.terrain === 'wild') b += hordePush;
       if (t === 'raid') b += 3;
-      const wildPush = stack < 3 ? 7 : stack < 7 ? 5 : 3;
-      if ((t === 'march' || t === 'mob_shift') && (to?.terrain === 'wild' || tile?.terrain === 'wild')) b += wildPush;
-      if (t === 'build' && tile?.terrain === 'wild') b += wildPush;
-      if (t === 'muster' && tile?.terrain === 'wild') b += wildPush - 1;
+      if (t === 'mob_shift') b += 2;
     } else if (fid === 'phoenix') {
       const ashPush = stack < 4 ? 8 : stack < 8 ? 5 : 3;
       if (t === 'kindle') b += ashPush;
@@ -2920,8 +2934,7 @@
     const fid = state.players[ownerSeat]?.factionId;
     if (!fid) return 0;
     let v = tile.owner === ownerSeat ? 0.3 : tile.owner == null ? 1.2 : 2;
-    if (fid === 'goblin' && tile.terrain === 'wild' && tile.piece && isMover(tile.piece) && tile.piece.seat === ownerSeat) v += 5;
-    if (fid === 'goblin' && tile.terrain === 'wild') v += 3.5;
+    if (fid === 'goblin' && tile.terrain === 'wild' && tile.owner === ownerSeat) v += 2;
     if (fid === 'unicorn' && tile.terrain === 'forest' && tile.owner === ownerSeat) {
       v += tile.markers.blessing ? 2.5 : 1.2;
     }
@@ -3126,7 +3139,7 @@
       if (!action.advance) score = to && to.terrain === 'water' ? 2 : 0.8;
       else score = 2.8 + tileVal * 1.35 + aiLedgerBumpFromAction(state, seat, { t: 'march', toId: to?.id });
     } else if (t === 'riddle_payout') score = 14 + aiGloryPressure(state, seat) * 4;
-    else if (t === 'raid') score = 12 + aiGloryPressure(state, seat) * 3;
+    else if (t === 'raid') score = 5 + aiMarginalResourceUtility(state, seat, { wood: 1, stone: 0, gold: 0 });
     else if (t === 'playCard') score = aiScoreCardPlay(state, seat, action);
     else if (t === 'gather_wood' || t === 'gather_stone' || t === 'gather_gold') {
       const tile = state.tiles[action.tileId];

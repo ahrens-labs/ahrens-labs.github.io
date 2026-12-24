@@ -74,14 +74,14 @@
       icon: '👺',
       color: '#6c8d3b',
       tagline: 'Spill from warrens and overrun the wild hexes in a mob.',
-      scoring: `Reach ${GLORY_GOALS.goblin} Glory. End turn: +1 per warrior camped on wild hexes. Raids earn stock and map pressure, not Glory.`,
-      turn: 'Warrens spawn at dawn · Spend 5 AP mobbing the wild · End turn counts warriors still camped on wild terrain.',
+      scoring: `Reach ${GLORY_GOALS.goblin} Glory. End turn: +1 Ledger Glory per 5 warriors on the map (warriors and Heralds). Raid scavenges Wood and snatches border hexes — no Glory.`,
+      turn: 'Each Warren spawns on an adjacent land hex at dawn · Spend 5 AP mustering and raiding · End turn pays +1 per 5 warriors you field.',
       actions: ['march', 'muster', 'build_warren', 'mob_shift', 'raid'],
       unique: [
-        'Warren (structure): at refresh, place 1 warrior on each warren you own (if hex empty).',
-        'Mob Shift (2 AP): move every warrior on one hex one step in the same direction (if legal).',
-        'Raid (1 AP): once per turn on your wild hex (map pressure, not Glory).',
-        'Chop wild hexes for Wood (+1 bonus); sneak lines skip wild march tax.',
+        'Warren on wild hexes: at dawn, each warren places one warrior on an adjacent empty land hex (not water); skips if none is free.',
+        'Mob Shift (2 AP): every warrior on one hex steps one hex the same direction (legal paths; battles can interrupt).',
+        'Raid (1 AP, once per turn): warrior on wild you own → +1 Wood and claim one safe neighboring empty land hex if possible (no Glory).',
+        'Chop wild hexes for Wood (+1 bonus); ignore wild march/muster surcharges.',
       ],
       start: { warriors: 4, structures: 0 },
     },
@@ -217,11 +217,27 @@
     },
     {
       title: 'Your long turn',
-      body: 'Turn ladder under the map: Omen (powers refresh; draw one Vale card and one Wayfarer card — no free resources), Deeds (spend AP on the map — instant Glory from battle trophies and a few card conditions), End turn (Ledger tallies what you built and hold — blessed woods, outposts, wild camps, hoard gems, realm size, and the rest — without needing rivals to stand where you want). Each people’s structure has its own build price (AP plus Wood, Stone, and/or Gold). The Build button shows your exact cost. A banner flashes whose turn it is when play passes; computer rivals take visible steps between actions.',
+      body: 'Every turn has three beats. Omen (dawn): your people’s refresh powers run, you draw one Vale card and one Wayfarer card, and you receive no free Wood/Stone/Gold. Deeds: you spend your 5 action points (plus any bonuses) on marches, musters, gathers, builds, powers, battles, and cards; some results award Glory immediately (battle trophies, a few powers). End turn: you bank Ledger Glory from the board you still hold, then play passes. Structures cost AP plus specific materials; the Build button shows the exact price. A banner flashes whose turn it is; computer rivals act in visible steps.',
+    },
+    {
+      title: 'Omen — dawn powers (by people)',
+      body: 'Dragon: each Hoard you own gains 1 gem (gems bank into Glory when you end turn). Goblin: each Warren spawns one warrior on an adjacent empty land hex (not water; if every neighbor is blocked, that warren waits). Goblin Warrens run before your free Return placement if you had zero warriors. Griffin: each warrior standing on a summit at dawn gains +1 AP that turn. Kraken: tentacles may spread to a neighboring water hex (random). Sphinx: sometimes +1 supply. Troll: Free Smash is charged. Elf: one free Arrow Shot is ready. Everyone else: powers refresh and you draw cards. Phoenix and others without a listed gift still draw both cards at Omen.',
+    },
+    {
+      title: 'Ledger — what pays at end turn',
+      body: 'Ledger Glory is read from the live map (never from how much Wood/Stone/Gold you stockpile). Dragon: bank all gems on your Hoards, then tally. Unicorn: +1 per blessed forest hex you own. Elf: +1 per Outpost structure. Goblin: +1 per every 5 warriors and Heralds you have on the map (12 warriors = +2 Ledger). Phoenix: +1 per pair of fallen-Ash markers left by your warriors (card Ash does not count). Griffin: +2 per summit hex you occupy with a piece. Kraken: +1 per water hex that has your tentacle marker and your paint. Fairy: +1 per 8 hexes you own. Troll: +2 per mountain pass in your territory. Sphinx: +1 per Obelisk. Instant Glory from battles and special deeds is separate and can push you to 25 before Ledger runs.',
+    },
+    {
+      title: 'Goblins — Warrens, Mob Shift, and Raid',
+      body: 'Warrens are structures on wild hexes you own. At the start of your turn, each Warren tries to place a new warrior on one neighboring empty hex that is not water (first available neighbor in map order if several are open). Mob Shift (2 AP): choose a hex where you have warriors; each warrior there moves one step in the direction you pick, following normal march rules (Goblins ignore wild surcharges). Battles can trigger mid-shift. Raid (1 AP, once per Deeds phase): your warrior must stand on a wild hex you own. You gain +1 Wood immediately. You also claim one neighboring empty land hex that is “safe” — no rival warrior or structure touches that empty hex — which expands your paint like a normal border grab. Raid never awards Glory. Goblins chop wild hexes for +1 bonus Wood and ignore the extra AP cost other peoples pay to enter wild terrain.',
     },
     {
       title: 'Playing on the map',
-      body: 'Pick March or Muster above the map — your choice stays selected until you pick another tool or play a card. Legal targets pulse on the map (yellow dashed rings for marches, purple for muster and gather sites, and cues for special powers). Chop, Quarry, and Prospect each cost 1 AP: tap the button, then tap a purple ring on a hex where your warrior stands (each hex pays out once per turn). Tap a Vale or Wayfarer card, pay its costs, then follow the highlights for its target.',
+      body: 'Pick March, Battle, Muster, Build, or a people power above the map — the tool stays selected until you choose another or play a card. Highlights show legal targets: yellow dashed rings for marches and battles, purple for muster/gather/special hex actions. Chop, Quarry, and Prospect cost 1 AP each: tap the button, then a purple hex where your warrior stands (each hex pays at most once per turn). Goblin Raid highlights wild hexes you own with your warrior on them. Cards list AP and material costs; tap a card, pay, then use the prompts for targets.',
+    },
+    {
+      title: 'Battles & instant Glory',
+      body: 'Battle costs 1 AP from a hex adjacent to the target. Winning fights can award Glory immediately (before End turn) for dramatic outcomes: examples include seizing a summit (+2), plundering or scorching a Hoard (+2), breaking a shielded structure (+1), Unicorn defensive stands (+1), Dragon Flame Sweep burns, Troll smashes on passes/summits, Kraken drownings, and Sphinx riddle cash-ins. Routine marches and musters do not grant Glory. Defender wins ties in warrior clashes.',
     },
     {
       title: 'Gathering Wood, Stone, and Gold',
