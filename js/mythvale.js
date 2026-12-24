@@ -1475,7 +1475,7 @@
       summary: 'Bless and hold forest; crown a Herald for a burst.',
       steps: [
         { key: 'omen', title: 'Sanctum wake', lead: 'Draw Vale & Wayfarer cards.' },
-        { key: 'act', title: 'Bless & gleam', lead: 'Bless forest; +1 Glory when you hold the line in defense.' },
+        { key: 'act', title: 'Sanctums & gleam', lead: 'Sanctums bless their forest and neighbors; Bless still fills gaps; +1 Glory defending.' },
         { key: 'ledger', title: 'End turn', lead: '+1 per blessed forest; +1 more with Herald on blessed forest.' },
       ],
     },

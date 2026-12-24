@@ -403,6 +403,35 @@
     ));
   }
 
+  /** Forest hexes a Sanctum blesses: its hex and every adjacent forest. */
+  function sanctumBlessTargets(state, sanctumTile) {
+    const out = [];
+    const consider = (t) => {
+      if (t?.terrain === 'forest' && !out.includes(t)) out.push(t);
+    };
+    if (sanctumTile) consider(sanctumTile);
+    if (sanctumTile) neighborTiles(state, sanctumTile).forEach(consider);
+    return out;
+  }
+
+  function sanctumNewBlessingCount(state, sanctumTile) {
+    return sanctumBlessTargets(state, sanctumTile).filter((t) => !t.markers?.blessing).length;
+  }
+
+  function applySanctumBlessings(state, seat, sanctumTile) {
+    const targets = sanctumBlessTargets(state, sanctumTile);
+    let n = 0;
+    targets.forEach((t) => {
+      if (!t.markers?.blessing) n++;
+      t.markers.blessing = true;
+    });
+    if (n > 0) {
+      log(state, seat, `Sanctum consecrated ${n} forest hex${n === 1 ? '' : 'es'} (here and adjacent forests).`);
+    } else if (targets.length) {
+      log(state, seat, 'Sanctum raised (those forests were already blessed).');
+    }
+  }
+
   function hoardAdjacent(state, seat, tile) {
     return neighbors(tile).some((n) => {
       const t = tileAt(state, n.q, n.r);
@@ -2154,9 +2183,10 @@
         if (fid === 'goblin' && subtype === 'warren') {
           const warrens = goblinWarrenCount(state, seat);
           const g = goblinGloryOnWarrenBuilt(warrens);
-          const extra = warrens >= 3 ? ', +1 for your 3rd+ Warren' : '';
+          const extra = warrens >= 3 ? ', +1 for your 3rd Warren or later' : '';
           awardGlory(state, seat, g, `Warren built (+1 Glory${extra}).`);
         }
+        if (fid === 'unicorn' && subtype === 'sanctum') applySanctumBlessings(state, seat, tile);
         markPasses(state);
         afterBoardChange(state);
       }
@@ -2858,6 +2888,9 @@
       return dest.owner === seat ? 2 : 0;
     };
 
+    if (t === 'build' && fid === 'unicorn' && tile && emptyHex(tile) && tile.terrain === 'forest') {
+      return sanctumNewBlessingCount(state, tile);
+    }
     if (t === 'bless_grove' && fid === 'unicorn' && tile && !tile.markers?.blessing && tile.terrain === 'forest') return 1;
     if (t === 'crown_herald' && fid === 'unicorn' && tile?.markers?.blessing && tile?.terrain === 'forest') {
       return unicornHeraldOnBlessed(state, seat) ? 0 : 2;
@@ -2993,9 +3026,10 @@
       const toNext = goblinWarriorsUntilNextLedgerGlory(horde);
       const nearLedger = toNext <= 4 ? (5 - toNext) * 1.75 : 0;
       const spawnCap = goblinDawnSpawnCapacity(state, seat);
-      let warrenUrg = warrenGap * (warrens < 3 ? 6.5 : 4);
+      let warrenUrg = warrenGap * (warrens < 3 ? 6.5 : 5.25);
       if (warrens === 2) warrenUrg += 11;
       else if (warrens < 2 && need > 0) warrenUrg += 6;
+      else if (warrens >= 3 && warrenGap > 0) warrenUrg += 5 + need * 0.12;
       return base + warrenUrg + nearLedger + spawnCap * 0.22;
     }
     if (fid === 'unicorn') {
@@ -3072,15 +3106,15 @@
       const warrens = goblinWarrenCount(state, seat);
       const ledgerNow = goblinLedgerGloryFromMovers(stack);
       const toNext = goblinWarriorsUntilNextLedgerGlory(stack);
-      const warrenPush = warrens < 2 ? 20 : warrens < 3 ? 18 : warrens < 5 ? 14 : warrens < 7 ? 10 : 6;
+      const nextWarrenGlory = goblinGloryOnWarrenBuilt(warrens + 1);
+      const warrenPush = warrens < 2 ? 20 : warrens < 3 ? 18 : 16;
       const hordePush = stack < 21 ? 14 : stack < 35 ? 11 : stack < 49 ? 8 : 5;
       if (t === 'build' && tile?.terrain === 'wild' && emptyHex(tile)) {
         const slots = warrenSpawnSlotCount(state, tile);
-        const instant = goblinGloryOnWarrenBuilt(warrens + 1);
-        b += warrenPush + slots * 3.2 + instant * 10;
+        b += warrenPush + slots * 3.2 + nextWarrenGlory * 11;
         if (warrens < 3) b += 15;
         if (warrens === 2) b += 20;
-        else if (warrens < 4) b += 8;
+        else if (nextWarrenGlory >= 2) b += 12;
       }
       if (t === 'muster') {
         if (warrens >= 3) b += hordePush * 1.85;
@@ -3147,7 +3181,10 @@
       if (t === 'bless_grove' && tile?.terrain === 'forest' && tile.owner === seat && !tile.markers?.blessing) {
         b += blessPush + (hasHerald && !heraldGrove ? 4 : 0);
       }
-      if (t === 'build' && tile?.terrain === 'forest' && emptyHex(tile)) b += blessPush * 0.55;
+      if (t === 'build' && tile?.terrain === 'forest' && emptyHex(tile)) {
+        const newBless = sanctumNewBlessingCount(state, tile);
+        b += blessPush * 0.55 + newBless * (blessPush * 1.05);
+      }
       if (t === 'crown_herald') {
         b += hasHerald ? 1 : 9;
         if (tile?.markers?.blessing) b += 4;
@@ -3450,6 +3487,9 @@
     if (fid === 'unicorn' && tile.terrain === 'forest' && tile.owner === ownerSeat) {
       v += tile.markers.blessing ? 3.2 : 1.35;
       if (tile.piece?.kind === 'herald' && tile.piece.seat === ownerSeat && tile.markers.blessing) v += 4;
+      if (tile.piece?.kind === 'structure' && tile.piece.subtype === 'sanctum' && tile.piece.seat === ownerSeat) {
+        v += 4 + sanctumBlessTargets(state, tile).filter((t) => t.markers?.blessing).length * 0.65;
+      }
     }
     if (fid === 'elf' && tile.piece?.kind === 'structure' && tile.piece.subtype === 'outpost' && tile.piece.seat === ownerSeat) v += 4;
     if (fid === 'elf' && tile.terrain === 'forest' && tile.owner === ownerSeat) v += 1;
@@ -3687,7 +3727,11 @@
       const rTile = state.tiles[action.tileId];
       score = 4 + aiMarginalResourceUtility(state, seat, { wood: 1, stone: 0, gold: 0 })
         + aiLedgerBumpFromAction(state, seat, action) * 3.5;
-      if (fid === 'goblin') score += 3 + goblinWarrenCount(state, seat) * 0.6;
+      if (fid === 'goblin') {
+        const w = goblinWarrenCount(state, seat);
+        score += 2 + w * 0.55;
+        if (w < 3) score -= (3 - w) * 2.8;
+      }
       if (rTile) {
         const claimables = neighborTiles(state, rTile)
           .filter((nt) => nt.terrain !== 'water' && emptyHex(nt) && !hexHasAdjacentOpponentPiece(state, nt, seat));
@@ -3737,9 +3781,13 @@
       if (fid === 'dragon') v += 4.5;
       if (fid === 'goblin' && tile?.terrain === 'wild') {
         const warrens = goblinWarrenCount(state, seat);
-        v += warrenSpawnSlotCount(state, tile) * 3.4;
+        const nextG = goblinGloryOnWarrenBuilt(warrens + 1);
+        v += warrenSpawnSlotCount(state, tile) * 3.4 + nextG * 6;
         if (warrens < 3) v += 9 + (3 - warrens) * 3;
-        else if (warrens < 5) v += 5;
+        else if (nextG >= 2) v += 12;
+      }
+      if (fid === 'unicorn' && tile?.terrain === 'forest') {
+        v += sanctumNewBlessingCount(state, tile) * 6.5;
       }
       if (fid === 'kraken') v += 3.5;
       const buildAp = buildApCost(STRUCTURE_BY_FACTION[fid]);

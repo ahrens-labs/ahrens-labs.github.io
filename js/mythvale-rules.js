@@ -148,7 +148,7 @@
     },
     unicorn: {
       opening: 'Bless forests, crown a Herald, and earn defensive glory.',
-      structure: 'Sanctum — forest you own. Build: 2 AP + 2 Wood + 1 Gold.',
+      structure: 'Sanctum — forest you own. Build: 2 AP + 2 Wood + 1 Gold. When it is built, bless that forest hex and every adjacent forest hex.',
       dawn: 'Draw Vale and Wayfarer cards (no special resource gift).',
       ledger: '+1 Glory per blessed forest hex you still own at end turn, and +1 more while your Herald stands on a blessed forest you own.',
       instant: '+1 Glory each time you win a battle as defender (failed attacks and ties against you).',
@@ -176,7 +176,7 @@
     },
     goblin: {
       opening: 'Warrens spill goblins; horde size pays Ledger; raids feed Wood and borders.',
-      structure: 'Warren — empty wild hex you own. Build: 2 AP + 2 Wood + 1 Gold. +1 Glory immediately; +1 more Glory if this is your 3rd (or later) Warren on the map.',
+      structure: 'Warren — empty wild hex you own. Build: 2 AP + 2 Wood + 1 Gold. +1 Glory immediately; +1 more Glory from your 3rd Warren onward (4th, 5th, etc. each still pay +2 total).',
       dawn: 'Each Warren places one warrior on every adjacent empty land hex (not water).',
       ledger: '+1 Glory per 7 warriors on the map at end turn (14 goblins = +2).',
       instant: 'Warren builds pay Glory as above; raids and routine camps do not.',
