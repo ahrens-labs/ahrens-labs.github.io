@@ -1476,7 +1476,7 @@
       steps: [
         { key: 'omen', title: 'Sanctum wake', lead: 'Draw Vale & Wayfarer cards.' },
         { key: 'act', title: 'Sanctums & gleam', lead: 'Sanctums bless their forest and neighbors; Bless still fills gaps; +1 Glory defending.' },
-        { key: 'ledger', title: 'End turn', lead: '+1 if Herald stands on blessed forest you own (blessing itself pays +1 when placed).' },
+        { key: 'ledger', title: 'End turn', lead: '+1 if Herald stands on blessed forest you own (+2 Glory when each forest is blessed).' },
       ],
     },
     elf: {
