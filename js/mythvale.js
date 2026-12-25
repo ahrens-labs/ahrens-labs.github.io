@@ -271,7 +271,7 @@
     return Array.from({ length: 12 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 36)]).join('');
   }
 
-  const validSave = (g) => g && g.state && g.state.v >= 4 && g.mode === 'local' && g.state.phase !== 'over';
+  const validSave = (g) => g && g.state && g.state.v >= 4 && g.mode === 'local' && g.state.phase !== 'over' && g.moved === true;
   const lastStatus = (gid) => (gid && window.BoardSaves ? window.BoardSaves.status('mythvale', gid) : 'here');
   function loadSave() {
     try {
@@ -289,7 +289,7 @@
       if (BS.list('mythvale').some((m) => m.id === data.gid)) BS.remove('mythvale', data.gid);
       return;
     }
-    if (data.moved === false) return;
+    if (data.moved !== true) return;
     const humans = (s.players || []).filter((p) => p && !p.ai).length;
     BS.put('mythvale', data.gid, data, {
       mode: humans > 1 ? 'local' : 'ai',
@@ -299,7 +299,7 @@
     });
   }
   function save() {
-    if (!G || G.mode !== 'local') return;
+    if (!G || G.mode !== 'local' || G.moved !== true) return;
     G.gid = G.gid || newId();
     const data = { mode: 'local', state: G.state, gid: G.gid, moved: G.moved !== false };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* ignore */ }
@@ -3455,7 +3455,6 @@
     ui = { tool: '', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: ui.setupPreviewSeat || 0, rosterPeekSeat: null, aiNote: null, yourTurnFlash: false };
     cancelAi();
     G = { mode: 'local', gid: newId(), state: E.newGame({ players }), moved: false };
-    save();
     syncGameUrl();
     render();
   }

@@ -157,7 +157,7 @@
     }
     const mythvale = read('mythvale.save');
     const mvS = mythvale && mythvale.state;
-    if (mvS && mvS.phase !== 'over' && mythvale.moved !== false) {
+    if (mvS && mvS.phase !== 'over' && mythvale.moved === true) {
       const gid = mythvale.gid || randomId('mv');
       mythvale.gid = gid;
       try { localStorage.setItem('mythvale.save', JSON.stringify(mythvale)); } catch { /* ignore */ }
@@ -174,7 +174,7 @@
     }
     const varsity = read('varsity.save');
     const varS = varsity && varsity.state;
-    if (varS && varS.phase !== 'over' && varsity.moved !== false) {
+    if (varS && varS.phase !== 'over' && varsity.moved === true) {
       const gid = varsity.gid || randomId('vc');
       varsity.gid = gid;
       try { localStorage.setItem('varsity.save', JSON.stringify(varsity)); } catch { /* ignore */ }
@@ -229,6 +229,9 @@
       .filter((m) => {
         if (!shown(m.game)) return false;
         if (m.game === 'trifangx') return trifangxActive(m);
+        if (m.game === 'mythvale' || m.game === 'varsity') {
+          return BS.isLaunchSaveInProgress(m);
+        }
         return !m.summary || m.summary.moved !== false;
       })
       .map(savedItem);

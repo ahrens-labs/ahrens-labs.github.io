@@ -457,6 +457,23 @@
   adoptLocalGuestSaves();
   if (session() && userId() && Object.values(readIndex()).some((m) => m.dirty)) schedule(2000);
 
+  /** Mythvale / Varsity only join Your games after someone has made a real move (not a fresh deal). */
+  function isLaunchSaveInProgress(meta) {
+    if (!meta || meta.deleted) return false;
+    const g = meta.game;
+    if (g !== 'mythvale' && g !== 'varsity') return false;
+    const s = meta.summary || {};
+    if (s.moved === false) return false;
+    let body = null;
+    try {
+      body = getLocal(g, meta.id);
+    } catch {
+      body = null;
+    }
+    if (body && body.moved === true) return true;
+    return false;
+  }
+
   /** True when a TrifangX save is resumable (in progress), not an empty or finished shell. */
   function isTrifangxSaveActive(meta) {
     if (!meta || meta.game !== 'trifangx' || meta.deleted) return false;
@@ -478,5 +495,5 @@
     return false;
   }
 
-  window.BoardSaves = { put, remove, load, getLocal, list, status, merge, flush, isTrifangxSaveActive };
+  window.BoardSaves = { put, remove, load, getLocal, list, status, merge, flush, isTrifangxSaveActive, isLaunchSaveInProgress };
 })();

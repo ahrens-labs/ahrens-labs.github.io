@@ -792,6 +792,7 @@
   }
 
   const validSave = (g) => {
+    if (!g || g.moved !== true) return false;
     if (!g || g.mode !== 'local' || !g.state || g.state.phase === 'over') return false;
     if (g.state.v < E.SAVE_V && E.migrateState) E.migrateState(g.state);
     if (E.normalizeBuildFlags) E.normalizeBuildFlags(g.state);
@@ -814,7 +815,7 @@
       if (BS.list('varsity').some((m) => m.id === data.gid)) BS.remove('varsity', data.gid);
       return;
     }
-    if (data.moved === false) return;
+    if (data.moved !== true) return;
     const humans = (s.players || []).filter((p) => p && !p.ai).length;
     BS.put('varsity', data.gid, data, {
       mode: humans > 1 ? 'local' : 'ai',
@@ -830,6 +831,7 @@
       return;
     }
     if (G.mode !== 'local') return; // sim seasons are never persisted
+    if (G.moved !== true) return;
     G.gid = G.gid || newId();
     const data = { mode: 'local', state: G.state, gid: G.gid, moved: G.moved !== false };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* ignore */ }
