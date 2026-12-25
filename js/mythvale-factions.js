@@ -16,6 +16,9 @@
     sphinx: GLORY_WIN,
   };
 
+  /** Playable in public builds; other peoples are admin-only while balance is tested. */
+  const PUBLIC_FACTION_IDS = ['dragon', 'unicorn', 'elf', 'goblin'];
+
   const FACTIONS = [
     {
       id: 'dragon',
@@ -191,5 +194,12 @@
   /** Full rulebook chapters live in mythvale-rules.js (modal / rules link). */
   const SHARED_RULES = [];
 
-    root.MythvaleFactions = { FACTIONS, byId, SHARED_RULES, GLORY_WIN, GLORY_GOALS };
+    root.MythvaleFactions = {
+      FACTIONS,
+      byId,
+      SHARED_RULES,
+      GLORY_WIN,
+      GLORY_GOALS,
+      PUBLIC_FACTION_IDS,
+    };
 }(typeof globalThis !== 'undefined' ? globalThis : window));

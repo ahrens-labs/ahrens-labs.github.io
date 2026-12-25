@@ -2177,8 +2177,19 @@
     return dry ? false : { ok: false, error: 'Card not implemented.' };
   }
 
+  function factionIdPool(cfg) {
+    const all = Factions().FACTIONS.map((f) => f.id);
+    if (Array.isArray(cfg?.factionPool) && cfg.factionPool.length) {
+      const ok = new Set(all);
+      const pool = cfg.factionPool.filter((id) => ok.has(id));
+      if (pool.length) return pool;
+    }
+    return all;
+  }
+
   function newGame(cfg) {
     const seed = (cfg && cfg.seed) || (Date.now() & 0x7fffffff);
+    const poolIds = factionIdPool(cfg);
     const factionPicks = Array.isArray(cfg && cfg.factions) ? cfg.factions.filter(Boolean).slice() : [];
     const aiCfg = (cfg && cfg.ai) || [];
     const isAiSeat = (i) => (Array.isArray(aiCfg) && aiCfg.length && typeof aiCfg[0] === 'boolean' ? !!aiCfg[i] : aiCfg.includes(i));
@@ -2217,9 +2228,9 @@
     const spawns = spawnCoords(count, boardRadius);
     for (let i = 0; i < count; i++) {
       let factionId = roster ? roster[i].factionId : factionPicks[i];
-      if (!factionId || !Factions().byId[factionId] || factionPicks.includes(factionId)) {
-        const pool = Factions().FACTIONS.map((f) => f.id).filter((id) => !factionPicks.includes(id));
-        factionId = pool[rint(state, pool.length)] || Factions().FACTIONS[i % Factions().FACTIONS.length].id;
+      if (!factionId || !Factions().byId[factionId] || !poolIds.includes(factionId) || factionPicks.includes(factionId)) {
+        const pool = poolIds.filter((id) => !factionPicks.includes(id));
+        factionId = pool[rint(state, pool.length)] || poolIds[i % poolIds.length] || poolIds[0];
       }
       factionPicks.push(factionId);
       const def = Factions().byId[factionId];

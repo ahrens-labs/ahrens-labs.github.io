@@ -11,8 +11,8 @@
     { href: '/heroes?home', name: 'Hero League', icon: '/img/heroes-favicon-48.png', page: 'heroes' },
     { href: '/masquerade?home', name: 'The Masquerade Court', icon: '/img/masquerade-favicon-48.png', page: 'masquerade' },
     { href: '/whiteout', name: 'Whiteout Station', icon: '/img/whiteout-favicon-48.png?v=1', page: 'whiteout', adminOnly: true },
-    { href: '/mythvale?home', name: 'Mythvale', icon: '/img/mythvale-favicon-48.png?v=7', page: 'mythvale', adminOnly: true },
-    { href: '/varsity?home', name: 'Varsity Cup', icon: '/img/varsity-favicon-48.png?v=4', page: 'varsity', adminOnly: true },
+    { href: '/mythvale?home', name: 'Mythvale', icon: '/img/mythvale-favicon-48.png?v=7', page: 'mythvale' },
+    { href: '/varsity?home', name: 'Varsity Cup', icon: '/img/varsity-favicon-48.png?v=4', page: 'varsity' },
   ];
   const isAdmin = () => (window.AhrensGamesAdmin && window.AhrensGamesAdmin.isAdmin)
     ? window.AhrensGamesAdmin.isAdmin()

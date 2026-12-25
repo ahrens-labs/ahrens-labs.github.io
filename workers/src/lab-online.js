@@ -233,6 +233,34 @@ GAMES.whiteout = {
 };
 
 const MV_FACTIONS = new Set(['dragon', 'unicorn', 'elf', 'goblin', 'fairy', 'griffin', 'kraken', 'phoenix', 'sphinx', 'troll']);
+const MV_PUBLIC_FACTIONS = new Set(['dragon', 'unicorn', 'elf', 'goblin']);
+const AHRENS_GAMES_ADMIN_EMAIL = 'calebahrens2011@gmail.com';
+
+function isAhrensGamesAdmin(profile) {
+  const email = normalizeEmail(profile?.email || '');
+  return !!email && email === AHRENS_GAMES_ADMIN_EMAIL;
+}
+
+function mythvaleFactionAllowSet(profile) {
+  return isAhrensGamesAdmin(profile) ? MV_FACTIONS : MV_PUBLIC_FACTIONS;
+}
+
+function cleanMythvaleOpts(o, profile) {
+  const allow = mythvaleFactionAllowSet(profile);
+  const factionPool = [...allow];
+  if (!o || !Array.isArray(o.factions)) return { factionPool };
+  const factions = [];
+  const seen = new Set();
+  o.factions.slice(0, 4).forEach((f) => {
+    const id = String(f || '');
+    if (!allow.has(id) || seen.has(id)) return;
+    seen.add(id);
+    factions.push(id);
+  });
+  const out = { factionPool };
+  if (factions.length) out.factions = factions;
+  return out;
+}
 const MV_T = new Set([
   'endTurn', 'muster', 'march', 'build', 'bless_grove', 'sparkle', 'tentacle', 'kindle', 'flame_sweep', 'smash',
   'gleam_rush', 'riddle_payout', 'soar', 'pixie_lift', 'undertow', 'glamour_swap', 'mob_shift', 'raid', 'prophesy',
@@ -290,11 +318,7 @@ GAMES.mythvale = {
   title: 'Mythvale',
   maxPlayers: 4,
   botNames: ['Oracle of Ash', 'Sable Warren', 'Starlit Grove', 'Iron Peak', 'Deep Tide', 'Sun Griffin'],
-  cleanOpts: (o) => {
-    if (!o || !Array.isArray(o.factions)) return {};
-    const factions = o.factions.slice(0, 4).map((f) => (MV_FACTIONS.has(f) ? f : null)).filter(Boolean);
-    return factions.length ? { factions } : {};
-  },
+  cleanOpts: cleanMythvaleOpts,
   roundOf: (s) => (s ? s.turn : 0),
   logEntry: (s, text, who) => ({ turn: s.turn, text, who }),
   rounds: () => 99,
@@ -882,7 +906,7 @@ export async function handleLabOnlineRequest(request, env, corsHeaders, path, ga
         id: gameId,
         game: gameKey,
         mode: MODES.has(body.mode) ? body.mode : 'long',
-        opts: cfg.cleanOpts ? cfg.cleanOpts(body.opts) : null,
+        opts: cfg.cleanOpts ? cfg.cleanOpts(body.opts, me) : null,
         players: [{ userId, username: me.username }, ...opps.map((o) => ({ userId: o.userId, username: o.username })), ...botSeats],
       }),
     }));

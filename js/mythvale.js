@@ -142,11 +142,6 @@
   const isAdmin = window.AhrensGamesAdmin && window.AhrensGamesAdmin.isAdmin
     ? window.AhrensGamesAdmin.isAdmin()
     : (read('ahrenslabs_email') || '').trim().toLowerCase() === 'calebahrens2011@gmail.com';
-  if (!isAdmin) {
-    gate('<h2>This game is in private testing</h2><a class="btn big" href="/">Back to Ahrens Games</a>');
-    return;
-  }
-
   let G = null;
   let ui = { tool: '', fromId: null, swapA: null, cardId: null, rulesOpen: false, recapOpen: false, setupPreviewSeat: 0, rosterPeekSeat: null, aiNote: null, yourTurnFlash: false, battleModal: false, lastBattleModalKey: '', scrollToMap: false };
   let lastUiTurnKey = '';
@@ -193,8 +188,31 @@
     try { localStorage.setItem('mythvale.simPrefs', JSON.stringify(p)); } catch { /* ignore */ }
   }
 
+  function publicFactionIdSet() {
+    const pub = F.PUBLIC_FACTION_IDS || ['dragon', 'unicorn', 'elf', 'goblin'];
+    return new Set(pub);
+  }
+
+  function selectableFactions() {
+    if (isAdmin) return F.FACTIONS;
+    const pub = publicFactionIdSet();
+    return F.FACTIONS.filter((fac) => pub.has(fac.id));
+  }
+
+  function isFactionSelectable(factionId) {
+    return selectableFactions().some((fac) => fac.id === factionId);
+  }
+
+  function sanitizeSetupFactions() {
+    const pool = selectableFactions().map((fac) => fac.id);
+    if (!pool.length) return;
+    setup.seats.forEach((seat, i) => {
+      if (!pool.includes(seat.factionId)) seat.factionId = pool[i % pool.length];
+    });
+  }
+
   function shuffleFactions(n) {
-    const ids = F.FACTIONS.map((fac) => fac.id);
+    const ids = selectableFactions().map((fac) => fac.id);
     for (let i = ids.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [ids[i], ids[j]] = [ids[j], ids[i]];
@@ -3363,6 +3381,10 @@
 
   /** Pick a people for a seat; if another seat already has it, they swap assignments. */
   function assignSeatFaction(seatIndex, factionId) {
+    if (!isFactionSelectable(factionId)) {
+      toast('That people is still in admin testing.');
+      return false;
+    }
     const prev = setup.seats[seatIndex].factionId;
     if (factionId === prev) {
       ui.setupPreviewSeat = seatIndex;
@@ -3389,7 +3411,7 @@
   function factionPickGrid(seatIndex) {
     const taken = factionsTaken(seatIndex);
     const cur = setup.seats[seatIndex].factionId;
-    return F.FACTIONS.map((fac) => {
+    return selectableFactions().map((fac) => {
       const heldElsewhere = taken.has(fac.id) && fac.id !== cur;
       return `<button type="button" class="faction-pick${cur === fac.id ? ' on' : ''}${heldElsewhere ? ' taken' : ''}" data-fseat="${seatIndex}" data-fid="${fac.id}" title="${heldElsewhere ? 'Taken — tap to swap' : ''}">
         <span class="ico">${fac.icon}</span><b>${esc(fac.name)}</b><small>${esc(fac.tagline)}</small>
@@ -3421,6 +3443,10 @@
     if (setup.mode === 'online') return;
     const players = buildPlayersFromSetup();
     const ids = players.map((p) => p.factionId);
+    if (ids.some((id) => !isFactionSelectable(id))) {
+      toast('Pick a launched people for every seat (Dragon, Unicorn, Elf, or Goblin).');
+      return;
+    }
     if (new Set(ids).size !== ids.length) {
       toast('Each player needs a different people.');
       return;
@@ -3633,6 +3659,7 @@
     cancelAi();
     resetTurnFlash();
     G = null;
+    sanitizeSetupFactions();
     syncGameUrl();
     const prevPreview = ui.setupPreviewSeat || 0;
     lastUiTurnKey = '';
@@ -3660,7 +3687,7 @@
     app.innerHTML = `<div class="setup gh${setupModeClass()}">${heroHtml(true)}
       <div class="setup-card gh-card panel setup-wide">
         <h2>New match</h2>
-        <p class="muted mv-setup-lead">Painted valley map — <b>${mapTiles} tiles</b> for <b>${seatCountForMap} players</b> (smaller boards at 2–3, full valley at 4) · each player a different mythical people.</p>
+        <p class="muted mv-setup-lead">Painted valley map — <b>${mapTiles} tiles</b> for <b>${seatCountForMap} players</b> (smaller boards at 2–3, full valley at 4) · each player a different mythical people.${isAdmin ? '' : ' Launch peoples: <b>Dragon, Unicorn, Elf, Goblin</b>.'}</p>
         ${canResume ? `<div class="gh-resume"><div><b>Match in progress</b><span>Turn ${saved.state.turn}</span></div><button class="btn" id="resume">Continue</button></div>` : ''}
         <div class="gh-modes" id="mode">
           <button type="button" data-v="ai" class="gh-mode${mode === 'ai' ? ' on' : ''}"><span>🤖</span><b>Computer</b><small>You vs mythic rivals</small></button>

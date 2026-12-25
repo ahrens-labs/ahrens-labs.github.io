@@ -735,11 +735,6 @@
   const isAdmin = window.AhrensGamesAdmin && window.AhrensGamesAdmin.isAdmin
     ? window.AhrensGamesAdmin.isAdmin()
     : (read('ahrenslabs_email') || '').trim().toLowerCase() === 'calebahrens2011@gmail.com';
-  if (!isAdmin) {
-    gate('<h2>This game is in private testing</h2><a class="btn big" href="/">Back to Ahrens Games</a>');
-    return;
-  }
-
   let G = null;
   const storedSchoolName = () => {
     const s = read(SCHOOL_NAME_KEY);
