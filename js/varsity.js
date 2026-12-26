@@ -139,8 +139,14 @@
     const p = G.state.players[seat];
     if (G.state._buildLocks[seat]) return;
     ensureBuildUiWeek();
-    if (!p._buildDiscardUsed) buildUi.step = 'discard';
-    else if (!p._buildStashDone) buildUi.step = 'stash';
+    if (p._buildDiscardUsed) {
+      if (buildUi.choosingDraws) cancelDrawChoice();
+      buildUi.step = 'stash';
+      buildUi.discard.clear();
+    } else {
+      buildUi.step = 'discard';
+      buildUi.stash.clear();
+    }
   }
 
   function findCardInstance(uid) {
@@ -1408,10 +1414,6 @@
     } else if (G.state.phase === 'build' && a.t === 'stash') {
       if (G.state._buildLocks[who]) resetBuildUiWeek(G.state.week);
       else buildUiAfterAction(week, 'stash');
-    } else if (G.state.phase === 'build' && a.t === 'reopenDiscard') {
-      buildUiAfterAction(week, 'discard');
-    } else if (G.state.phase === 'build' && a.t === 'reopenStash') {
-      buildUiAfterAction(week, 'stash');
     } else if (a.t === 'confirmBuild') {
       resetBuildUiWeek(G.state.week);
     } else {
@@ -1538,15 +1540,14 @@
     let stepActions = '';
     if (buildUi.choosingDraws) {
       stepCopy = `<p class="vc-build-step-lead vc-build-choosing">Choose where each replacement comes from — deck or market — using the row below.</p>`;
-    } else if (step === 'discard') {
+    } else if (step === 'discard' && !discardDone) {
       const discN = buildUi.discard.size;
       stepCopy = `<p class="vc-build-step-lead"><b>Step 1 — Discard (optional, 0–2).</b> Tap hand cards to mark discards, then press <b>Discard &amp; draw</b>. You will pick deck vs market for each replacement next.</p>`;
       stepActions = `<button type="button" class="btn" data-build="discard">${discN ? `Discard ${discN} &amp; draw` : 'Continue (discard 0)'}</button>`;
-    } else if (step === 'stash') {
+    } else if (step === 'stash' || discardDone) {
       const stashN = buildUi.stash.size;
       stepCopy = `<p class="vc-build-step-lead"><b>Step 2 — Stash (optional, 0–${stashLeft}).</b> Tap cards to stash (${stashCap} max per week), then continue. You'll pick deck vs market for replacements — then this week’s competition starts.</p>`;
-      stepActions = `<button type="button" class="btn" data-build="stash">${stashN ? `Stash ${stashN} &amp; draw` : 'Continue without stashing'}</button>
-        <button type="button" class="btn outline sm" data-build="back-discard">Back to discard step</button>`;
+      stepActions = `<button type="button" class="btn" data-build="stash">${stashN ? `Stash ${stashN} &amp; draw` : 'Continue without stashing'}</button>`;
     }
     const main = `<section class="vc-main-panel">
       ${stepsBar}
@@ -2032,7 +2033,7 @@
               if (room > 0) buildUi.stash.add(uid);
               else toast(`You can stash at most ${E.buildStashCap(G.state, seat)} per week.`);
             }
-          } else if (buildUi.step === 'discard') {
+          } else if (buildUi.step === 'discard' && !p._buildDiscardUsed) {
             if (buildUi.discard.has(uid)) buildUi.discard.delete(uid);
             else if (buildUi.discard.size < 2) buildUi.discard.add(uid);
             else toast('Select at most 2 cards to discard.');
@@ -2071,12 +2072,10 @@
       beginDrawChoice(uids.length);
       render();
     };
-    app.querySelectorAll('[data-build="back-discard"]').forEach((b) => {
-      b.onclick = () => act({ t: 'reopenDiscard' });
-    });
     const discBtn = app.querySelector('[data-build="discard"]');
     if (discBtn) discBtn.onclick = () => {
       if (!canHumanAct()) return;
+      if (G.state.players[uiSeat()]._buildDiscardUsed) return;
       const n = buildUi.discard.size;
       if (n > 2) { toast('Select at most 2 cards to discard.'); return; }
       if (!n) {

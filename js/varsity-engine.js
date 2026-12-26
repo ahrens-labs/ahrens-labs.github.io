@@ -1234,12 +1234,6 @@
         if (drawableCount(state) < disc.length) return false;
         return legalDraws(state, draws);
       }
-      if (a.t === 'reopenDiscard') {
-        return !state._buildLocks[seat] && p._buildDiscardUsed && !p._buildStashDone;
-      }
-      if (a.t === 'reopenStash') {
-        return !state._buildLocks[seat] && p._buildDiscardUsed && p._buildStashDone;
-      }
       if (a.t === 'confirmBuild') {
         return p.hand.length === HAND_SIZE && p._buildStashDone && p._buildDiscardUsed;
       }
@@ -1451,15 +1445,6 @@
         return { ok: false, error: 'Hand size error after discard — pick another draw source or fewer discards.' };
       }
       p._buildDiscardUsed = true;
-      return { ok: true };
-    }
-    if (a.t === 'reopenDiscard') {
-      p._buildDiscardUsed = false;
-      return { ok: true };
-    }
-    if (a.t === 'reopenStash') {
-      if (state._buildLocks[seat]) return { ok: false, error: 'Already ready for competition.' };
-      p._buildStashDone = false;
       return { ok: true };
     }
     if (a.t === 'confirmBuild') {

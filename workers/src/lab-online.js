@@ -334,7 +334,7 @@ GAMES.mythvale = {
 };
 
 const VC_T = new Set([
-  'stash', 'discardDraw', 'reopenDiscard', 'reopenStash', 'confirmBuild', 'ackReveal', 'ackWeekResult', 'ackBoutResult',
+  'stash', 'discardDraw', 'confirmBuild', 'ackReveal', 'ackWeekResult', 'ackBoutResult',
   'rollD6', 'rollScore', 'skipPlay', 'play',
 ]);
 function cleanVarsity(a) {
@@ -347,7 +347,7 @@ function cleanVarsity(a) {
     if (dr.source === 'market' && Number.isInteger(dr.slot) && dr.slot >= 0 && dr.slot < 8) return { source: 'market', slot: dr.slot };
     return null;
   };
-  if (a.t === 'confirmBuild' || a.t === 'reopenDiscard' || a.t === 'reopenStash' || a.t === 'ackReveal' || a.t === 'ackWeekResult' || a.t === 'ackBoutResult' || a.t === 'skipPlay') return out;
+  if (a.t === 'confirmBuild' || a.t === 'ackReveal' || a.t === 'ackWeekResult' || a.t === 'ackBoutResult' || a.t === 'skipPlay') return out;
   if (a.t === 'rollD6') {
     if (a.value != null) {
       if (!Number.isInteger(a.value) || a.value < 1 || a.value > 6) return null;
